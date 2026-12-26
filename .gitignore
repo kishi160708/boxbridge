@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# App runtime data (never commit real shipment docs / DB)
+app/boxbridge.db
+app/boxbridge.db-*
+app/uploads/
+
+# Secrets
+.env
+*.key
+*.pem
+
+# Node (future)
+node_modules/
+.next/
+dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

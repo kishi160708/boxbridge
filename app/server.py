@@ -1,0 +1,701 @@
+"""Boxbridge MVP - pre-shipment compliance & milestone tracker.
+
+Zero-dependency prototype: Python stdlib + SQLite + static frontend.
+Run:  python server.py     (http://127.0.0.1:8791)
+"""
+
+import json
+import os
+import random
+import re
+import secrets
+import sqlite3
+import textwrap
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote, urlparse
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.environ.get("BOXBRIDGE_DB", os.path.join(BASE, "boxbridge.db"))
+UPLOAD_DIR = os.environ.get("BOXBRIDGE_UPLOADS", os.path.join(BASE, "uploads"))
+STATIC_DIR = os.path.join(BASE, "static")
+SEED_DEMO = os.environ.get("BOXBRIDGE_DEMO", "1") == "1"
+MAX_UPLOAD = 10 * 1024 * 1024
+
+STAGES = [
+    "Pre-Check",
+    "Documents Verified",
+    "Permits Filed",
+    "In Transit",
+    "Customs & Duties",
+    "Released",
+]
+
+# Referensi awal (bukan pengganti keputusan broker). Verifikasi ulang ke broker LARTAS.
+HS_RULES = [
+    (
+        "3304.10.00",
+        "Lip make-up preparations",
+        "Kosmetik",
+        ["BPOM-NA", "HALAL"],
+        "Wajib notifikasi BPOM per SKU; label Bahasa Indonesia & komposisi.",
+    ),
+    (
+        "3304.99.00",
+        "Other beauty / skincare preparations",
+        "Kosmetik",
+        ["BPOM-NA", "HALAL"],
+        "Krim/serum/toner: notifikasi BPOM, klaim halal bertahap.",
+    ),
+    (
+        "3401.30.00",
+        "Skin washing products (facial wash)",
+        "Kosmetik",
+        ["BPOM-NA", "HALAL"],
+        "Notifikasi BPOM; cek kandungan aktif bila klaim khusus.",
+    ),
+    (
+        "2106.90.99",
+        "Other food preparations",
+        "Pangan Olahan",
+        ["BPOM-ML", "HALAL", "KARANTINA"],
+        "Pangan olahan impor: izin edar ML, halal, karantina.",
+    ),
+    (
+        "1904.10.00",
+        "Prepared cereals (sereal)",
+        "Pangan Olahan",
+        ["BPOM-ML", "HALAL", "KARANTINA"],
+        "Izin edar ML + label gizi Bahasa Indonesia.",
+    ),
+    (
+        "9018.90.90",
+        "Other medical instruments & appliances",
+        "Alat Kesehatan",
+        ["KEMENKES-AK"],
+        "Izin edar alkes Kemenkes; cek kelas risiko.",
+    ),
+    (
+        "9019.10.00",
+        "Massage apparatus",
+        "Alat Kesehatan",
+        ["KEMENKES-AK"],
+        "Izin edar alkes; cek klaim terapi.",
+    ),
+    (
+        "8507.60.90",
+        "Lithium-ion accumulators (baterai)",
+        "Elektronik",
+        ["SNI", "LARTAS"],
+        "SNI baterai + persetujuan impor LARTAS.",
+    ),
+    (
+        "8544.42.99",
+        "Electric conductors with connectors (kabel)",
+        "Elektronik",
+        ["SNI", "LARTAS"],
+        "SNI kabel + persetujuan impor.",
+    ),
+    (
+        "7214.20.00",
+        "Bars & rods of iron or non-alloy steel",
+        "Material",
+        ["SNI", "LARTAS"],
+        "SNI baja + persetujuan impor.",
+    ),
+    (
+        "6403.99.90",
+        "Footwear with leather uppers",
+        "Alas Kaki",
+        ["SNI"],
+        "Cek ketentuan SNI sepatu kulit.",
+    ),
+    (
+        "8541.43.00",
+        "Photovoltaic cells assembled in modules (panel surya)",
+        "Energi",
+        ["SNI", "LARTAS"],
+        "SNI panel surya + persetujuan impor.",
+    ),
+]
+
+BASE_DOCS = [
+    ("invoice", "Commercial Invoice"),
+    ("packing_list", "Packing List"),
+    ("bl", "Bill of Lading / Air Waybill"),
+    ("coo", "Certificate of Origin (Form E)"),
+    ("api", "Import License (API-U)"),
+]
+
+PERMIT_DOCS = {
+    "BPOM-NA": ("Notifikasi BPOM (NA)", "Notifikasi kosmetik (na)"),
+    "BPOM-ML": ("Izin Edar BPOM (ML)", "Izin edar pangan olahan"),
+    "KEMENKES-AK": ("Izin Edar Alkes (Kemenkes)", "Izin edar alat kesehatan"),
+    "SNI": ("Sertifikat SNI / SPPT-SNI", "Sertifikat standar nasional"),
+    "HALAL": ("Sertifikat Halal BPJPH", "Sertifikat halal"),
+    "KARANTINA": ("Sertifikat Karantina", "Karantina pertanian/ikan"),
+    "LARTAS": ("Persetujuan Impor (PI) / LARTAS", "Persetujuan impor barang terbatas"),
+}
+
+
+def now_iso():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def db():
+    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def init_db():
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    with db() as conn:
+        conn.executescript(
+            textwrap.dedent("""
+            CREATE TABLE IF NOT EXISTS hs_rules (
+                hs_code TEXT PRIMARY KEY,
+                description TEXT NOT NULL,
+                category TEXT NOT NULL,
+                permits TEXT NOT NULL,
+                notes TEXT DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS shipments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ref TEXT UNIQUE NOT NULL,
+                buyer TEXT NOT NULL,
+                supplier TEXT DEFAULT '',
+                product TEXT NOT NULL,
+                hs_code TEXT NOT NULL,
+                qty INTEGER NOT NULL DEFAULT 1,
+                unit_value REAL NOT NULL DEFAULT 0,
+                origin TEXT DEFAULT '',
+                destination TEXT DEFAULT '',
+                incoterm TEXT DEFAULT '',
+                stage INTEGER NOT NULL DEFAULT 0,
+                token TEXT UNIQUE NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS docs (
+                shipment_id INTEGER NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
+                doc_key TEXT NOT NULL,
+                label TEXT NOT NULL,
+                required INTEGER NOT NULL DEFAULT 1,
+                received INTEGER NOT NULL DEFAULT 0,
+                filename TEXT,
+                size INTEGER,
+                uploaded_at TEXT,
+                PRIMARY KEY (shipment_id, doc_key)
+            );
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                shipment_id INTEGER NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
+                ts TEXT NOT NULL,
+                actor TEXT NOT NULL,
+                message TEXT NOT NULL
+            );
+        """)
+        )
+        for row in HS_RULES:
+            conn.execute(
+                "INSERT OR IGNORE INTO hs_rules(hs_code, description, category, permits, notes) VALUES (?,?,?,?,?)",
+                (row[0], row[1], row[2], json.dumps(row[3]), row[4]),
+            )
+        if (
+            SEED_DEMO
+            and conn.execute("SELECT COUNT(*) FROM shipments").fetchone()[0] == 0
+        ):
+            _seed_demo(conn)
+
+
+def _seed_demo(conn):
+    s1 = _create_shipment(
+        conn,
+        {
+            "buyer": "PT Sinar Nusantara",
+            "supplier": "Shenzhen Solartech Co.",
+            "product": "Monocrystalline Solar Panels 550W (100 pcs)",
+            "hs_code": "8541.43.00",
+            "qty": 100,
+            "unit_value": 180,
+            "origin": "Shenzhen, CN",
+            "destination": "Tanjung Priok, ID",
+            "incoterm": "CIF",
+        },
+        actor="demo",
+    )
+    for key in ("invoice", "packing_list", "bl", "coo"):
+        _set_doc(conn, s1["id"], key, f"{key}_BX-49281.pdf", 184320, actor="demo")
+    _advance(conn, s1["id"], actor="demo")
+    _create_shipment(
+        conn,
+        {
+            "buyer": "PT Sinar Nusantara",
+            "supplier": "Guangzhou Beauty Lab",
+            "product": "Vitamin C Serum 30ml (2.000 pcs)",
+            "hs_code": "3304.99.00",
+            "qty": 2000,
+            "unit_value": 4.5,
+            "origin": "Guangzhou, CN",
+            "destination": "Tanjung Priok, ID",
+            "incoterm": "FOB",
+        },
+        actor="demo",
+    )
+
+
+def _get_rule(conn, hs_code):
+    row = conn.execute("SELECT * FROM hs_rules WHERE hs_code=?", (hs_code,)).fetchone()
+    if not row:
+        return None
+    rule = dict(row)
+    rule["permits"] = json.loads(rule["permits"])
+    return rule
+
+
+def _required_docs(rule):
+    docs = [(k, label, 1) for k, label in BASE_DOCS]
+    if rule:
+        for permit in rule["permits"]:
+            if permit in PERMIT_DOCS:
+                label = PERMIT_DOCS[permit][0]
+                key = "permit_" + permit.lower().replace("-", "_")
+                docs.append((key, label, 1))
+    return docs
+
+
+def _new_ref(conn):
+    while True:
+        ref = f"BX-{random.randint(10000, 99999)}-ID"
+        if not conn.execute("SELECT 1 FROM shipments WHERE ref=?", (ref,)).fetchone():
+            return ref
+
+
+def _event(conn, sid, actor, message):
+    conn.execute(
+        "INSERT INTO events(shipment_id, ts, actor, message) VALUES (?,?,?,?)",
+        (sid, now_iso(), actor, message),
+    )
+
+
+def _create_shipment(conn, data, actor="buyer"):
+    hs = re.sub(r"\s+", "", str(data.get("hs_code", "")))
+    if not re.fullmatch(r"\d{4}\.\d{2}\.\d{2}", hs):
+        raise ValueError("Format HS code harus 8 digit: 1234.56.78")
+    buyer = str(data.get("buyer", "")).strip()
+    product = str(data.get("product", "")).strip()
+    if not buyer or not product:
+        raise ValueError("Buyer dan produk wajib diisi.")
+    try:
+        qty = max(1, int(data.get("qty") or 1))
+        unit_value = max(0.0, float(data.get("unit_value") or 0))
+    except (TypeError, ValueError):
+        raise ValueError("Qty / nilai unit tidak valid.")
+    rule = _get_rule(conn, hs)
+    ref = _new_ref(conn)
+    token = secrets.token_urlsafe(9)
+    ts = now_iso()
+    cur = conn.execute(
+        """INSERT INTO shipments(ref, buyer, supplier, product, hs_code, qty, unit_value,
+           origin, destination, incoterm, stage, token, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,?)""",
+        (
+            ref,
+            buyer,
+            str(data.get("supplier", "")).strip(),
+            product,
+            hs,
+            qty,
+            unit_value,
+            str(data.get("origin", "")).strip(),
+            str(data.get("destination", "")).strip(),
+            str(data.get("incoterm", "")).strip().upper(),
+            token,
+            ts,
+            ts,
+        ),
+    )
+    sid = cur.lastrowid
+    for key, label, required in _required_docs(rule):
+        conn.execute(
+            "INSERT INTO docs(shipment_id, doc_key, label, required) VALUES (?,?,?,?)",
+            (sid, key, label, required),
+        )
+    permits = ", ".join(rule["permits"]) if rule else "HS belum dikenali"
+    issues = _issues(conn, sid)
+    _event(
+        conn,
+        sid,
+        actor,
+        f"Shipment dibuat · pre-check HS {hs}: {len(issues)} temuan · izin: {permits}",
+    )
+    conn.commit()
+    return {"id": sid, "ref": ref, "token": token}
+
+
+def _issues(conn, sid):
+    s = conn.execute("SELECT * FROM shipments WHERE id=?", (sid,)).fetchone()
+    rule = _get_rule(conn, s["hs_code"])
+    docs = conn.execute(
+        "SELECT * FROM docs WHERE shipment_id=? ORDER BY rowid", (sid,)
+    ).fetchall()
+    issues = []
+    if not rule:
+        issues.append(
+            {
+                "level": "error",
+                "text": f"HS {s['hs_code']} belum ada di basis data - verifikasi manual ke broker sebelum kirim.",
+            }
+        )
+    for d in docs:
+        if d["required"] and not d["received"]:
+            issues.append(
+                {"level": "warn", "text": f"Dokumen wajib belum diterima: {d['label']}"}
+            )
+    if rule and not s["incoterm"]:
+        issues.append(
+            {
+                "level": "warn",
+                "text": "Incoterm kosong - pastikan pembagian biaya & risiko jelas.",
+            }
+        )
+    return issues
+
+
+def _detail(conn, sid):
+    s = conn.execute("SELECT * FROM shipments WHERE id=?", (sid,)).fetchone()
+    if not s:
+        return None
+    rule = _get_rule(conn, s["hs_code"])
+    docs = [
+        dict(d)
+        for d in conn.execute(
+            "SELECT * FROM docs WHERE shipment_id=? ORDER BY rowid", (sid,)
+        )
+    ]
+    required = [d for d in docs if d["required"]]
+    received = [d for d in required if d["received"]]
+    readiness = round(100 * len(received) / len(required)) if required else 0
+    if not rule:
+        readiness = min(readiness, 60)
+    events = [
+        dict(e)
+        for e in conn.execute(
+            "SELECT ts, actor, message FROM events WHERE shipment_id=? ORDER BY id DESC LIMIT 30",
+            (sid,),
+        )
+    ]
+    out = dict(s)
+    out.update(
+        {
+            "stage_name": STAGES[s["stage"]],
+            "stage_max": len(STAGES) - 1,
+            "rule": rule,
+            "docs": docs,
+            "issues": _issues(conn, sid),
+            "readiness": readiness,
+            "events": events,
+            "total_value": round(s["qty"] * s["unit_value"], 2),
+        }
+    )
+    return out
+
+
+def _advance(conn, sid, actor="buyer"):
+    s = conn.execute("SELECT * FROM shipments WHERE id=?", (sid,)).fetchone()
+    if not s:
+        raise KeyError("Shipment tidak ditemukan")
+    if s["stage"] >= len(STAGES) - 1:
+        raise ValueError("Shipment sudah di tahap akhir (Released).")
+    nxt = s["stage"] + 1
+    conn.execute(
+        "UPDATE shipments SET stage=?, updated_at=? WHERE id=?", (nxt, now_iso(), sid)
+    )
+    _event(conn, sid, actor, f"Tahap maju: {STAGES[s['stage']]} -> {STAGES[nxt]}")
+    conn.commit()
+
+
+def _set_doc(conn, sid, doc_key, filename, size, actor="buyer", record_event=True):
+    row = conn.execute(
+        "SELECT * FROM docs WHERE shipment_id=? AND doc_key=?", (sid, doc_key)
+    ).fetchone()
+    if not row:
+        raise KeyError("Dokumen tidak dikenal untuk shipment ini")
+    ts = now_iso()
+    conn.execute(
+        "UPDATE docs SET received=1, filename=?, size=?, uploaded_at=? WHERE shipment_id=? AND doc_key=?",
+        (filename, size, ts, sid, doc_key),
+    )
+    conn.execute("UPDATE shipments SET updated_at=? WHERE id=?", (ts, sid))
+    if record_event:
+        _event(conn, sid, actor, f"Dokumen diunggah: {row['label']} ({filename})")
+    conn.commit()
+
+
+def _dispatch(conn, sid, actor="buyer"):
+    s = conn.execute("SELECT * FROM shipments WHERE id=?", (sid,)).fetchone()
+    if not s:
+        raise KeyError("Shipment tidak ditemukan")
+    issues = [i["text"] for i in _issues(conn, sid)]
+    missing = [i for i in issues if i.startswith("Dokumen wajib belum")]
+    if missing:
+        raise ValueError("; ".join(missing))
+    if s["stage"] < 2:
+        conn.execute(
+            "UPDATE shipments SET stage=2, updated_at=? WHERE id=?", (now_iso(), sid)
+        )
+        _event(
+            conn,
+            sid,
+            actor,
+            "Clean Dispatch: berkas terverifikasi dikirim ke broker untuk pengajuan izin.",
+        )
+        conn.commit()
+
+
+def _rule_public(rule):
+    return {
+        "hs_code": rule["hs_code"],
+        "description": rule["description"],
+        "category": rule["category"],
+        "permits": rule["permits"],
+        "notes": rule["notes"],
+        "docs": [{"key": k, "label": l} for k, l, _ in _required_docs(rule)],
+    }
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "BoxbridgeMVP/1.0"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    # ---------- helpers ----------
+    def _json(self, obj, status=200):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_body(self, limit=MAX_UPLOAD):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length > limit:
+            raise OverflowError("File terlalu besar (maks 10 MB).")
+        return self.rfile.read(length) if length else b""
+
+    def _route(self):
+        path = urlparse(self.path).path
+        parts = [unquote(p) for p in path.strip("/").split("/") if p]
+        return path, parts
+
+    # ---------- GET ----------
+    def do_GET(self):
+        path, parts = self._route()
+        try:
+            if path.startswith("/api/"):
+                return self._api_get(path, parts)
+            return self._static(path)
+        except Exception as exc:  # pragma: no cover - last resort logging
+            self._json({"error": f"Server error: {exc}"}, 500)
+
+    def _api_get(self, path, parts):
+        if path == "/api/meta":
+            with db() as conn:
+                rules = [
+                    _rule_public(dict(r, permits=json.loads(r["permits"])))
+                    for r in conn.execute("SELECT * FROM hs_rules ORDER BY hs_code")
+                ]
+                stats = self._stats(conn)
+            return self._json({"stages": STAGES, "rules": rules, "stats": stats})
+        if path == "/api/shipments":
+            with db() as conn:
+                rows = conn.execute(
+                    "SELECT id FROM shipments ORDER BY id DESC"
+                ).fetchall()
+                items = []
+                for r in rows:
+                    d = _detail(conn, r["id"])
+                    d.pop("events", None)
+                    items.append(d)
+            return self._json({"shipments": items})
+        if len(parts) == 3 and parts[1] == "shipments":
+            with db() as conn:
+                d = _detail(conn, int(parts[2]))
+            if not d:
+                return self._json({"error": "Shipment tidak ditemukan"}, 404)
+            return self._json(d)
+        if len(parts) == 3 and parts[1] == "upload":
+            with db() as conn:
+                s = conn.execute(
+                    "SELECT * FROM shipments WHERE token=?", (parts[2],)
+                ).fetchone()
+                if not s:
+                    return self._json({"error": "Link upload tidak valid"}, 404)
+                docs = [
+                    dict(d)
+                    for d in conn.execute(
+                        "SELECT doc_key, label, required, received, filename, size, uploaded_at FROM docs WHERE shipment_id=? ORDER BY rowid",
+                        (s["id"],),
+                    )
+                ]
+            return self._json(
+                {
+                    "ref": s["ref"],
+                    "product": s["product"],
+                    "supplier": s["supplier"],
+                    "buyer": s["buyer"],
+                    "destination": s["destination"],
+                    "hs_code": s["hs_code"],
+                    "docs": docs,
+                }
+            )
+        return self._json({"error": "Endpoint tidak ditemukan"}, 404)
+
+    def _stats(self, conn):
+        rows = conn.execute("SELECT id, stage FROM shipments").fetchall()
+        total = len(rows)
+        released = sum(1 for r in rows if r["stage"] >= len(STAGES) - 1)
+        in_transit = sum(1 for r in rows if r["stage"] in (3, 4))
+        missing = 0
+        for r in rows:
+            missing += sum(
+                1
+                for i in _issues(conn, r["id"])
+                if i["text"].startswith("Dokumen wajib belum")
+            )
+        return {
+            "total": total,
+            "released": released,
+            "in_transit": in_transit,
+            "missing_docs": missing,
+        }
+
+    # ---------- POST ----------
+    def do_POST(self):
+        path, parts = self._route()
+        try:
+            if len(parts) == 4 and parts[1] == "upload" and parts[3]:
+                return self._upload(parts[2], parts[3])
+            if len(parts) >= 2 and parts[1] == "shipments":
+                return self._shipment_post(parts)
+            return self._json({"error": "Endpoint tidak ditemukan"}, 404)
+        except OverflowError as exc:
+            self._json({"error": str(exc)}, 413)
+        except ValueError as exc:
+            self._json({"error": str(exc)}, 400)
+        except KeyError as exc:
+            self._json({"error": str(exc).strip("'")}, 404)
+        except Exception as exc:  # pragma: no cover
+            self._json({"error": f"Server error: {exc}"}, 500)
+
+    def _shipment_post(self, parts):
+        if len(parts) == 2:
+            try:
+                data = json.loads(self._read_body() or b"{}")
+            except json.JSONDecodeError:
+                raise ValueError("Body JSON tidak valid")
+            with db() as conn:
+                created = _create_shipment(conn, data)
+                detail = _detail(conn, created["id"])
+            return self._json(detail, 201)
+
+        sid = int(parts[2])
+        action = parts[3] if len(parts) > 3 else None
+        if action == "advance":
+            with db() as conn:
+                _advance(conn, sid)
+                d = _detail(conn, sid)
+            return self._json(d)
+        if action == "dispatch":
+            with db() as conn:
+                _dispatch(conn, sid)
+                d = _detail(conn, sid)
+            return self._json(d)
+        if action == "upload" and len(parts) == 5:
+            return self._buyer_upload(sid, parts[4])
+        return self._json({"error": "Aksi tidak dikenal"}, 404)
+
+    def _buyer_upload(self, sid, doc_key):
+        with db() as conn:
+            s = conn.execute(
+                "SELECT token FROM shipments WHERE id=?", (sid,)
+            ).fetchone()
+        if not s:
+            return self._json({"error": "Shipment tidak ditemukan"}, 404)
+        return self._upload(s["token"], doc_key)
+
+    def _upload(self, token, doc_key):
+        with db() as conn:
+            s = conn.execute(
+                "SELECT id FROM shipments WHERE token=?", (token,)
+            ).fetchone()
+            if not s:
+                return self._json({"error": "Link upload tidak valid"}, 404)
+            raw_name = unquote(self.headers.get("X-Filename") or "dokumen.pdf")
+            ext = os.path.splitext(raw_name)[1].lower()[:10]
+            if not re.fullmatch(r"\.[a-z0-9]+", ext or ""):
+                ext = ".bin"
+            safe = re.sub(r"[^A-Za-z0-9._-]+", "_", raw_name)[:80] or "dokumen"
+            if not safe.lower().endswith(ext):
+                safe = (safe + ext)[-80:]
+            try:
+                data = self._read_body()
+            except OverflowError:
+                return self._json({"error": "File terlalu besar (maks 10 MB)."}, 413)
+            if not data:
+                raise ValueError("File kosong.")
+            folder = os.path.join(UPLOAD_DIR, token)
+            os.makedirs(folder, exist_ok=True)
+            stored = f"{doc_key}__{safe}"
+            with open(os.path.join(folder, stored), "wb") as fh:
+                fh.write(data)
+            _set_doc(conn, s["id"], doc_key, safe, len(data), actor="factory")
+            d = _detail(conn, s["id"])
+        return self._json(d)
+
+    # ---------- static ----------
+    def _static(self, path):
+        rel = "index.html" if path in ("/", "") else path.lstrip("/")
+        full = os.path.normpath(os.path.join(STATIC_DIR, rel))
+        if not full.startswith(os.path.normpath(STATIC_DIR)):
+            return self._json({"error": "Forbidden"}, 403)
+        if not os.path.isfile(full):
+            full = os.path.join(STATIC_DIR, "index.html")
+        ctype = {
+            ".html": "text/html; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".js": "application/javascript; charset=utf-8",
+            ".svg": "image/svg+xml",
+        }.get(os.path.splitext(full)[1].lower(), "application/octet-stream")
+        with open(full, "rb") as fh:
+            body = fh.read()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def serve(port=8791):
+    init_db()
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    print(f"Boxbridge MVP jalan di http://127.0.0.1:{port}  (DB: {DB_PATH})")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    serve(int(os.environ.get("BOXBRIDGE_PORT", "8791")))

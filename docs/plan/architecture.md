@@ -31,13 +31,14 @@ server.py — Python stdlib ThreadingHTTPServer
 | GET | `/api/upload/<token>` | data untuk halaman pabrik (tanpa login) |
 | POST | `/api/upload/<token>/<doc_key>` | upload oleh pabrik (raw body, `X-Filename`) |
 
-### Audit dokumen v0 (deterministik)
+### Audit dokumen v1 (deterministik + OCR lokal)
 
-- `_extract_text(path)` — PDF digital via PyMuPDF (fallback pypdf), file `.txt/.csv/.md/.json`; teks < 30 karakter dianggap `scanned` (butuh OCR).
-- `_parse_doc(text, doc_key)` — field: `invoice_no`, `consignee`, `seller`, `hs_codes[]`, `total` + `currency`, `qty` + `qty_unit`, `gross_weight_kg`.
-- `_audit(conn, s, docs, rule)` — bandingkan dengan data shipment: HS (prefix 6/8 digit dianggap cocok), total invoice (toleransi 2%, hanya USD), qty (hanya unit pcs/units), consignee (irisan kata kunci ≥3 huruf). PDF scan → temuan `info` "perlu OCR".
+- `_extract_text(path)` — PDF digital via PyMuPDF (fallback pypdf); file teks `.txt/.csv/.md/.json` (decode UTF-8/UTF-8-BOM lalu **GB18030** untuk dokumen Mandarin); PDF scan & gambar (`.png/.jpg/.jpeg/.bmp/.tif/.tiff/.webp`) → **RapidOCR lokal** (`rapidocr-onnxruntime`, maks. 3 halaman/dokumen, DPI 160) dengan status `ocr`. Teks < 30 karakter tanpa OCR → `scanned` (temuan `info` "perlu OCR").
+- `_parse_doc(text, doc_key)` — field: `invoice_no`, `consignee`, `seller`, `hs_codes[]`, `total` + `currency` (USD/CNY/RMB/¥ normalization), `qty` + `qty_unit`, `gross_weight_kg`; regex mendukung label Inggris, Indonesia, dan Mandarin (发票号码, 收货人, 卖方, 海关编码, 数量, 毛重, 总金额/价税合计, dll).
+- `_audit(conn, s, docs, rule)` — bandingkan dengan data shipment: HS (prefix 6/8 digit dianggap cocok), total invoice (toleransi 2%, hanya USD; mata uang lain → temuan `info` cek manual), qty (unit yang dapat dibandingkan: pcs/units/个/件/支/瓶/…), consignee (irisan kata kunci ≥3 huruf). **Lintas dokumen:** qty invoice ↔ packing list; gross weight packing list ↔ B/L (toleransi 2%).
 - Dieksekusi saat upload dan lazy saat detail dibuka (kolom `extract_status`, `extract_json`, `extract_at` di tabel `docs`).
-- Batas: regex hanya untuk format umum; bukan pengganti review; belum OCR/LLM.
+- **Provenance aturan:** tabel `hs_rules` punya `verification_status` (`unverified`/`broker-verified`), `verified_by`, `verified_at`, `source`; API `/api/meta` & detail shipment mengembalikannya, UI menampilkan badge "Aturan contoh — belum diverifikasi broker".
+- Batas: regex hanya untuk format umum; OCR untuk teks tercetak; belum ada LLM extraction; wajib review manusia; akurasi dokumen nyata belum dibenchmark.
 
 ### Keamanan saat ini & batasnya
 
@@ -48,7 +49,7 @@ server.py — Python stdlib ThreadingHTTPServer
 ### Batasan fungsional (jujur)
 
 - 12 HS contoh adalah referensi awal, bukan nasihat hukum; belum ada validasi ke data LARTAS/BTKI penuh.
-- Upload belum memvalidasi isi/tipe file (hanya nama & ukuran); belum ada OCR.
+- Upload belum memvalidasi isi/tipe file (hanya nama & ukuran); OCR memakai library lokal, file tidak dikirim ke layanan luar.
 - Satu tenant; belum ada role broker; belum ada notifikasi email/WhatsApp.
 
 ## Target arsitektur (setelah validasi pilot)
@@ -76,7 +77,7 @@ Data aturan — BTKI 2022 (11.545 kode) + LARTAS + izin BPOM/SNI/Halal
 
 ## Data model saat ini
 
-- `hs_rules(hs_code PK, description, category, permits JSON, notes)`
+- `hs_rules(hs_code PK, description, category, permits JSON, notes, verification_status, verified_by, verified_at, source)`
 - `shipments(id PK, ref, buyer, supplier, product, hs_code, qty, unit_value, origin, destination, incoterm, stage, token UNIQUE, created_at, updated_at)`
 - `docs(shipment_id, doc_key, label, required, received, filename, size, uploaded_at)`
 - `events(id, shipment_id, ts, actor, message)`

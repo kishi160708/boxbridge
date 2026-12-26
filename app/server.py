@@ -13,6 +13,7 @@ import re
 import secrets
 import sqlite3
 import textwrap
+import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlparse
@@ -23,6 +24,9 @@ UPLOAD_DIR = os.environ.get("BOXBRIDGE_UPLOADS", os.path.join(BASE, "uploads"))
 STATIC_DIR = os.path.join(BASE, "static")
 SEED_DEMO = os.environ.get("BOXBRIDGE_DEMO", "1") == "1"
 MAX_UPLOAD = 10 * 1024 * 1024
+DEFAULT_RULE_SOURCE = (
+    "docs/research/indonesia-import-compliance.md - contoh aturan awal, belum diverifikasi broker/PPJK"
+)
 
 STAGES = [
     "Pre-Check",
@@ -161,7 +165,11 @@ def init_db():
                 description TEXT NOT NULL,
                 category TEXT NOT NULL,
                 permits TEXT NOT NULL,
-                notes TEXT DEFAULT ''
+                notes TEXT DEFAULT '',
+                verification_status TEXT NOT NULL DEFAULT 'unverified',
+                verified_by TEXT DEFAULT '',
+                verified_at TEXT DEFAULT '',
+                source TEXT DEFAULT ''
             );
             CREATE TABLE IF NOT EXISTS shipments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -241,10 +249,28 @@ def init_db():
         ):
             if col not in cols:
                 conn.execute(f"ALTER TABLE docs ADD COLUMN {col} {ddl}")
+        rule_cols = {r["name"] for r in conn.execute("PRAGMA table_info(hs_rules)")}
+        for col, ddl in (
+            ("verification_status", "TEXT NOT NULL DEFAULT 'unverified'"),
+            ("verified_by", "TEXT DEFAULT ''"),
+            ("verified_at", "TEXT DEFAULT ''"),
+            ("source", "TEXT DEFAULT ''"),
+        ):
+            if col not in rule_cols:
+                conn.execute(f"ALTER TABLE hs_rules ADD COLUMN {col} {ddl}")
+        conn.execute(
+            "UPDATE hs_rules SET source=? WHERE source IS NULL OR source=''",
+            (DEFAULT_RULE_SOURCE,),
+        )
+        conn.execute(
+            "UPDATE hs_rules SET verification_status='unverified' "
+            "WHERE verification_status IS NULL OR verification_status=''"
+        )
         for row in HS_RULES:
             conn.execute(
-                "INSERT OR IGNORE INTO hs_rules(hs_code, description, category, permits, notes) VALUES (?,?,?,?,?)",
-                (row[0], row[1], row[2], json.dumps(row[3]), row[4]),
+                "INSERT OR IGNORE INTO hs_rules(hs_code, description, category, permits, notes, verification_status, source) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (row[0], row[1], row[2], json.dumps(row[3]), row[4], "unverified", DEFAULT_RULE_SOURCE),
             )
         if (
             SEED_DEMO
@@ -418,33 +444,61 @@ def _create_shipment(conn, data, actor="buyer"):
     return {"id": sid, "ref": ref, "token": token}
 
 
-# ---------- Audit dokumen: ekstraksi teks + rekonsiliasi deterministik ----------
+# ---------- Audit dokumen: ekstraksi teks/OCR + rekonsiliasi deterministik ----------
 EXTRACT_MAX_CHARS = 20000
-HS_RE = re.compile(r"\b\d{4}\.\d{2}(?:\.\d{2})?\b")
+OCR_MAX_PAGES = 3
+OCR_DPI = 160
+OCR_MIN_TEXT = 30
+_OCR_ENGINE = None
+_OCR_LOCK = threading.Lock()
+# Lookaround (bukan \b) agar HS code tetap terbaca setelah karakter Mandarin.
+# Wajib 8 digit (4.2.2) supaya nominal uang seperti 9000.00 tidak dianggap HS code.
+HS_RE = re.compile(r"(?<!\d)(\d{4}\.\d{2}\.\d{2})(?!\d)")
+HS_LABEL_RE = re.compile(
+    r"(?:hs\s*(?:code|no\.?|编码)?|海关编码|商品编码|税则号列)\s*[:：#]?\s*"
+    r"(?<!\d)(\d{4}\.\d{2}(?:\.\d{2})?)(?!\d)",
+    re.I,
+)
 INV_RE = re.compile(
-    r"(?:invoice\s*(?:no\.?|number|#)|inv\s*(?:no\.?|#)|nomor\s+invoice)\s*[:：#]?\s*([A-Za-z0-9][A-Za-z0-9\-/.]{2,30})",
+    r"(?:invoice\s*(?:no\.?|number|#)|inv\s*(?:no\.?|#)|nomor\s+invoice|"
+    r"发票号码|发票号|发票编号|单据编号)\s*[:：#]?\s*([A-Za-z0-9][A-Za-z0-9\-/.]{2,30})",
     re.I,
 )
 CONSIGNEE_RE = re.compile(
-    r"(?:consignee|sold\s+to|bill\s+to|buyer|penerima|importir)\s*\)?\s*[:：]\s*(.{3,70})",
+    r"(?:consignee|sold\s+to|bill\s+to|buyer|penerima|importir|"
+    r"收货人|收货单位|买方|进口商)\s*\)?\s*[:：]\s*(.{3,70})",
     re.I,
 )
 SELLER_RE = re.compile(
-    r"(?:seller|shipper|exporter|supplier|penjual)\s*[:：]\s*(.{3,70})", re.I
+    r"(?:seller|shipper|exporter|supplier|penjual|"
+    r"卖方|发货人|供货商|供应商|出口商)\s*[:：]\s*(.{3,70})",
+    re.I,
 )
 TOTAL_RE = re.compile(
-    r"(?:grand\s+total|total\s+(?:amount|invoice|value|nilai)|total)\s*[:：]?\s*(USD|US\$|IDR|CNY|RMB|EUR|\$)?\s*([\d][\d.,]*)",
+    r"(?:grand\s+total(?:\s+amount)?|total\s+(?:amount|invoice|value|nilai)|total|"
+    r"价税合计|合计金额|总金额|总价|总额|合计(?!数量|件数|箱数|重量|毛重|净重))\s*[:：]?\s*"
+    r"(USD|US\$|IDR|CNY|RMB|EUR|¥|￥|\$)?\s*([\d][\d.,]*)",
     re.I,
 )
 QTY_RE = re.compile(
-    r"(?:total\s+(?:qty|quantity)|qty|quantity|jumlah|total\s+cartons|total\s+packages)\s*[:：]?\s*([\d][\d.,]*)\s*(pcs|cartons|ctns|units|packages|kg|kgs)?",
+    r"(?:total\s+(?:qty|quantity)|qty|quantity|jumlah|total\s+cartons|total\s+packages|"
+    r"总数量|合计数量|数量|总件数|件数|总箱数|箱数|总数)\s*[:：]?\s*([\d][\d.,]*)\s*"
+    r"(pcs|cartons|ctns|units|packages|kg|kgs|个|件|支|瓶|只|套|台|双|片|粒|盒)?",
     re.I,
 )
 GW_RE = re.compile(
-    r"(?:gross\s+weight|g\.?\s*w\.?|berat\s+kotor)\s*(?:\([^)]*\))?\s*[:：]?\s*([\d][\d.,]*)\s*(kg|kgs)?",
+    r"(?:gross\s+weight|g\.?\s*w\.?|berat\s+kotor|毛重|总毛重)\s*(?:\([^)]*\))?\s*[:：]?\s*"
+    r"([\d][\d.,]*)\s*(kg|kgs|千克|公斤)?",
     re.I,
 )
 TEXT_EXTS = (".txt", ".csv", ".md", ".json")
+IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp")
+QTY_UNITS = {"", "pcs", "units", "unit", "个", "件", "支", "瓶", "只", "套", "台", "双", "片", "粒", "盒"}
+PARSED_STATUSES = ("ok", "ocr")
+
+
+def _doc_parsed(status):
+    return status in PARSED_STATUSES
 
 
 def _num(raw):
@@ -470,36 +524,114 @@ def _num(raw):
         return None
 
 
+def _ocr_engine():
+    global _OCR_ENGINE
+    if _OCR_ENGINE is None:
+        from rapidocr_onnxruntime import RapidOCR
+
+        _OCR_ENGINE = RapidOCR()
+    return _OCR_ENGINE
+
+
+def _ocr_png_bytes(data):
+    """OCR byte gambar dengan RapidOCR lokal; '' bila OCR tidak tersedia/gagal."""
+    if not data:
+        return ""
+    try:
+        with _OCR_LOCK:
+            res, _ = _ocr_engine()(data)
+    except Exception:
+        return ""
+    lines = []
+    for item in res or []:
+        if isinstance(item, (list, tuple)) and len(item) >= 2:
+            txt = str(item[1]).strip()
+            if txt:
+                lines.append(txt)
+    return "\n".join(lines)
+
+
+def _ocr_file(path):
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return ""
+    return _ocr_png_bytes(data)
+
+
+def _ocr_pdf(path):
+    try:
+        import pymupdf
+
+        parts = []
+        with pymupdf.open(path) as pdf:
+            for i, page in enumerate(pdf):
+                if i >= OCR_MAX_PAGES:
+                    break
+                pix = page.get_pixmap(dpi=OCR_DPI)
+                part = _ocr_png_bytes(pix.tobytes("png"))
+                if part:
+                    parts.append(part)
+        return "\n".join(parts).strip()
+    except Exception:
+        return ""
+
+
+def _decode_text(raw):
+    for enc in ("utf-8-sig", "gb18030"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="ignore")
+
+
 def _extract_text(path):
-    """Ambil teks dari PDF digital / file teks. PDF scan dikembalikan sebagai 'scanned'."""
+    """Ambil teks dari PDF digital/gambar (OCR lokal) atau file teks.
+    Status: ok (teks), ocr (hasil OCR), scanned (tak terbaca), failed, unsupported."""
     ext = os.path.splitext(path)[1].lower()
     if ext == ".pdf":
-        text = ""
+        text = None
         try:
             import pymupdf
 
             with pymupdf.open(path) as pdf:
                 text = "\n".join(page.get_text() for page in pdf)
         except Exception:
+            text = None
+        if text is None or len(text.strip()) < OCR_MIN_TEXT:
             try:
                 from pypdf import PdfReader
 
-                text = "\n".join(
+                alt = "\n".join(
                     (pg.extract_text() or "") for pg in PdfReader(path).pages
                 )
+                if alt.strip():
+                    text = alt
             except Exception:
-                return "", "failed"
-        text = text.strip()
-        if len(text) < 30:
-            return "", "scanned"
-        return text[:EXTRACT_MAX_CHARS], "ok"
+                pass
+        raw_text = text
+        text = (text or "").strip()
+        if len(text) >= OCR_MIN_TEXT:
+            return text[:EXTRACT_MAX_CHARS], "ok"
+        ocr_text = _ocr_pdf(path)
+        if len(ocr_text) >= OCR_MIN_TEXT:
+            return ocr_text[:EXTRACT_MAX_CHARS], "ocr"
+        return "", "failed" if raw_text is None else "scanned"
     if ext in TEXT_EXTS:
         try:
-            with open(path, "r", encoding="utf-8", errors="ignore") as fh:
-                text = fh.read(EXTRACT_MAX_CHARS).strip()
+            with open(path, "rb") as fh:
+                raw = fh.read(EXTRACT_MAX_CHARS * 4)
         except OSError:
             return "", "failed"
-        return (text, "ok") if text else ("", "scanned")
+        text = _decode_text(raw).strip()
+        return (text[:EXTRACT_MAX_CHARS], "ok") if text else ("", "scanned")
+    if ext in IMAGE_EXTS:
+        ocr_text = _ocr_file(path).strip()
+        if len(ocr_text) >= OCR_MIN_TEXT:
+            return ocr_text[:EXTRACT_MAX_CHARS], "ocr"
+        return "", "scanned"
     return "", "unsupported"
 
 
@@ -519,6 +651,11 @@ def _parse_doc(text, doc_key):
     for code in HS_RE.findall(flat):
         if code not in codes:
             codes.append(code)
+    for m in HS_LABEL_RE.finditer(flat):
+        code = m.group(1)
+        if any(code == x or x.startswith(code) or code.startswith(x) for x in codes):
+            continue
+        codes.append(code)
     if codes:
         out["hs_codes"] = codes[:12]
     m = TOTAL_RE.search(flat)
@@ -527,7 +664,11 @@ def _parse_doc(text, doc_key):
         if amount is not None:
             out["total"] = amount
             cur = (m.group(1) or "USD").upper()
-            out["currency"] = "USD" if cur in ("$", "US$") else cur
+            if cur in ("$", "US$"):
+                cur = "USD"
+            elif cur in ("¥", "￥", "RMB"):
+                cur = "CNY"
+            out["currency"] = cur
     m = QTY_RE.search(flat)
     if m:
         qty = _num(m.group(1))
@@ -561,7 +702,7 @@ def _extract_doc(conn, sid, doc_key):
         conn.commit()
         return "missing"
     text, status = _extract_text(path)
-    fields = _parse_doc(text, doc_key) if status == "ok" else {}
+    fields = _parse_doc(text, doc_key) if _doc_parsed(status) else {}
     conn.execute(
         "UPDATE docs SET extract_status=?, extract_at=?, extract_json=? WHERE shipment_id=? AND doc_key=?",
         (
@@ -594,7 +735,7 @@ def _audit(conn, s, docs, rule):
         if not d["received"]:
             continue
         statuses[d["doc_key"]] = d.get("extract_status") or "pending"
-        if statuses[d["doc_key"]] == "ok" and d.get("extract_json"):
+        if _doc_parsed(statuses[d["doc_key"]]) and d.get("extract_json"):
             try:
                 parsed[d["doc_key"]] = json.loads(d["extract_json"])
             except (TypeError, ValueError):
@@ -620,26 +761,32 @@ def _audit(conn, s, docs, rule):
                     }
                 )
                 break
-        if (
-            d["doc_key"] == "invoice"
-            and p.get("total") is not None
-            and (p.get("currency") or "USD") == "USD"
-        ):
-            if declared_total > 0:
-                diff = abs(p["total"] - declared_total) / declared_total
-                if diff > 0.02:
-                    findings.append(
-                        {
-                            "level": "warn",
-                            "doc_key": "invoice",
-                            "text": f"Total invoice ${p['total']:,.2f} berbeda {diff * 100:.1f}% dari nilai shipment ${declared_total:,.2f}.",
-                        }
-                    )
+        if d["doc_key"] == "invoice" and p.get("total") is not None:
+            cur = (p.get("currency") or "USD").upper()
+            if cur == "USD":
+                if declared_total > 0:
+                    diff = abs(p["total"] - declared_total) / declared_total
+                    if diff > 0.02:
+                        findings.append(
+                            {
+                                "level": "warn",
+                                "doc_key": "invoice",
+                                "text": f"Total invoice ${p['total']:,.2f} berbeda {diff * 100:.1f}% dari nilai shipment ${declared_total:,.2f}.",
+                            }
+                        )
+            else:
+                findings.append(
+                    {
+                        "level": "info",
+                        "doc_key": "invoice",
+                        "text": f"Total invoice dalam {cur} ({p['total']:g}) belum dibandingkan otomatis (hanya USD) - verifikasi manual.",
+                    }
+                )
         unit = (p.get("qty_unit") or "").lower()
         if (
             p.get("qty") is not None
             and d["doc_key"] in ("invoice", "packing_list")
-            and unit in ("", "pcs", "units", "unit")
+            and unit in QTY_UNITS
         ):
             if abs(p["qty"] - s["qty"]) > 0.5:
                 findings.append(
@@ -655,6 +802,39 @@ def _audit(conn, s, docs, rule):
                     "level": "warn",
                     "doc_key": d["doc_key"],
                     "text": f"Consignee di {d['label']} ('{p['consignee'][:40]}') tidak cocok dengan buyer '{s['buyer']}'.",
+                }
+            )
+    # Rekonsiliasi lintas dokumen: invoice vs packing list (qty), packing list vs B/L (berat).
+    inv, pl, bl = parsed.get("invoice"), parsed.get("packing_list"), parsed.get("bl")
+    if inv and pl and inv.get("qty") is not None and pl.get("qty") is not None:
+        u_inv = (inv.get("qty_unit") or "").lower()
+        u_pl = (pl.get("qty_unit") or "").lower()
+        if (
+            u_inv in QTY_UNITS
+            and u_pl in QTY_UNITS
+            and abs(inv["qty"] - pl["qty"]) > 0.5
+        ):
+            findings.append(
+                {
+                    "level": "warn",
+                    "doc_key": "packing_list",
+                    "text": f"Qty invoice ({inv['qty']:g}) dan packing list ({pl['qty']:g}) tidak sama.",
+                }
+            )
+    if (
+        pl
+        and bl
+        and pl.get("gross_weight_kg") is not None
+        and bl.get("gross_weight_kg") is not None
+    ):
+        gw_pl, gw_bl = pl["gross_weight_kg"], bl["gross_weight_kg"]
+        top = max(gw_pl, gw_bl)
+        if top > 0 and abs(gw_pl - gw_bl) / top > 0.02:
+            findings.append(
+                {
+                    "level": "warn",
+                    "doc_key": "bl",
+                    "text": f"Gross weight packing list ({gw_pl:g} kg) dan B/L ({gw_bl:g} kg) berbeda lebih dari 2%.",
                 }
             )
     need_ocr = [
@@ -881,6 +1061,10 @@ def _rule_public(rule):
         "category": rule["category"],
         "permits": rule["permits"],
         "notes": rule["notes"],
+        "verification_status": rule.get("verification_status") or "unverified",
+        "verified_by": rule.get("verified_by") or "",
+        "verified_at": rule.get("verified_at") or "",
+        "source": rule.get("source") or "",
         "docs": [{"key": k, "label": l} for k, l, _ in _required_docs(rule)],
     }
 
@@ -974,7 +1158,7 @@ class Handler(BaseHTTPRequestHandler):
                         sum(
                             1
                             for x in d["docs"]
-                            if x["received"] and x.get("extract_status") == "ok"
+                            if x["received"] and _doc_parsed(x.get("extract_status"))
                         ),
                         sum(
                             1
@@ -1098,7 +1282,7 @@ class Handler(BaseHTTPRequestHandler):
                 1
                 for d in details
                 for x in d["docs"]
-                if x["received"] and x.get("extract_status") == "ok"
+                if x["received"] and _doc_parsed(x.get("extract_status"))
             ),
             "discrepancies_caught": sum(
                 1

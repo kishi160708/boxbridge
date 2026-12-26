@@ -2,7 +2,7 @@
 
 **Pre-shipment compliance audit for regulated imports from China to Indonesia**
 
-- Prepared: 26 December 2026
+- Prepared: 26 December 2026; updated 27 December 2026 (audit v1: local OCR, Mandarin parsing, cross-document checks, rule verification badge)
 - Competition: HIYEP *Sail From Hangzhou 2026* — Track 3, Cross-border Innovation Main Track
 - Currency: USD throughout. All projections come from `docs/plan/model.py` → `docs/plan/model.json`.
 - Status: living draft for the founder, mentors, and pilot partners. Every forecast is a **target**, not a commitment; every unverified figure is labelled.
@@ -14,11 +14,11 @@
 
 | Item | Status |
 |---|---|
-| Product | Working local MVP (`app/`): pre-check, magic-link upload, document audit v0, Clean Dispatch gate, 6-stage tracker, printable audit report, pilot CSV export |
+| Product | Working local MVP (`app/`): pre-check, magic-link upload, document audit v1 (PDF digital + local OCR for scans/images + Mandarin text + cross-document checks), rule verification badges, Clean Dispatch gate, 6-stage tracker, printable audit report, pilot CSV export |
 | Paying customers | None yet. No paid or completed customer pilot as of this draft. |
 | Team | Founder + open roles. Names, CVs, and team composition must be added before submission. |
 | Financials | Scenario model only (`model.py`), driven by labelled assumptions. Not historical results. |
-| Rules database | 12 example HS rules in app; not legal advice and not broker-verified yet. Full BTKI dataset is future work. |
+| Rules database | 12 example HS rules in app, each labelled `unverified` with a source field until broker review; not legal advice. Full BTKI dataset is future work. |
 | Unverified deck claims | The original pitch deck cites 74%, $6.5B, $2,478 demurrage, and OECD 17.4%. These are **not used in this plan or model** until primary sources are checked (see Appendix A). |
 
 This plan deliberately separates **what is built today**, **what we assume**, and **what must be proven by pilots**.
@@ -66,7 +66,7 @@ We start with one audit-mandatory niche — cosmetics and skincare — because B
 
 - **Pre-Check:** enter HS code, product, quantity, unit value, incoterm, origin/destination; app maps HS to permits and a required-document checklist, with findings.
 - **Magic Link pabrik:** unique token URL; factory uploads files without login; files stored under the shipment token.
-- **Audit Dokumen Otomatis v0:** deterministic extraction of text from digital PDFs and text files (PyMuPDF with pypdf fallback); checks HS code, invoice total vs quantity × unit value, quantity on invoice/packing list, and consignee match; marks scans as "needs OCR" rather than guessing.
+- **Audit Dokumen Otomatis v1:** deterministic extraction from digital PDFs and text files (PyMuPDF with pypdf fallback; UTF-8 then GB18030 decoding for Mandarin files), plus **local OCR** (`rapidocr-onnxruntime`, up to 3 pages/document at 160 dpi) for scanned PDFs and images. Parses English/Indonesian/Mandarin labels and checks HS code, invoice total vs quantity × unit value (USD; non-USD flagged for manual check), quantity on invoice/packing list vs shipment, consignee match, and cross-document consistency (invoice ↔ packing list quantity; packing list ↔ B/L gross weight). Unreadable docs are marked "needs OCR" rather than guessed; every rule carries a verification status badge (`unverified` today).
 - **Clean Dispatch gate:** dispatch and early stage advances are blocked when required documents are missing or audit has error-level findings (e.g., HS code conflict).
 - **Tracker:** six stages — Pre-Check, Documents Verified, Permits Filed, In Transit, Customs & Duties, Released — with an event log.
 - **Laporan Audit:** read-only share link separate from the factory upload token; printable/PDF and WhatsApp text.
@@ -82,9 +82,9 @@ We start with one audit-mandatory niche — cosmetics and skincare — because B
 ### 3.3 Known limitations (must be solved before paid scale)
 
 - No authentication/authorisation yet; only suitable for local or demo use with non-sensitive sample data.
-- No OCR for scanned PDFs/images and no LLM extraction for multilingual formats.
+- No LLM extraction for unusual formats, and no benchmark yet of OCR accuracy on real broker/customer documents (tests currently use printed/synthetic samples).
 - Rules database is 12 examples, not the full BTKI tariff book (candidate data source noted in research: API Indonesia, 11,545 HS codes, and EximPedia; not yet integrated or validated).
-- No cross-document weight/packing validation against B/L yet.
+- Cross-document checks cover quantity (invoice ↔ packing list) and gross weight (packing list ↔ B/L); carton/pallet-level and item-description matching are not implemented yet.
 - Single-tenant SQLite; no billing.
 
 ---
@@ -176,7 +176,7 @@ COGS = 15% partner share + $8 per shipment. Opex = payroll + GTM + tools + G&A (
 | Next 30 days | Confirm competition eligibility/deadline; form team; 10+ partner conversations; 1 partner LOI | Email/chat records, LOI, conversation log |
 | Next 60 days | 2–3 real pilot shipments; baseline vs Boxbridge audit time; 1 case study | Filled `pilot-metrics.csv`, partner quote |
 | Next 90 days | Paid pilot or written willingness-to-pay; business plan + deck v2; 3-minute demo video | Invoice/WA confirmation, deck PDF |
-| Months 4–6 | OCR and auth/security for real documents; broker-verified rule set for first niche; 2 broker partners | Test coverage, rule provenance sheet |
+| Months 4–6 | Auth/security for real documents; OCR accuracy benchmark on 10–20 real documents; broker-verified rule set for first niche; 2 broker partners | Test coverage, rule provenance sheet, benchmark report |
 | Year 1 | 3 active partners, 288 audited shipments (base target) | Pilot metrics and revenue records |
 
 ---
@@ -190,7 +190,7 @@ COGS = 15% partner share + $8 per shipment. Opex = payroll + GTM + tools + G&A (
 | Incumbents add buyer-side tools | Medium | Niche depth, pilot data, broker channel, fast iteration |
 | Long sales cycles / low willingness to pay | High | Free pilot with explicit metric, flat low fee, broker referral channel |
 | Security/privacy of client documents | High | Auth, encryption, access roles, data minimisation before real docs; local-only today |
-| OCR/extraction accuracy | Medium | Deterministic checks; mark scans as needing OCR; confidence and manual review; evaluate on labelled documents |
+| OCR/extraction accuracy | Medium | Local OCR + deterministic checks; unreadable docs marked as needing OCR; verification status badge per rule; manual review; benchmark on labelled real documents before claiming accuracy |
 | Single corridor/category concentration | Medium | Expand only after beachhead proof; reuse rule engine and doc audit |
 | Key-person / student team time | Medium | Recruit 3+ roles, document SOP (`docs/plan/workflow.md`), keep MVP simple |
 
@@ -209,7 +209,7 @@ COGS = 15% partner share + $8 per shipment. Opex = payroll + GTM + tools + G&A (
 ## Appendix A — Data provenance and open questions
 
 **Used in this plan**
-- Product capabilities: verified by `python -X utf8 app/test_smoke.py` and code in `app/server.py`.
+- Product capabilities: verified by `python -X utf8 app/test_smoke.py` (`SMOKE OK`, `DEMO SEED OK`, `OCR IMAGE OK`) and code in `app/server.py`; OCR/Chinese tests use synthetic printed documents, not real customer docs.
 - Competitor descriptions and regulation notes: compiled in `docs/research/` with vendor/public sources; vendor claims are not independently audited.
 - Financial figures: assumptions inside `docs/plan/model.py`; outputs reproduced in `model.json`.
 

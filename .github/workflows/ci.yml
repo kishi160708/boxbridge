@@ -13,5 +13,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pymupdf
+      - run: sudo apt-get update && sudo apt-get install -y libgl1
+      - run: pip install pymupdf rapidocr-onnxruntime==1.2.3
       - run: python -X utf8 app/test_smoke.py

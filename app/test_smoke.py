@@ -29,6 +29,26 @@ def make_pdf(lines):
     return data
 
 
+def make_scanned_pdf(lines):
+    """PDF berisi gambar hasil render (tanpa layer teks) untuk menguji jalur OCR."""
+    import pymupdf
+
+    src = pymupdf.open()
+    page = src.new_page()
+    y = 72
+    for line in lines:
+        page.insert_text((72, y), line, fontsize=12)
+        y += 18
+    pix = page.get_pixmap(dpi=150)
+    out = pymupdf.open()
+    pg2 = out.new_page(width=page.rect.width, height=page.rect.height)
+    pg2.insert_image(pg2.rect, stream=pix.tobytes("png"))
+    data = out.tobytes()
+    src.close()
+    out.close()
+    return data
+
+
 def req(port, method, path, data=None, headers=None):
     body = data if isinstance(data, (bytes, type(None))) else json.dumps(data).encode()
     hdr = dict(headers or {})
@@ -38,7 +58,7 @@ def req(port, method, path, data=None, headers=None):
         f"http://127.0.0.1:{port}{path}", data=body, headers=hdr, method=method
     )
     try:
-        with urllib.request.urlopen(r, timeout=10) as resp:
+        with urllib.request.urlopen(r, timeout=30) as resp:
             raw = resp.read()
             return resp.status, json.loads(
                 raw
@@ -245,7 +265,12 @@ def main():
         f_pl = up["audit"]["fields"]["packing_list"]
         assert f_pl["qty"] == 10 and f_pl["gross_weight_kg"] == 25.0, f_pl
         assert f_pl["hs_codes"] == ["3304.99.00"], f_pl
-        assert len(up["audit"]["findings"]) == n_findings, up["audit"]["findings"]
+        # Rekonsiliasi lintas dokumen: qty invoice (12) vs packing list (10) -> 1 temuan baru
+        assert len(up["audit"]["findings"]) == n_findings + 1, up["audit"]["findings"]
+        assert any(
+            "Qty invoice (12) dan packing list (10) tidak sama" in f["text"]
+            for f in up["audit"]["findings"]
+        ), up["audit"]["findings"]
 
         # PDF scan (tanpa teks) -> status scanned, muncul saran OCR
         st, up = req(
@@ -262,6 +287,56 @@ def main():
             and "Certificate of Origin" in f["text"]
             for f in up["audit"]["findings"]
         ), up["audit"]["findings"]
+
+        # PDF scan berisi gambar -> OCR lokal membaca teks, status "ocr", field terisi
+        st, up = req(
+            port,
+            "POST",
+            f"/api/upload/{token3}/bl",
+            data=make_scanned_pdf(
+                ["BILL OF LADING", "Consignee: PT Uji", "Gross Weight: 25 KG"]
+            ),
+            headers={"X-Filename": "bl_scan.pdf"},
+        )
+        assert st == 200, up
+        assert up["audit"]["statuses"]["bl"] == "ocr", up["audit"]["statuses"]
+        f_bl = up["audit"]["fields"]["bl"]
+        assert f_bl["consignee"] == "PT Uji" and f_bl["gross_weight_kg"] == 25.0, f_bl
+        assert not any(
+            "berbeda lebih dari 2%" in f["text"] for f in up["audit"]["findings"]
+        ), up["audit"]["findings"]
+
+        # File teks Mandarin (GB18030) -> decode + regex label Mandarin terbaca
+        cn_txt = (
+            "商业发票\n"
+            "发票号码：FP-2026-88\n"
+            "卖方：广州美妆实验室\n"
+            "收货人：PT Uji\n"
+            "海关编码：3304.99.00\n"
+            "数量：10 件\n"
+            "毛重：25 KG\n"
+        )
+        st, up = req(
+            port,
+            "POST",
+            f"/api/upload/{token3}/api",
+            data=cn_txt.encode("gb18030"),
+            headers={"X-Filename": "api_zh.txt"},
+        )
+        assert st == 200, up
+        assert up["audit"]["statuses"]["api"] == "ok", up["audit"]["statuses"]
+        f_api = up["audit"]["fields"]["api"]
+        assert f_api["invoice_no"] == "FP-2026-88", f_api
+        assert f_api["consignee"].startswith("PT Uji"), f_api
+        assert f_api["hs_codes"] == ["3304.99.00"], f_api
+        assert f_api["qty"] == 10.0 and f_api["qty_unit"] == "件", f_api
+        assert f_api["seller"] == "广州美妆实验室", f_api
+
+        # Aturan HS membawa status verifikasi + sumber (tidak mengklaim terverifikasi)
+        assert up["rule"]["verification_status"] == "unverified", up["rule"]
+        assert up["rule"]["source"] and "belum diverifikasi" in up["rule"]["source"], up[
+            "rule"
+        ]
 
         # doc_key aneh tidak boleh menulis file di luar folder upload shipment
         st, err = req(
@@ -365,8 +440,9 @@ def main():
         assert d3["share_token"] and d3["share_token"] != token3
         st, rep = req(port, "GET", f"/api/report/{d3['share_token']}")
         assert st == 200 and rep["ref"] == d3["ref"], rep
-        assert rep["audit"]["summary"]["parsed"] == 2, rep["audit"]["summary"]
+        assert rep["audit"]["summary"]["parsed"] == 4, rep["audit"]["summary"]
         assert rep["audit"]["statuses"]["coo"] == "scanned"
+        assert rep["audit"]["statuses"]["bl"] == "ocr"
         st, err = req(port, "GET", "/api/report/tidak-ada")
         assert st == 404, (st, err)
 
@@ -378,9 +454,9 @@ def main():
         st, meta2 = req(port, "GET", "/api/meta")
         stats2 = meta2["stats"]
         assert stats2["total"] == 4 and stats2["in_transit"] == 1, stats2
-        assert stats2["docs_received"] == 17, stats2
-        assert stats2["docs_parsed"] == 3, stats2
-        assert stats2["discrepancies_caught"] == 5, stats2
+        assert stats2["docs_received"] == 19, stats2
+        assert stats2["docs_parsed"] == 5, stats2
+        assert stats2["discrepancies_caught"] == 6, stats2
         assert stats2["pilot_shipments"] == 1 and stats2["minutes_saved"] == 33.0, (
             stats2
         )
@@ -393,6 +469,40 @@ def main():
             proc.kill()
         shutil.rmtree(tmp, ignore_errors=True)
     check_demo_seed()
+    check_ocr_image()
+
+
+def check_ocr_image():
+    """OCR gambar PNG (bukan PDF) lewat _extract_text; status harus 'ocr'."""
+    import pymupdf
+
+    if BASE not in sys.path:
+        sys.path.insert(0, BASE)
+    import server
+
+    tmp = tempfile.mkdtemp(prefix="boxbridge_ocr_img_")
+    try:
+        doc = pymupdf.open()
+        page = doc.new_page()
+        y = 72
+        for line in ["COMMERCIAL INVOICE", "HS Code: 3304.99.00", "Total: USD 9000.00"]:
+            page.insert_text((72, y), line, fontsize=12)
+            y += 18
+        pix = page.get_pixmap(dpi=150)
+        path = os.path.join(tmp, "invoice_scan.png")
+        pix.save(path)
+        doc.close()
+        text, status = server._extract_text(path)
+        assert status == "ocr", (status, text)
+        fields = server._parse_doc(text, "invoice")
+        # Nominal 9000.00 tidak boleh terbaca sebagai HS code (regresi false positive)
+        assert fields["hs_codes"] == ["3304.99.00"] and fields["total"] == 9000.0, fields
+        # HS 6 digit hanya diterima bila berlabel (mis. "HS Code:"), bukan angka bebas
+        short = server._parse_doc("HS Code: 3304.99\nTotal: USD 9000.00\n", "invoice")
+        assert short["hs_codes"] == ["3304.99"], short
+        print("OCR IMAGE OK")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def check_demo_seed():

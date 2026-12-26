@@ -71,6 +71,8 @@ Sumber & implikasi untuk Boxbridge: [rubric-and-schedule.md](rubric-and-schedule
 
 **Kesimpulan:** Ada dua versi jadwal. Jika cutoff sebenarnya 15 Des 2026, pendaftaran sudah lewat; jika mengikuti situs acara, masih ada waktu sampai awal Jan 2027. **Segera hubungi panitia (email/WhatsApp di atas) untuk kepastian pendaftaran, syarat kewarganegaraan/status mahasiswa, dan ukuran tim minimal.**
 
+**Verifikasi ulang 27 Des 2026:** lihat [site-verification-2026-12-27.md](site-verification-2026-12-27.md) — kutipan persis dari bundle situs, aturan tim 1–10 (wajib ada mahasiswa internasional), batas unggah 5 MB/file di Applicant Panel, dan daftar kategori dokumen. Status owner: sudah mendaftar.
+
 ## Bacaan lain
 
 - Rilis pembukaan HIYEP: https://english.ebrun.com/20261030/717944.shtml

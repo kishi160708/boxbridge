@@ -172,7 +172,8 @@ async function viewNew() {
     if (!r) { preview.textContent = t('hsUnknownPreview'); return; }
     const ri = BX.ruleInfo(r);
     preview.innerHTML = `<b>${esc(ri.description)}</b> · ${esc(BX.categoryName(r.category))}
-      <div class="chips">${r.permits.map(p => `<span class="badge green">${esc(p)}</span>`).join('')}</div>
+      <div class="chips">${r.permits.map(p => `<span class="badge green">${esc(p)}</span>`).join('')}
+        <span class="badge ${r.verification_status === 'broker-verified' ? 'green' : 'amber'}" title="${esc(r.source || '')}">${esc(r.verification_status === 'broker-verified' ? t('ruleVerified') : t('ruleUnverified'))}</span></div>
       <div class="muted small">${esc(ri.notes)}</div>
       <div class="small" style="margin-top:6px">${esc(t('requiredDocsLine', { n: r.docs.length, list: r.docs.map(d => BX.docLabel(d.label)).join(', ') }))}</div>`;
   };
@@ -209,11 +210,16 @@ function docsHtml(d, uploader) {
     const right = uploader
       ? `<label class="btn ghost sm">${doc.received ? esc(t('replaceFile')) : esc(t('upload'))}<input type="file" data-doc="${esc(doc.doc_key)}" style="display:none" /></label>`
       : (!doc.received ? `<label class="btn ghost sm">${esc(t('upload'))}<input type="file" data-doc="${esc(doc.doc_key)}" style="display:none" /></label>` : '');
+    const statusTag = doc.received && doc.extract_status === 'ocr'
+      ? ` <span class="badge gray small">${esc(t('ocrUsed'))}</span>`
+      : doc.received && doc.extract_status === 'scanned'
+        ? ` <span class="badge amber small">${esc(t('ocrNeeded'))}</span>`
+        : '';
     return `<div class="doc">
       <div class="ico ${doc.received ? 'ok' : 'no'}">${doc.received ? '✓' : '!'}</div>
       <div class="meta">
         <div class="name">${esc(BX.docLabel(doc.label))} ${doc.required ? '' : `<span class="muted small">(${esc(t('optional'))})</span>`}</div>
-        <div class="file">${doc.received ? `${esc(doc.filename)} · ${fmtBytes(doc.size)} · ${fmtDate(doc.uploaded_at)}` : esc(t('notReceived'))}</div>
+        <div class="file">${doc.received ? `${esc(doc.filename)} · ${fmtBytes(doc.size)} · ${fmtDate(doc.uploaded_at)}` : esc(t('notReceived'))}${statusTag}</div>
       </div>
       ${right}
     </div>`;
@@ -304,7 +310,10 @@ async function viewDetail(id) {
       <div>
         <div class="card" style="margin-top:0">
           <div class="row-between"><h2>${esc(t('checklistTitle', { done: d.docs.filter(x => x.received).length, total: d.docs.length }))}</h2>
-            <span class="badge ${d.rule ? 'green' : 'red'}">${d.rule ? esc(BX.categoryName(d.rule.category)) : esc(t('hsUnknownBadge'))}</span></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+              <span class="badge ${d.rule ? 'green' : 'red'}">${d.rule ? esc(BX.categoryName(d.rule.category)) : esc(t('hsUnknownBadge'))}</span>
+              ${d.rule ? `<span class="badge ${d.rule.verification_status === 'broker-verified' ? 'green' : 'amber'}" title="${esc(d.rule.source || '')}">${esc(d.rule.verification_status === 'broker-verified' ? t('ruleVerified') : t('ruleUnverified'))}</span>` : ''}
+            </div></div>
           ${d.rule ? `<div class="muted small" style="margin-bottom:8px">${esc(ri.description)} — ${esc(ri.notes)}</div>` : ''}
           ${docsHtml(d, false)}
         </div>

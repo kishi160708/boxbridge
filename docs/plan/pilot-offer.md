@@ -9,7 +9,7 @@ Uji coba **gratis** pre-shipment compliance audit untuk 2–3 shipment impor Chi
 **Yang Boxbridge kerjakan (sebelum kargo berangkat):**
 1. Cocokkan HS code produk dengan daftar izin/dokumen yang berlaku (BPOM, SNI, Halal, Kemenkes, Karantina, LARTAS — saat ini contoh referensi; partner broker memverifikasi).
 2. Buat checklist dokumen + magic link agar pabrik bisa upload dokumen tanpa login.
-3. Audit otomatis dokumen yang diunggah (PDF digital): nomor invoice, HS code, qty, total, consignee; tandai selisih dengan data shipment.
+3. Audit otomatis dokumen yang diunggah (PDF digital, PDF scan/gambar via OCR lokal, teks Inggris/Indonesia/Mandarin): nomor invoice, HS code, qty, total, consignee, berat; cek selisih dengan data shipment dan antar dokumen (qty invoice↔packing list, berat packing list↔B/L). Status aturan HS ditampilkan apa adanya (`unverified` sampai broker memverifikasi).
 4. Terbitkan **Laporan Audit PDF** (read-only link) + tracker 5 tahap clearance yang bisa dibuka tim buyer/broker.
 
 **Yang Boxbridge TIDAK lakukan (di pilot):**
@@ -48,5 +48,7 @@ Template tabel: `docs/plan/pilot-metrics.csv` (salin per shipment, jangan masukk
 ## Yang belum boleh diklaim
 
 - Angka "74% / $6.5B / $2,478" dari deck belum diverifikasi ulang ke sumber primer.
-- "AI 99%" — belum; audit v0 berbasis regex + PyMuPDF, OCR/LLM belum ada.
-- Aturan HS/izin di aplikasi masih 12 contoh; jangan dijual sebagai database legal.
+- "AI 99%" — belum; audit berbasis regex + PyMuPDF + OCR lokal (rapidocr-onnxruntime), LLM belum ada; akurasi pada dokumen nyata belum diukur.
+- Aturan HS/izin di aplikasi masih 12 contoh berstatus `unverified`; jangan dijual sebagai database legal.
+
+**Template lengkap & kit pilot:** [pilot-kit/](pilot-kit/README.md).

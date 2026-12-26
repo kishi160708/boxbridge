@@ -10,6 +10,9 @@ Update: 26 Des 2026.
 - [x] MVP berjalan: pre-check HS → checklist izin/dokumen → magic link pabrik → upload file nyata → Clean Dispatch → tracker 6 tahap → event log (`app/`).
 - [x] Smoke test end-to-end lulus; UI diverifikasi di Chrome (0 console error).
 - [x] Repo GitHub publik dengan aturan kolaborasi semi-private + skill proyek terpasang.
+- [x] Audit dokumen v1 (27 Des 2026): OCR lokal untuk PDF scan & gambar, parsing teks Mandarin (GB18030), rekonsiliasi lintas dokumen (qty invoice↔packing list, berat packing list↔B/L), status verifikasi aturan + sumber di UI/API.
+- [x] Kit pilot (27 Des 2026): template outreach ID/EN/ZH, panduan wawancara broker, LOI, lead tracker, peta bukti rubrik (`docs/plan/pilot-kit/`) + `action-plan.md`.
+- [x] Verifikasi ulang situs lomba 27 Des 2026 (`docs/competition/site-verification-2026-12-27.md`).
 
 ## Sedang dikerjakan / berikutnya
 
@@ -24,8 +27,8 @@ Update: 26 Des 2026.
 | P1 | Update pitch deck: tim, kompetisi, traction, roadmap, ask | PDF deck v2 | **Belum** |
 | P2 | **Pilot kit**: Laporan Audit PDF read-only (share_token terpisah dari token upload) + pilot offer + tabel metrik | `#/report/<share_token>`, `docs/plan/pilot-offer.md`, `pilot-metrics.csv` | **Selesai** |
 | P2 | **Efisiensi**: WA share link pabrik & laporan, export CSV metrik pilot + kartu bukti, host LAN (`BOXBRIDGE_HOST`), CI GitHub Actions, SOP (`docs/plan/workflow.md`) | endpoint `/api/export/pilot.csv`, UI, `.github/workflows/ci.yml` | **Selesai** |
-| P2 | Audit dokumen v0: ekstraksi teks PDF/file teks + rekonsiliasi HS/total/qty/consignee | `_extract_text`, `_parse_doc`, `_audit` di `app/server.py` + panel UI | **Selesai** (diuji di `test_smoke.py`) |
-| P2 | OCR untuk PDF scan/gambar (PaddleOCR/Docling) + LLM extraction multi-bahasa | Pipeline OCR + schema JSON | **Belum** |
+| P2 | Audit dokumen v1: OCR PDF scan/gambar (RapidOCR lokal) + teks Mandarin + lintas dokumen + badge status aturan | `_extract_text`, `_parse_doc`, `_audit` di `app/server.py` + UI | **Selesai** (27 Des 2026; `SMOKE OK`, `DEMO SEED OK`, `OCR IMAGE OK`) |
+| P2 | LLM extraction untuk format dokumen tak lazim (opsional) + benchmark akurasi OCR pada 10–20 dokumen nyata | Hasil benchmark field-level | **Belum** — butuh dokumen nyata dari broker |
 | P2 | Dataset BTKI 2022 lengkap / API HS (apiindonesia.id dsb.) | `hs_rules` ≥ 11.545 kode + tarif | **Belum** |
 | P2 | Migrasi produksi Next.js + Supabase (auth, storage, RLS) | App multi-user online | **Belum** |
 | P3 | Integrasi broker/CEISA via partner; tracking kapal | Integrasi | **Belum** |

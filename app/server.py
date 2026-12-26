@@ -178,6 +178,13 @@ def init_db():
                 stage INTEGER NOT NULL DEFAULT 0,
                 token TEXT UNIQUE NOT NULL,
                 share_token TEXT,
+                partner TEXT DEFAULT '',
+                baseline_minutes REAL,
+                boxbridge_minutes REAL,
+                baseline_source TEXT DEFAULT '',
+                willingness_to_pay_usd REAL,
+                partner_interest TEXT DEFAULT '',
+                pilot_notes TEXT DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -206,10 +213,19 @@ def init_db():
         )
         # Migrasi ringan untuk DB lama yang belum punya kolom ekstraksi dokumen.
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(docs)")}
-        if "share_token" not in {
-            r["name"] for r in conn.execute("PRAGMA table_info(shipments)")
-        }:
-            conn.execute("ALTER TABLE shipments ADD COLUMN share_token TEXT")
+        ship_cols = {r["name"] for r in conn.execute("PRAGMA table_info(shipments)")}
+        for col, ddl in (
+            ("share_token", "TEXT"),
+            ("partner", "TEXT DEFAULT ''"),
+            ("baseline_minutes", "REAL"),
+            ("boxbridge_minutes", "REAL"),
+            ("baseline_source", "TEXT DEFAULT ''"),
+            ("willingness_to_pay_usd", "REAL"),
+            ("partner_interest", "TEXT DEFAULT ''"),
+            ("pilot_notes", "TEXT DEFAULT ''"),
+        ):
+            if col not in ship_cols:
+                conn.execute(f"ALTER TABLE shipments ADD COLUMN {col} {ddl}")
         for r in conn.execute(
             "SELECT id FROM shipments WHERE share_token IS NULL OR share_token=''"
         ).fetchall():
@@ -281,6 +297,19 @@ def _seed_demo(conn):
             fh.write(raw)
         _set_doc(conn, s1["id"], key, filename, len(raw), actor="demo")
     _advance(conn, s1["id"], actor="demo")
+    _set_pilot(
+        conn,
+        s1["id"],
+        {
+            "partner": "PPJK Contoh (demo)",
+            "baseline_minutes": 45,
+            "boxbridge_minutes": 12,
+            "baseline_source": "Estimasi demo - ganti dengan data pilot nyata",
+            "willingness_to_pay_usd": 200,
+            "partner_interest": "pilot",
+            "pilot_notes": "Data contoh seed demo.",
+        },
+    )
     _create_shipment(
         conn,
         {
@@ -793,6 +822,58 @@ def _dispatch(conn, sid, actor="buyer"):
         conn.commit()
 
 
+def _pilot_saved(d):
+    b, bm = d.get("baseline_minutes"), d.get("boxbridge_minutes")
+    if b is None or bm is None:
+        return None
+    return round(b - bm, 2)
+
+
+def _set_pilot(conn, sid, data):
+    s = conn.execute("SELECT id FROM shipments WHERE id=?", (sid,)).fetchone()
+    if not s:
+        raise KeyError("Shipment tidak ditemukan")
+
+    def opt_num(key, label):
+        raw = data.get(key)
+        if raw in (None, ""):
+            return None
+        try:
+            x = float(raw)
+        except (TypeError, ValueError):
+            raise ValueError(f"{label} tidak valid.")
+        if x != x or x in (float("inf"), float("-inf")) or x < 0:
+            raise ValueError(f"{label} tidak valid.")
+        return round(x, 2)
+
+    baseline = opt_num("baseline_minutes", "Menit baseline")
+    box_min = opt_num("boxbridge_minutes", "Menit Boxbridge")
+    wtp = opt_num("willingness_to_pay_usd", "Kesediaan bayar")
+    partner = str(data.get("partner", "")).strip()[:120]
+    source = str(data.get("baseline_source", "")).strip()[:200]
+    interest = str(data.get("partner_interest", "")).strip().lower()[:30]
+    if interest not in ("", "lead", "pilot", "paid", "loi", "churn"):
+        raise ValueError("Status minat partner tidak valid.")
+    notes = str(data.get("pilot_notes", "")).strip()[:500]
+    conn.execute(
+        """UPDATE shipments SET partner=?, baseline_minutes=?, boxbridge_minutes=?,
+           baseline_source=?, willingness_to_pay_usd=?, partner_interest=?, pilot_notes=?,
+           updated_at=? WHERE id=?""",
+        (partner, baseline, box_min, source, wtp, interest, notes, now_iso(), sid),
+    )
+
+    def fmt(x):
+        return "-" if x is None else f"{x:g}"
+
+    _event(
+        conn,
+        sid,
+        "buyer",
+        f"Data pilot disimpan: {fmt(baseline)} -> {fmt(box_min)} menit · minat {interest or '-'}",
+    )
+    conn.commit()
+
+
 def _rule_public(rule):
     return {
         "hs_code": rule["hs_code"],
@@ -867,6 +948,14 @@ class Handler(BaseHTTPRequestHandler):
                     "missing_docs",
                     "created_at",
                     "updated_at",
+                    "partner",
+                    "baseline_minutes",
+                    "boxbridge_minutes",
+                    "minutes_saved",
+                    "willingness_to_pay_usd",
+                    "partner_interest",
+                    "baseline_source",
+                    "pilot_notes",
                 ]
             )
             for d in details:
@@ -899,6 +988,20 @@ class Handler(BaseHTTPRequestHandler):
                         ),
                         d["created_at"],
                         d["updated_at"],
+                        d.get("partner") or "",
+                        ""
+                        if d.get("baseline_minutes") is None
+                        else d["baseline_minutes"],
+                        ""
+                        if d.get("boxbridge_minutes") is None
+                        else d["boxbridge_minutes"],
+                        "" if _pilot_saved(d) is None else _pilot_saved(d),
+                        ""
+                        if d.get("willingness_to_pay_usd") is None
+                        else d["willingness_to_pay_usd"],
+                        d.get("partner_interest") or "",
+                        d.get("baseline_source") or "",
+                        d.get("pilot_notes") or "",
                     ]
                 )
             body = out.getvalue().encode("utf-8-sig")
@@ -1003,6 +1106,11 @@ class Handler(BaseHTTPRequestHandler):
                 for f in d["audit"]["findings"]
                 if f["level"] in ("error", "warn")
             ),
+            "pilot_shipments": sum(1 for d in details if _pilot_saved(d) is not None),
+            "minutes_saved": round(
+                sum(_pilot_saved(d) for d in details if _pilot_saved(d) is not None),
+                2,
+            ),
         }
 
     # ---------- POST ----------
@@ -1048,6 +1156,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(d)
         if action == "upload" and len(parts) == 5:
             return self._buyer_upload(sid, parts[4])
+        if action == "pilot":
+            try:
+                data = json.loads(self._read_body() or b"{}")
+            except json.JSONDecodeError:
+                raise ValueError("Body JSON tidak valid")
+            if not isinstance(data, dict):
+                raise ValueError("Body JSON tidak valid")
+            with db() as conn:
+                _set_pilot(conn, sid, data)
+                d = _detail(conn, sid)
+            return self._json(d)
         return self._json({"error": "Aksi tidak dikenal"}, 404)
 
     def _buyer_upload(self, sid, doc_key):

@@ -37,6 +37,8 @@ Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Hal
 
 **Bahasa:** UI dan laporan bisa diganti 3 bahasa (Indonesia / English / 简体中文) lewat tombol `ID · EN · 中文` di header; pilihan tersimpan di browser. Pesan temuan audit & error dari server diterjemahkan di sisi tampilan.
 
+**Bukti pilot:** di halaman shipment ada form **Bukti Pilot** (partner, waktu audit manual vs Boxbridge, sumber baseline, kesediaan bayar, status partner, catatan). Dashboard menampilkan total *Menit hemat dari pilot*; CSV export (`/api/export/pilot.csv`) menyertakan kolom `partner`, `baseline_minutes`, `boxbridge_minutes`, `minutes_saved`, `willingness_to_pay_usd`, `partner_interest`; laporan cetak menampilkan bagian Pilot Evidence bila data terisi. Seed demo berisi contoh data pilot (ditandai demo).
+
 ## Dokumen kunci
 
 - [Info lomba & kontradiksi jadwal](docs/competition/overview.md) — **baca ini dulu sebelum daftar**

@@ -333,6 +333,34 @@ def main():
         st, d4_after = req(port, "GET", f"/api/shipments/{d4['id']}")
         assert d4_after["stage"] == 0, d4_after["stage"]
 
+        # Bukti pilot: simpan metrik manual vs Boxbridge + validasi input
+        st, pil = req(
+            port,
+            "POST",
+            f"/api/shipments/{d4['id']}/pilot",
+            {
+                "partner": "PPJK Uji",
+                "baseline_minutes": 45,
+                "boxbridge_minutes": 12,
+                "baseline_source": "stopwatch",
+                "willingness_to_pay_usd": 200,
+                "partner_interest": "pilot",
+                "pilot_notes": "uji",
+            },
+        )
+        assert st == 200 and pil["partner"] == "PPJK Uji", pil
+        assert pil["baseline_minutes"] == 45.0 and pil["boxbridge_minutes"] == 12.0, pil
+        assert any("Data pilot disimpan" in e["message"] for e in pil["events"]), pil[
+            "events"
+        ]
+        for bad in (
+            {"baseline_minutes": -1},
+            {"partner_interest": "ngawur"},
+            {"boxbridge_minutes": "NaN"},
+        ):
+            st, err = req(port, "POST", f"/api/shipments/{d4['id']}/pilot", bad)
+            assert st == 400, (bad, st, err)
+
         # Laporan read-only via share_token terpisah dari token upload pabrik
         assert d3["share_token"] and d3["share_token"] != token3
         st, rep = req(port, "GET", f"/api/report/{d3['share_token']}")
@@ -345,6 +373,7 @@ def main():
         st, csv_text = req(port, "GET", "/api/export/pilot.csv")
         assert st == 200 and "discrepancies_caught" in csv_text, csv_text[:200]
         assert d3["ref"] in csv_text and csv_text.count("\n") >= 4, csv_text
+        assert "minutes_saved" in csv_text and "PPJK Uji" in csv_text, csv_text[:400]
 
         st, meta2 = req(port, "GET", "/api/meta")
         stats2 = meta2["stats"]
@@ -352,6 +381,9 @@ def main():
         assert stats2["docs_received"] == 17, stats2
         assert stats2["docs_parsed"] == 3, stats2
         assert stats2["discrepancies_caught"] == 5, stats2
+        assert stats2["pilot_shipments"] == 1 and stats2["minutes_saved"] == 33.0, (
+            stats2
+        )
         print("SMOKE OK:", json.dumps(meta2["stats"]))
     finally:
         proc.terminate()
@@ -401,6 +433,14 @@ def check_demo_seed():
         assert s1["audit"]["summary"] == {"parsed": 7, "need_ocr": 0, "findings": 0}, (
             s1["audit"]
         )
+        assert s1["baseline_minutes"] == 45 and s1["boxbridge_minutes"] == 12, s1
+        assert s1["partner"] == "PPJK Contoh (demo)", s1
+        st, meta = req(port, "GET", "/api/meta")
+        assert (
+            st == 200
+            and meta["stats"]["pilot_shipments"] == 1
+            and meta["stats"]["minutes_saved"] == 33.0
+        ), meta
         print("DEMO SEED OK")
     finally:
         proc.terminate()

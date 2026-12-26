@@ -114,10 +114,11 @@ async function viewDashboard() {
       <div class="card stat"><div class="num">${st.in_transit}</div><div class="lbl">${esc(t('statTransit'))}</div></div>
       <div class="card stat amber"><div class="num">${st.missing_docs}</div><div class="lbl">${esc(t('statMissing'))}</div></div>
     </div>
-    <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:16px">
+    <div class="grid grid-4" style="margin-top:16px">
       <div class="card stat"><div class="num">${st.docs_received}</div><div class="lbl">${esc(t('statReceived'))}</div></div>
       <div class="card stat green"><div class="num">${st.docs_parsed}</div><div class="lbl">${esc(t('statParsed'))}</div></div>
       <div class="card stat amber"><div class="num">${st.discrepancies_caught}</div><div class="lbl">${esc(t('statDiscrepancies'))}</div></div>
+      <div class="card stat green"><div class="num">${st.minutes_saved ?? 0}</div><div class="lbl">${esc(t('statMinutesSaved'))}</div></div>
     </div>
     <div class="card" style="margin-top:18px;padding:8px 6px 4px">
       ${shipments.length ? `
@@ -265,6 +266,16 @@ async function viewDetail(id) {
     return `<div class="event"><div><b>${esc(label)}</b> · ${parts.join(' · ') || esc(t('auditNoFields'))}</div></div>`;
   }).join('');
   const ri = d.rule ? BX.ruleInfo(d.rule) : null;
+  const pilotHas = d.baseline_minutes != null && d.boxbridge_minutes != null;
+  const pilotPct = pilotHas && d.baseline_minutes > 0
+    ? Math.round((d.baseline_minutes - d.boxbridge_minutes) / d.baseline_minutes * 100) : 0;
+  const pilotValues = {
+    partner: d.partner || '', baseline: d.baseline_minutes ?? '', boxbridge: d.boxbridge_minutes ?? '',
+    source: d.baseline_source || '', wtp: d.willingness_to_pay_usd ?? '', interest: d.partner_interest || '',
+    notes: d.pilot_notes || '',
+  };
+  const interestOpts = ['lead', 'pilot', 'paid', 'loi', 'churn'].map(v =>
+    `<option value="${v}" ${pilotValues.interest === v ? 'selected' : ''}>${esc(t('interest_' + v))}</option>`).join('');
   $app.innerHTML = `
     <a class="back" href="#/">${esc(t('backDashboard'))}</a>
     <div class="row-between">
@@ -306,6 +317,24 @@ async function viewDetail(id) {
             <a class="btn ghost sm" href="${esc(uploadBase)}" target="_blank" rel="noopener">${esc(t('open'))}</a>
           </div>
           <a class="btn sm" style="margin-top:10px" href="${esc(waFactory)}" target="_blank" rel="noopener">${esc(t('sendWaFactory'))}</a>
+        </div>
+        <div class="card">
+          <h2>${esc(t('pilotTitle'))}</h2>
+          <p class="muted small" style="margin:0 0 10px">${esc(t('pilotDesc'))}</p>
+          ${pilotHas ? `<div class="issue" style="border-bottom:1px solid var(--line)"><span class="dot" style="background:var(--green)"></span><span>${esc(t('pilotSavedSummary', { saved: d.baseline_minutes - d.boxbridge_minutes, pct: pilotPct, baseline: d.baseline_minutes }))}</span></div>` : ''}
+          <form id="pilot-form">
+            <div class="form-grid">
+              <div class="field"><label>${esc(t('pilotPartner'))}</label><input name="partner" value="${esc(pilotValues.partner)}" placeholder="PPJK / Importir" /></div>
+              <div class="field"><label>${esc(t('pilotInterest'))}</label>
+                <select name="partner_interest"><option value="">—</option>${interestOpts}</select></div>
+              <div class="field"><label>${esc(t('pilotBaseline'))}</label><input name="baseline_minutes" type="number" min="0" step="0.1" value="${esc(pilotValues.baseline)}" /></div>
+              <div class="field"><label>${esc(t('pilotBoxbridge'))}</label><input name="boxbridge_minutes" type="number" min="0" step="0.1" value="${esc(pilotValues.boxbridge)}" /></div>
+              <div class="field"><label>${esc(t('pilotWtp'))}</label><input name="willingness_to_pay_usd" type="number" min="0" step="1" value="${esc(pilotValues.wtp)}" /></div>
+              <div class="field"><label>${esc(t('pilotSource'))}</label><input name="baseline_source" value="${esc(pilotValues.source)}" /></div>
+              <div class="field full"><label>${esc(t('pilotNotes'))}</label><input name="pilot_notes" value="${esc(pilotValues.notes)}" /></div>
+              <div class="field full" style="align-items:flex-start"><button class="btn" type="submit">${esc(t('pilotSave'))}</button></div>
+            </div>
+          </form>
         </div>
         <div class="card">
           <h2>${esc(t('detailTitle'))}</h2>
@@ -356,6 +385,23 @@ async function viewDetail(id) {
     try { await navigator.clipboard.writeText(input.value); toast(t('toastLinkCopied')); }
     catch (e) { input.select(); document.execCommand('copy'); toast(t('toastLinkCopied')); }
   });
+  document.getElementById('pilot-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true;
+    try {
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      for (const k of ['baseline_minutes', 'boxbridge_minutes', 'willingness_to_pay_usd']) {
+        body[k] = body[k] === '' ? null : Number(body[k]);
+      }
+      await api(`/api/shipments/${d.id}/pilot`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      META = null;
+      toast(t('pilotSavedToast'));
+      await viewDetail(d.id);
+    } catch (err) { toast(BX.msg(err.message), true); btn.disabled = false; }
+  });
 }
 
 /* ---------------- Printable audit report (read-only share link) ---------------- */
@@ -376,6 +422,19 @@ async function viewReport(token) {
   const waReport = 'https://wa.me/?text=' + encodeURIComponent(
     t('waReportMsg', { ref: d.ref, product: d.product, readiness: d.readiness, url: reportUrl })
   );
+  const pilotHas = d.baseline_minutes != null && d.boxbridge_minutes != null;
+  const pilotSaved = pilotHas ? Math.round((d.baseline_minutes - d.boxbridge_minutes) * 100) / 100 : 0;
+  const pilotPct = pilotHas && d.baseline_minutes > 0
+    ? Math.round((d.baseline_minutes - d.boxbridge_minutes) / d.baseline_minutes * 100) : 0;
+  const pilotSection = pilotHas ? `
+    <section>
+      <h2>${esc(t('reportPilotTitle'))}</h2>
+      <p>${esc(t('reportPilotLine', {
+        partner: d.partner || '-', baseline: d.baseline_minutes, boxbridge: d.boxbridge_minutes,
+        saved: pilotSaved, pct: pilotPct, wtp: d.willingness_to_pay_usd ?? '-',
+      }))}</p>
+      <p class="report-note">${esc(t('reportPilotNote'))}</p>
+    </section>` : '';
   $app.innerHTML = `
   <div class="report-toolbar no-print">
     <a class="btn ghost" href="#/shipment/${d.id}">${esc(t('backToShipment'))}</a>
@@ -402,6 +461,7 @@ async function viewReport(token) {
       <p>${esc(t('reportReadiness'))}: <b>${d.readiness}%</b> · ${esc(t('reportStage'))}: <b>${esc(BX.stageName(d.stage_name))}</b> · ${esc(t('reportPermits'))}: <b>${d.rule ? esc(d.rule.permits.join(', ')) : esc(t('reportUnknownHs'))}</b></p>
       <div class="report-steps">${steps}</div>
     </section>
+    ${pilotSection}
     <section>
       <h2>${esc(t('reportChecklist'))} (${d.docs.filter(x => x.received).length}/${d.docs.length})</h2>
       <table class="report-table"><thead><tr><th>${esc(t('reportThDoc'))}</th><th>${esc(t('reportThStatus'))}</th><th>${esc(t('reportThFile'))}</th></tr></thead><tbody>${docRows}</tbody></table>

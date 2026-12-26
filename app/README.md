@@ -31,7 +31,8 @@ Uji: `python test_smoke.py`
    - PDF scan (tanpa teks) ditandai "perlu OCR", bukan ditebak
    
    Semua temuan tampil di kartu **Audit Dokumen Otomatis** pada halaman shipment. Parser ini deterministik (regex) dan wajib direview manusia.
-7. **Laporan Audit PDF** — halaman cetak read-only lewat `#/report/<share_token>` (token terpisah dari token upload pabrik) berisi ringkasan shipment, checklist dokumen, temuan pre-check + audit, dan disclaimer; tombol "Print / Simpan PDF" memakai dialog print browser (CSS `@media print`).
+7. **Laporan Audit PDF** — halaman cetak read-only lewat `#/report/<share_token>` (token terpisah dari token upload pabrik) berisi ringkasan shipment, checklist dokumen, temuan pre-check + audit, dan disclaimer; tombol "Print / Simpan PDF" memakai dialog print browser (CSS `@media print`). Ada tombol **Kirim via WhatsApp** untuk link laporan.
+8. **Efisiensi operasional** — tombol **Kirim link via WhatsApp** ke pabrik, **Export Metrik Pilot (CSV)** di dashboard (`GET /api/export/pilot.csv`), kartu bukti (dokumen diterima, terbaca otomatis, selisih tertangkap), dan mode LAN untuk demo lintas perangkat: `$env:BOXBRIDGE_HOST='0.0.0.0'; python server.py`. CI GitHub Actions menjalankan `test_smoke.py` di setiap push/PR.
 
 ## Batasan prototipe (jujur untuk juri)
 

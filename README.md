@@ -46,6 +46,7 @@ Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Hal
 - [Tools, AI ekstraksi dokumen, tech stack](docs/research/tools-and-stack.md)
 - [Arsitektur](docs/plan/architecture.md)
 - [Pilot offer 1 halaman (untuk broker/importir)](docs/plan/pilot-offer.md)
+- [SOP alur kerja efisien](docs/plan/workflow.md)
 - [Roadmap & status](docs/plan/roadmap.md)
 
 ## Aturan kolaborasi (repo publik semi-private)

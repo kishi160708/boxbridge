@@ -262,10 +262,16 @@ def main():
         st, err = req(port, "GET", "/api/report/tidak-ada")
         assert st == 404, (st, err)
 
+        st, csv_text = req(port, "GET", "/api/export/pilot.csv")
+        assert st == 200 and "discrepancies_caught" in csv_text, csv_text[:200]
+        assert d3["ref"] in csv_text and csv_text.count("\n") >= 4, csv_text
+
         st, meta2 = req(port, "GET", "/api/meta")
-        assert meta2["stats"]["total"] == 3 and meta2["stats"]["in_transit"] == 1, (
-            meta2["stats"]
-        )
+        stats2 = meta2["stats"]
+        assert stats2["total"] == 3 and stats2["in_transit"] == 1, stats2
+        assert stats2["docs_received"] == 10, stats2
+        assert stats2["docs_parsed"] == 2, stats2
+        assert stats2["discrepancies_caught"] == 4, stats2
         print("SMOKE OK:", json.dumps(meta2["stats"]))
     finally:
         proc.terminate()

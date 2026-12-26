@@ -4,6 +4,8 @@ Zero-dependency prototype: Python stdlib + SQLite + static frontend.
 Run:  python server.py     (http://127.0.0.1:8791)
 """
 
+import csv
+import io
 import json
 import os
 import random
@@ -804,6 +806,74 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": f"Server error: {exc}"}, 500)
 
     def _api_get(self, path, parts):
+        if path == "/api/export/pilot.csv":
+            with db() as conn:
+                rows = conn.execute("SELECT id FROM shipments ORDER BY id").fetchall()
+                details = [_detail(conn, r["id"]) for r in rows]
+            out = io.StringIO()
+            w = csv.writer(out)
+            w.writerow(
+                [
+                    "ref",
+                    "buyer",
+                    "product",
+                    "hs_code",
+                    "niche",
+                    "stage",
+                    "readiness",
+                    "docs_required",
+                    "docs_received",
+                    "docs_parsed",
+                    "discrepancies_caught",
+                    "missing_docs",
+                    "created_at",
+                    "updated_at",
+                ]
+            )
+            for d in details:
+                req = [x for x in d["docs"] if x["required"]]
+                w.writerow(
+                    [
+                        d["ref"],
+                        d["buyer"],
+                        d["product"],
+                        d["hs_code"],
+                        d["rule"]["category"] if d["rule"] else "",
+                        d["stage_name"],
+                        d["readiness"],
+                        len(req),
+                        sum(1 for x in d["docs"] if x["received"]),
+                        sum(
+                            1
+                            for x in d["docs"]
+                            if x["received"] and x.get("extract_status") == "ok"
+                        ),
+                        sum(
+                            1
+                            for f in d["audit"]["findings"]
+                            if f["level"] in ("error", "warn")
+                        ),
+                        sum(
+                            1
+                            for i in d["issues"]
+                            if i["text"].startswith("Dokumen wajib belum")
+                        ),
+                        d["created_at"],
+                        d["updated_at"],
+                    ]
+                )
+            body = out.getvalue().encode("utf-8-sig")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header(
+                "Content-Disposition",
+                'attachment; filename="boxbridge-pilot-metrics.csv"',
+            )
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/api/meta":
             with db() as conn:
                 rules = [
@@ -866,22 +936,34 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"error": "Endpoint tidak ditemukan"}, 404)
 
     def _stats(self, conn):
-        rows = conn.execute("SELECT id, stage FROM shipments").fetchall()
-        total = len(rows)
-        released = sum(1 for r in rows if r["stage"] >= len(STAGES) - 1)
-        in_transit = sum(1 for r in rows if r["stage"] in (3, 4))
-        missing = 0
-        for r in rows:
-            missing += sum(
-                1
-                for i in _issues(conn, r["id"])
-                if i["text"].startswith("Dokumen wajib belum")
-            )
+        rows = conn.execute("SELECT id FROM shipments").fetchall()
+        details = [_detail(conn, r["id"]) for r in rows]
+        total = len(details)
         return {
             "total": total,
-            "released": released,
-            "in_transit": in_transit,
-            "missing_docs": missing,
+            "released": sum(1 for d in details if d["stage"] >= len(STAGES) - 1),
+            "in_transit": sum(1 for d in details if d["stage"] in (3, 4)),
+            "missing_docs": sum(
+                1
+                for d in details
+                for i in d["issues"]
+                if i["text"].startswith("Dokumen wajib belum")
+            ),
+            "docs_received": sum(
+                1 for d in details for x in d["docs"] if x["received"]
+            ),
+            "docs_parsed": sum(
+                1
+                for d in details
+                for x in d["docs"]
+                if x["received"] and x.get("extract_status") == "ok"
+            ),
+            "discrepancies_caught": sum(
+                1
+                for d in details
+                for f in d["audit"]["findings"]
+                if f["level"] in ("error", "warn")
+            ),
         }
 
     # ---------- POST ----------
@@ -992,10 +1074,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def serve(port=8791):
+def serve(port=8791, host=None):
     init_db()
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"Boxbridge MVP jalan di http://127.0.0.1:{port}  (DB: {DB_PATH})")
+    host = host or os.environ.get("BOXBRIDGE_HOST", "127.0.0.1")
+    httpd = ThreadingHTTPServer((host, port), Handler)
+    print(f"Boxbridge MVP jalan di http://{host}:{port}  (DB: {DB_PATH})")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

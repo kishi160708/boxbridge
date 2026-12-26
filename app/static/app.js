@@ -84,14 +84,24 @@ async function viewDashboard() {
       </td>
     </tr>`).join('');
   $app.innerHTML = `
-    <div class="eyebrow">Control tower</div>
-    <h1>Dashboard Shipment</h1>
+    <div class="row-between" style="margin-bottom:18px">
+      <div>
+        <div class="eyebrow">Control tower</div>
+        <h1 style="margin:0">Dashboard Shipment</h1>
+      </div>
+      <a class="btn ghost sm" href="/api/export/pilot.csv" download>Export Metrik Pilot (CSV)</a>
+    </div>
     <p class="sub">Pre-check kepatuhan sebelum kargo meninggalkan pabrik, lalu pantau 5 tahap clearance.</p>
     <div class="grid grid-4">
       <div class="card stat"><div class="num">${st.total}</div><div class="lbl">Total shipment</div></div>
       <div class="card stat green"><div class="num">${st.released}</div><div class="lbl">Released ke gudang</div></div>
       <div class="card stat"><div class="num">${st.in_transit}</div><div class="lbl">Sedang di laut / clearance</div></div>
       <div class="card stat amber"><div class="num">${st.missing_docs}</div><div class="lbl">Dokumen wajib belum lengkap</div></div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:16px">
+      <div class="card stat"><div class="num">${st.docs_received}</div><div class="lbl">Dokumen diterima</div></div>
+      <div class="card stat green"><div class="num">${st.docs_parsed}</div><div class="lbl">Dokumen terbaca otomatis</div></div>
+      <div class="card stat amber"><div class="num">${st.discrepancies_caught}</div><div class="lbl">Selisih tertangkap audit</div></div>
     </div>
     <div class="card" style="margin-top:18px;padding:8px 6px 4px">
       ${shipments.length ? `
@@ -215,6 +225,9 @@ async function viewDetail(id) {
     : `<div class="issue"><span class="dot" style="background:var(--green)"></span><span>Semua pre-check lolos - siap dispatch ke broker.</span></div>`;
   const events = d.events.map(e => `<div class="event"><span class="ts">${fmtDate(e.ts)}</span><div><b>${esc(e.actor)}</b> · ${esc(e.message)}</div></div>`).join('');
   const uploadBase = `${location.origin}/#/upload/${d.token}`;
+  const waFactory = 'https://wa.me/?text=' + encodeURIComponent(
+    `Halo ${d.supplier || 'tim pabrik'}, mohon upload dokumen shipment ${d.ref} (${d.product}) lewat link Boxbridge ini, tanpa perlu login: ${uploadBase}`
+  );
   const audit = d.audit || { fields: {}, findings: [], summary: { parsed: 0, need_ocr: 0 } };
   const auditFindings = audit.findings.length
     ? audit.findings.map(f => `<div class="issue"><span class="dot ${esc(f.level)}"></span><span>${esc(f.text)}</span></div>`).join('')
@@ -270,6 +283,7 @@ async function viewDetail(id) {
             <button class="btn ghost sm" id="btn-copy">Copy</button>
             <a class="btn ghost sm" href="${esc(uploadBase)}" target="_blank" rel="noopener">Buka</a>
           </div>
+          <a class="btn sm" style="margin-top:10px" href="${esc(waFactory)}" target="_blank" rel="noopener">Kirim link via WhatsApp</a>
         </div>
         <div class="card">
           <h2>Detail Shipment</h2>
@@ -336,10 +350,17 @@ async function viewReport(token) {
     const cls = i < d.stage ? 'done' : i === d.stage ? 'current' : '';
     return `<span class="${cls}">${i + 1}. ${esc(s)}</span>`;
   }).join(' <span class="sep">→</span> ');
+  const reportUrl = `${location.origin}/#/report/${d.share_token}`;
+  const waReport = 'https://wa.me/?text=' + encodeURIComponent(
+    `Laporan Audit Boxbridge ${d.ref} (${d.product}) - kesiapan ${d.readiness}%: ${reportUrl}`
+  );
   $app.innerHTML = `
   <div class="report-toolbar no-print">
     <a class="btn ghost" href="#/shipment/${d.id}">← Kembali ke shipment</a>
-    <button class="btn" id="btn-print">Print / Simpan PDF</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn" href="${esc(waReport)}" target="_blank" rel="noopener">Kirim via WhatsApp</a>
+      <button class="btn" id="btn-print">Print / Simpan PDF</button>
+    </div>
   </div>
   <article class="report-doc">
     <header class="report-head">

@@ -23,6 +23,7 @@ Update: 26 Des 2026.
 | P1 | Business plan 10–12 hal + model finansial | `docs/plan/business-plan.md` + spreadsheet | **Belum** |
 | P1 | Update pitch deck: tim, kompetisi, traction, roadmap, ask | PDF deck v2 | **Belum** |
 | P2 | **Pilot kit**: Laporan Audit PDF read-only (share_token terpisah dari token upload) + pilot offer + tabel metrik | `#/report/<share_token>`, `docs/plan/pilot-offer.md`, `pilot-metrics.csv` | **Selesai** |
+| P2 | **Efisiensi**: WA share link pabrik & laporan, export CSV metrik pilot + kartu bukti, host LAN (`BOXBRIDGE_HOST`), CI GitHub Actions, SOP (`docs/plan/workflow.md`) | endpoint `/api/export/pilot.csv`, UI, `.github/workflows/ci.yml` | **Selesai** |
 | P2 | Audit dokumen v0: ekstraksi teks PDF/file teks + rekonsiliasi HS/total/qty/consignee | `_extract_text`, `_parse_doc`, `_audit` di `app/server.py` + panel UI | **Selesai** (diuji di `test_smoke.py`) |
 | P2 | OCR untuk PDF scan/gambar (PaddleOCR/Docling) + LLM extraction multi-bahasa | Pipeline OCR + schema JSON | **Belum** |
 | P2 | Dataset BTKI 2022 lengkap / API HS (apiindonesia.id dsb.) | `hs_rules` ≥ 11.545 kode + tarif | **Belum** |

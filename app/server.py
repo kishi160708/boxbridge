@@ -175,6 +175,7 @@ def init_db():
                 incoterm TEXT DEFAULT '',
                 stage INTEGER NOT NULL DEFAULT 0,
                 token TEXT UNIQUE NOT NULL,
+                share_token TEXT,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -203,6 +204,18 @@ def init_db():
         )
         # Migrasi ringan untuk DB lama yang belum punya kolom ekstraksi dokumen.
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(docs)")}
+        if "share_token" not in {
+            r["name"] for r in conn.execute("PRAGMA table_info(shipments)")
+        }:
+            conn.execute("ALTER TABLE shipments ADD COLUMN share_token TEXT")
+        for r in conn.execute(
+            "SELECT id FROM shipments WHERE share_token IS NULL OR share_token=''"
+        ).fetchall():
+            conn.execute(
+                "UPDATE shipments SET share_token=? WHERE id=?",
+                (secrets.token_urlsafe(9), r["id"]),
+            )
+        conn.commit()
         for col, ddl in (
             ("extract_status", "TEXT DEFAULT ''"),
             ("extract_json", "TEXT"),
@@ -308,11 +321,12 @@ def _create_shipment(conn, data, actor="buyer"):
     rule = _get_rule(conn, hs)
     ref = _new_ref(conn)
     token = secrets.token_urlsafe(9)
+    share_token = secrets.token_urlsafe(9)
     ts = now_iso()
     cur = conn.execute(
         """INSERT INTO shipments(ref, buyer, supplier, product, hs_code, qty, unit_value,
-           origin, destination, incoterm, stage, token, created_at, updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,?)""",
+           origin, destination, incoterm, stage, token, share_token, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)""",
         (
             ref,
             buyer,
@@ -325,6 +339,7 @@ def _create_shipment(conn, data, actor="buyer"):
             str(data.get("destination", "")).strip(),
             str(data.get("incoterm", "")).strip().upper(),
             token,
+            share_token,
             ts,
             ts,
         ),
@@ -813,6 +828,15 @@ class Handler(BaseHTTPRequestHandler):
                 d = _detail(conn, int(parts[2]))
             if not d:
                 return self._json({"error": "Shipment tidak ditemukan"}, 404)
+            return self._json(d)
+        if len(parts) == 3 and parts[1] == "report":
+            with db() as conn:
+                s = conn.execute(
+                    "SELECT id FROM shipments WHERE share_token=?", (parts[2],)
+                ).fetchone()
+                d = _detail(conn, s["id"]) if s else None
+            if not d:
+                return self._json({"error": "Link laporan tidak valid"}, 404)
             return self._json(d)
         if len(parts) == 3 and parts[1] == "upload":
             with db() as conn:

@@ -253,6 +253,15 @@ def main():
             for f in up["audit"]["findings"]
         ), up["audit"]["findings"]
 
+        # Laporan read-only via share_token terpisah dari token upload pabrik
+        assert d3["share_token"] and d3["share_token"] != token3
+        st, rep = req(port, "GET", f"/api/report/{d3['share_token']}")
+        assert st == 200 and rep["ref"] == d3["ref"], rep
+        assert rep["audit"]["summary"]["parsed"] == 2, rep["audit"]["summary"]
+        assert rep["audit"]["statuses"]["coo"] == "scanned"
+        st, err = req(port, "GET", "/api/report/tidak-ada")
+        assert st == 404, (st, err)
+
         st, meta2 = req(port, "GET", "/api/meta")
         assert meta2["stats"]["total"] == 3 and meta2["stats"]["in_transit"] == 1, (
             meta2["stats"]

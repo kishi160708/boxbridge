@@ -32,7 +32,7 @@ async function api(path, opts = {}) {
 
 function setNav(route) {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.route === route));
-  document.getElementById('nav').style.display = route === 'upload' ? 'none' : '';
+  document.getElementById('nav').style.display = (route === 'upload' || route === 'report') ? 'none' : '';
 }
 
 async function ensureMeta() {
@@ -47,6 +47,10 @@ async function router() {
     if (hash.startsWith('#/upload/')) {
       setNav('upload');
       return await viewUpload(hash.slice('#/upload/'.length));
+    }
+    if (hash.startsWith('#/report/')) {
+      setNav('report');
+      return await viewReport(hash.slice('#/report/'.length));
     }
     if (hash === '#/new') { setNav('new'); return await viewNew(); }
     const m = hash.match(/^#\/shipment\/(\d+)/);
@@ -244,6 +248,7 @@ async function viewDetail(id) {
       <div class="row-between" style="margin-top:14px;border-top:1px solid var(--line);padding-top:16px">
         <div class="muted small">Tahap aktif: <b style="color:var(--text)">${esc(d.stage_name)}</b> · HS <span class="mono">${esc(d.hs_code)}</span> · ${d.qty} unit · nilai $${d.total_value.toLocaleString('en-US')}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="btn ghost" href="#/report/${esc(d.share_token)}" target="_blank" rel="noopener">Laporan Audit (PDF)</a>
           <button class="btn ghost" id="btn-dispatch" ${d.stage >= 2 ? 'disabled' : ''}>Kirim ke Broker (Clean Dispatch)</button>
           <button class="btn" id="btn-advance" ${d.stage >= d.stage_max ? 'disabled' : ''}>Lanjut tahap →</button>
         </div>
@@ -315,6 +320,60 @@ async function viewDetail(id) {
     try { await navigator.clipboard.writeText(input.value); toast('Link pabrik disalin'); }
     catch (e) { input.select(); document.execCommand('copy'); toast('Link pabrik disalin'); }
   });
+}
+
+/* ---------------- Printable audit report (read-only share link) ---------------- */
+async function viewReport(token) {
+  await ensureMeta();
+  const d = await api(`/api/report/${encodeURIComponent(token)}`);
+  const audit = d.audit || { fields: {}, findings: [], summary: { parsed: 0, need_ocr: 0 } };
+  const docRows = d.docs.map(x => `<tr><td>${esc(x.label)}${x.required ? '' : ' <span class="muted">(opsional)</span>'}</td><td>${x.received ? 'Diterima' : 'Belum'}</td><td>${x.received ? `${esc(x.filename)} · ${fmtBytes(x.size)}` : '-'}</td></tr>`).join('');
+  const findings = [
+    ...d.issues.map(i => ({ level: i.level, text: i.text })),
+    ...audit.findings,
+  ].map(f => `<li class="${esc(f.level)}">${esc(f.text)}</li>`).join('') || '<li class="ok">Tidak ada temuan.</li>';
+  const steps = META.stages.map((s, i) => {
+    const cls = i < d.stage ? 'done' : i === d.stage ? 'current' : '';
+    return `<span class="${cls}">${i + 1}. ${esc(s)}</span>`;
+  }).join(' <span class="sep">→</span> ');
+  $app.innerHTML = `
+  <div class="report-toolbar no-print">
+    <a class="btn ghost" href="#/shipment/${d.id}">← Kembali ke shipment</a>
+    <button class="btn" id="btn-print">Print / Simpan PDF</button>
+  </div>
+  <article class="report-doc">
+    <header class="report-head">
+      <div><div class="report-brand">Box<span>bridge</span></div><div class="report-tag">Pre-Shipment Compliance Audit Report</div></div>
+      <div class="report-ref"><div>${esc(d.ref)}</div><small>${fmtDate(d.created_at)}</small></div>
+    </header>
+    <section class="report-grid">
+      <div><label>Buyer / Importir</label><b>${esc(d.buyer)}</b></div>
+      <div><label>Supplier</label><b>${esc(d.supplier || '-')}</b></div>
+      <div><label>Produk</label><b>${esc(d.product)}</b></div>
+      <div><label>HS Code</label><b class="mono">${esc(d.hs_code)}</b></div>
+      <div><label>Rute</label><b>${esc(d.origin || '-')} → ${esc(d.destination || '-')}</b></div>
+      <div><label>Qty / Nilai</label><b>${d.qty} × $${Number(d.unit_value).toLocaleString('en-US')} = $${d.total_value.toLocaleString('en-US')} (${esc(d.incoterm || '-')})</b></div>
+    </section>
+    <section>
+      <h2>Ringkasan</h2>
+      <p>Kesiapan dokumen: <b>${d.readiness}%</b> · Tahap: <b>${esc(d.stage_name)}</b> · Izin wajib: <b>${d.rule ? esc(d.rule.permits.join(', ')) : 'HS belum dikenali - perlu verifikasi manual'}</b></p>
+      <div class="report-steps">${steps}</div>
+    </section>
+    <section>
+      <h2>Checklist Dokumen (${d.docs.filter(x => x.received).length}/${d.docs.length})</h2>
+      <table class="report-table"><thead><tr><th>Dokumen</th><th>Status</th><th>File</th></tr></thead><tbody>${docRows}</tbody></table>
+    </section>
+    <section>
+      <h2>Temuan Pre-Check &amp; Audit Dokumen (${d.issues.length + audit.findings.length})</h2>
+      <ul class="report-findings">${findings}</ul>
+      <p class="report-note">Dokumen terbaca otomatis: ${audit.summary.parsed} · perlu OCR/manual: ${audit.summary.need_ocr}. Temuan adalah bantuan review, bukan nasihat hukum/kepabeanan; verifikasi akhir oleh broker/PPJK.</p>
+    </section>
+    <footer class="report-foot">
+      <div>Boxbridge MVP · aturan HS masih contoh dan wajib diverifikasi broker · dicetak ${fmtDate(new Date().toISOString())}</div>
+      <div>Link laporan: ${esc(`${location.origin}/#/report/${d.share_token}`)}</div>
+    </footer>
+  </article>`;
+  document.getElementById('btn-print').addEventListener('click', () => window.print());
 }
 
 /* ---------------- Factory uploader (magic link) ---------------- */

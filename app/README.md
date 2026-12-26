@@ -31,6 +31,7 @@ Uji: `python test_smoke.py`
    - PDF scan (tanpa teks) ditandai "perlu OCR", bukan ditebak
    
    Semua temuan tampil di kartu **Audit Dokumen Otomatis** pada halaman shipment. Parser ini deterministik (regex) dan wajib direview manusia.
+7. **Laporan Audit PDF** — halaman cetak read-only lewat `#/report/<share_token>` (token terpisah dari token upload pabrik) berisi ringkasan shipment, checklist dokumen, temuan pre-check + audit, dan disclaimer; tombol "Print / Simpan PDF" memakai dialog print browser (CSS `@media print`).
 
 ## Batasan prototipe (jujur untuk juri)
 

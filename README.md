@@ -33,7 +33,7 @@ python -X utf8 test_smoke.py
 # SMOKE OK: {"total": 2, "released": 0, "in_transit": 1, "missing_docs": 5}
 ```
 
-Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Halal, Kemenkes, Karantina, LARTAS) → magic link pabrik untuk upload tanpa login → **audit dokumen otomatis v0** (ekstraksi teks PDF/file teks + cek selisih HS, total, qty, consignee) → Clean Dispatch (hanya lolos kalau dokumen wajib lengkap) → tracker 6 tahap → riwayat aktivitas.
+Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Halal, Kemenkes, Karantina, LARTAS) → magic link pabrik untuk upload tanpa login → **audit dokumen otomatis v0** (ekstraksi teks PDF/file teks + cek selisih HS, total, qty, consignee) → Clean Dispatch (hanya lolos kalau dokumen wajib lengkap) → tracker 6 tahap → riwayat aktivitas → **Laporan Audit PDF** read-only (`#/report/<share_token>`, tombol Print/Simpan PDF).
 
 ## Dokumen kunci
 
@@ -45,6 +45,7 @@ Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Hal
 - [Regulasi impor Indonesia](docs/research/indonesia-import-compliance.md)
 - [Tools, AI ekstraksi dokumen, tech stack](docs/research/tools-and-stack.md)
 - [Arsitektur](docs/plan/architecture.md)
+- [Pilot offer 1 halaman (untuk broker/importir)](docs/plan/pilot-offer.md)
 - [Roadmap & status](docs/plan/roadmap.md)
 
 ## Aturan kolaborasi (repo publik semi-private)

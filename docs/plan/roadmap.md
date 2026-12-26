@@ -20,7 +20,7 @@ Update: 26 Des 2026.
 | P0 | Registrasi di Applicant Panel | Akun + submission deck | **Belum** |
 | P1 | Validasi 12 aturan HS + dokumen ke broker/PPJK nyata | Aturan berstatus `broker-verified` + sumber peraturan | **Belum** |
 | P1 | 2–3 broker partner (LOI/WA) + 1 supplier pilot | Surat/kesediaan + 2–3 shipment pilot di aplikasi | **Belum** |
-| P1 | Business plan 10–12 hal + model finansial | `docs/plan/business-plan.md` + spreadsheet | **Belum** |
+| P1 | Business plan 10–12 hal + model finansial | `docs/plan/business-plan.md` + `docs/plan/model.py`/`model.json` | **Draft v0.1** (26 Des 2026): angka dari model 3 skenario; tim & data pilot belum diisi |
 | P1 | Update pitch deck: tim, kompetisi, traction, roadmap, ask | PDF deck v2 | **Belum** |
 | P2 | **Pilot kit**: Laporan Audit PDF read-only (share_token terpisah dari token upload) + pilot offer + tabel metrik | `#/report/<share_token>`, `docs/plan/pilot-offer.md`, `pilot-metrics.csv` | **Selesai** |
 | P2 | **Efisiensi**: WA share link pabrik & laporan, export CSV metrik pilot + kartu bukti, host LAN (`BOXBRIDGE_HOST`), CI GitHub Actions, SOP (`docs/plan/workflow.md`) | endpoint `/api/export/pilot.csv`, UI, `.github/workflows/ci.yml` | **Selesai** |

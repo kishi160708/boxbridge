@@ -44,6 +44,7 @@ Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Hal
 - [Pesaing: JARVIS, Fr8co, DeltaSoft, Trademo, Zonos, dll](docs/research/competitors.md)
 - [Regulasi impor Indonesia](docs/research/indonesia-import-compliance.md)
 - [Tools, AI ekstraksi dokumen, tech stack](docs/research/tools-and-stack.md)
+- [Business plan draft (English, 26 Des 2026)](docs/plan/business-plan.md) + [model finansial 3 skenario](docs/plan/model.py) (jalankan: `python docs/plan/model.py`)
 - [Arsitektur](docs/plan/architecture.md)
 - [Pilot offer 1 halaman (untuk broker/importir)](docs/plan/pilot-offer.md)
 - [SOP alur kerja efisien](docs/plan/workflow.md)

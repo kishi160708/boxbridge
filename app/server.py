@@ -237,6 +237,23 @@ def init_db():
             _seed_demo(conn)
 
 
+def _demo_doc_text(doc_key, buyer, hs, qty, total):
+    if doc_key == "invoice":
+        return (
+            "COMMERCIAL INVOICE\nInvoice No: INV-DEMO-49281\n"
+            "Seller: Shenzhen Solartech Co.\n"
+            f"Consignee: {buyer}\nHS Code: {hs}\n"
+            f"Total Quantity: {qty} PCS\nTotal: USD {total:.2f}\n"
+        )
+    if doc_key == "packing_list":
+        return (
+            "PACKING LIST\n"
+            f"Consignee: {buyer}\nHS Code: {hs}\n"
+            f"Total Quantity: {qty} PCS\nGross Weight: 950 KG\n"
+        )
+    return f"{doc_key.upper()} (CONTOH DEMO)\nConsignee: {buyer}\nHS Code: {hs}\n"
+
+
 def _seed_demo(conn):
     s1 = _create_shipment(
         conn,
@@ -253,8 +270,16 @@ def _seed_demo(conn):
         },
         actor="demo",
     )
-    for key in ("invoice", "packing_list", "bl", "coo"):
-        _set_doc(conn, s1["id"], key, f"{key}_BX-49281.pdf", 184320, actor="demo")
+    folder = os.path.join(UPLOAD_DIR, s1["token"])
+    os.makedirs(folder, exist_ok=True)
+    for key, _label, _required in _required_docs(_get_rule(conn, "8541.43.00")):
+        raw = _demo_doc_text(
+            key, "PT Sinar Nusantara", "8541.43.00", 100, 18000.0
+        ).encode("utf-8")
+        filename = f"{key}_demo.txt"
+        with open(os.path.join(folder, f"{key}__{filename}"), "wb") as fh:
+            fh.write(raw)
+        _set_doc(conn, s1["id"], key, filename, len(raw), actor="demo")
     _advance(conn, s1["id"], actor="demo")
     _create_shipment(
         conn,
@@ -702,12 +727,29 @@ def _detail(conn, sid):
     return out
 
 
+def _clean_dispatch_detail(conn, sid):
+    d = _detail(conn, sid)
+    missing = [
+        f"Dokumen wajib belum diterima: {x['label']}"
+        for x in d["docs"]
+        if x["required"] and not x["received"]
+    ]
+    if missing:
+        raise ValueError("; ".join(missing))
+    audit_errors = [f["text"] for f in d["audit"]["findings"] if f["level"] == "error"]
+    if audit_errors:
+        raise ValueError("Error audit: " + "; ".join(audit_errors))
+    return d
+
+
 def _advance(conn, sid, actor="buyer"):
     s = conn.execute("SELECT * FROM shipments WHERE id=?", (sid,)).fetchone()
     if not s:
         raise KeyError("Shipment tidak ditemukan")
     if s["stage"] >= len(STAGES) - 1:
         raise ValueError("Shipment sudah di tahap akhir (Released).")
+    if s["stage"] < 2:
+        _clean_dispatch_detail(conn, sid)
     nxt = s["stage"] + 1
     conn.execute(
         "UPDATE shipments SET stage=?, updated_at=? WHERE id=?", (nxt, now_iso(), sid)
@@ -738,19 +780,7 @@ def _dispatch(conn, sid, actor="buyer"):
     if not s:
         raise KeyError("Shipment tidak ditemukan")
     if s["stage"] < 2:
-        d = _detail(conn, sid)
-        missing = [
-            f"Dokumen wajib belum diterima: {x['label']}"
-            for x in d["docs"]
-            if x["required"] and not x["received"]
-        ]
-        if missing:
-            raise ValueError("; ".join(missing))
-        audit_errors = [
-            f["text"] for f in d["audit"]["findings"] if f["level"] == "error"
-        ]
-        if audit_errors:
-            raise ValueError("Error audit: " + "; ".join(audit_errors))
+        _clean_dispatch_detail(conn, sid)
         conn.execute(
             "UPDATE shipments SET stage=2, updated_at=? WHERE id=?", (now_iso(), sid)
         )

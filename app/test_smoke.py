@@ -132,6 +132,9 @@ def main():
         saved = os.listdir(os.path.join(tmp, "uploads", token))
         assert len(saved) == 7, saved
 
+        # Tahap 0 -> 1 lolos karena dokumen lengkap & tidak ada error audit
+        st, d = req(port, "POST", f"/api/shipments/{d['id']}/advance")
+        assert st == 200 and d["stage"] == 1, d
         st, d = req(port, "POST", f"/api/shipments/{d['id']}/dispatch")
         assert st == 200 and d["stage"] == 2 and d["stage_name"] == "Permits Filed", d
         st, d = req(port, "POST", f"/api/shipments/{d['id']}/advance")
@@ -153,6 +156,10 @@ def main():
         assert st == 201 and any(
             "belum ada di basis data" in i["text"] for i in d2["issues"]
         ), d2["issues"]
+        st, err = req(port, "POST", f"/api/shipments/{d2['id']}/advance")
+        assert st == 400 and "belum diterima" in err["error"], (st, err)
+        st, d2_after = req(port, "GET", f"/api/shipments/{d2['id']}")
+        assert d2_after["stage"] == 0, d2_after["stage"]
         st, err = req(
             port,
             "POST",
@@ -318,6 +325,8 @@ def main():
         assert up["readiness"] == 100
         st, err = req(port, "POST", f"/api/shipments/{d4['id']}/dispatch")
         assert st == 400 and "error audit" in err["error"].lower(), (st, err)
+        st, err = req(port, "POST", f"/api/shipments/{d4['id']}/advance")
+        assert st == 400 and "error audit" in err["error"].lower(), (st, err)
         st, d4_after = req(port, "GET", f"/api/shipments/{d4['id']}")
         assert d4_after["stage"] == 0, d4_after["stage"]
 
@@ -341,6 +350,55 @@ def main():
         assert stats2["docs_parsed"] == 3, stats2
         assert stats2["discrepancies_caught"] == 5, stats2
         print("SMOKE OK:", json.dumps(meta2["stats"]))
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+    check_demo_seed()
+
+
+def check_demo_seed():
+    tmp = tempfile.mkdtemp(prefix="boxbridge_demo_")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(
+        os.environ,
+        BOXBRIDGE_DB=os.path.join(tmp, "demo.db"),
+        BOXBRIDGE_UPLOADS=os.path.join(tmp, "uploads"),
+        BOXBRIDGE_DEMO="1",
+        BOXBRIDGE_PORT=str(port),
+        PYTHONIOENCODING="utf-8",
+    )
+    proc = subprocess.Popen(
+        [sys.executable, os.path.join(BASE, "server.py")],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    try:
+        for _ in range(50):
+            try:
+                st, _ = req(port, "GET", "/api/meta")
+                if st == 200:
+                    break
+            except Exception:
+                time.sleep(0.1)
+        else:
+            raise AssertionError("Server demo tidak start")
+        st, data = req(port, "GET", "/api/shipments")
+        assert st == 200, data
+        seeded = [x for x in data["shipments"] if x["hs_code"] == "8541.43.00"]
+        assert len(seeded) == 1, data["shipments"]
+        s1 = seeded[0]
+        assert s1["stage"] == 1 and s1["readiness"] == 100, s1
+        assert s1["audit"]["summary"] == {"parsed": 7, "need_ocr": 0, "findings": 0}, (
+            s1["audit"]
+        )
+        print("DEMO SEED OK")
     finally:
         proc.terminate()
         try:

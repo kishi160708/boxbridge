@@ -22,11 +22,19 @@ Uji: `python test_smoke.py`
 3. **Clean Dispatch** — tombol kirim ke broker hanya lolos bila semua dokumen wajib sudah diterima; jika belum, daftar dokumen yang kurang ditampilkan.
 4. **Tracker** — 5 tahap clearance (Documents Verified → Permits Filed → In Transit → Customs & Duties → Released) plus Pre-Check, berikut riwayat aktivitas.
 5. **Dashboard** — total shipment, released, in transit/clearance, dokumen kurang, kesiapan per shipment.
+6. **Audit Dokumen Otomatis (v0)** — saat file diunggah, teks PDF digital / file teks diekstrak (PyMuPDF, fallback pypdf) lalu dicocokkan otomatis:
+   - HS code pada dokumen vs HS shipment
+   - Total invoice vs qty × unit value
+   - Qty invoice/packing list vs qty shipment
+   - Consignee/buyer pada dokumen vs buyer shipment
+   - PDF scan (tanpa teks) ditandai "perlu OCR", bukan ditebak
+   
+   Semua temuan tampil di kartu **Audit Dokumen Otomatis** pada halaman shipment. Parser ini deterministik (regex) dan wajib direview manusia.
 
 ## Batasan prototipe (jujur untuk juri)
 
 - Basis aturan HS code berisi 12 contoh referensi; **bukan pengganti keputusan broker**. Perlu verifikasi ke broker LARTAS/PPJK sebelum dipakai komersial.
-- Upload masih menerima file tanpa OCR/validasi isi; belum ada login/role, pembayaran, dan integrasi AIS/vendor tracking.
+- **Belum ada:** OCR untuk PDF scan/gambar, LLM extraction multi-bahasa, validasi silang packing list vs B/L (berat/kemasan), login/role, rate limiting, pembayaran, dan integrasi AIS/vendor tracking.
 - Single-tenant lokal (SQLite), belum multi-user. Jalur lanjut: Supabase (auth + storage) + OCR/LLM extraction + integrasi broker.
 
 ## Struktur

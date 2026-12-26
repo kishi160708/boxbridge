@@ -211,6 +211,21 @@ async function viewDetail(id) {
     : `<div class="issue"><span class="dot" style="background:var(--green)"></span><span>Semua pre-check lolos - siap dispatch ke broker.</span></div>`;
   const events = d.events.map(e => `<div class="event"><span class="ts">${fmtDate(e.ts)}</span><div><b>${esc(e.actor)}</b> · ${esc(e.message)}</div></div>`).join('');
   const uploadBase = `${location.origin}/#/upload/${d.token}`;
+  const audit = d.audit || { fields: {}, findings: [], summary: { parsed: 0, need_ocr: 0 } };
+  const auditFindings = audit.findings.length
+    ? audit.findings.map(f => `<div class="issue"><span class="dot ${esc(f.level)}"></span><span>${esc(f.text)}</span></div>`).join('')
+    : `<div class="issue"><span class="dot" style="background:var(--green)"></span><span>${audit.summary.parsed ? 'Tidak ada selisih yang terdeteksi dari dokumen yang terbaca.' : 'Belum ada dokumen terbaca - upload PDF digital (bukan scan) untuk audit otomatis.'}</span></div>`;
+  const auditFields = Object.entries(audit.fields).map(([key, f]) => {
+    const label = (d.docs.find(x => x.doc_key === key) || {}).label || key;
+    const parts = [];
+    if (f.invoice_no) parts.push(`No. ${esc(f.invoice_no)}`);
+    if (f.hs_codes) parts.push(`HS ${esc(f.hs_codes.join(', '))}`);
+    if (f.qty != null) parts.push(`Qty ${f.qty} ${esc(f.qty_unit || '')}`);
+    if (f.total != null) parts.push(`${esc(f.currency || 'USD')} ${Number(f.total).toLocaleString('en-US')}`);
+    if (f.gross_weight_kg != null) parts.push(`GW ${f.gross_weight_kg} kg`);
+    if (f.consignee) parts.push(`Consignee: ${esc(f.consignee)}`);
+    return `<div class="event"><div><b>${esc(label)}</b> · ${parts.join(' · ') || 'tidak ada field dikenali'}</div></div>`;
+  }).join('');
   $app.innerHTML = `
     <a class="back" href="#/">← Dashboard</a>
     <div class="row-between">
@@ -267,6 +282,17 @@ async function viewDetail(id) {
         <div class="card" style="margin-top:0">
           <h2>Temuan Pre-Check (${d.issues.length})</h2>
           ${issues}
+        </div>
+        <div class="card">
+          <h2>Audit Dokumen Otomatis</h2>
+          <p class="muted small" style="margin:0 0 8px">Ekstraksi teks + cek selisih HS, qty, total, consignee. Hasil parser wajib direview; PDF scan perlu OCR.</p>
+          <div class="chips" style="margin-bottom:4px">
+            <span class="badge green">${audit.summary.parsed} terbaca</span>
+            ${audit.summary.need_ocr ? `<span class="badge amber">${audit.summary.need_ocr} perlu OCR</span>` : ''}
+            <span class="badge gray">${audit.findings.length} temuan</span>
+          </div>
+          ${auditFindings}
+          ${auditFields}
         </div>
         <div class="card">
           <h2>Riwayat</h2>

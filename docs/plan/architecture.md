@@ -31,6 +31,14 @@ server.py — Python stdlib ThreadingHTTPServer
 | GET | `/api/upload/<token>` | data untuk halaman pabrik (tanpa login) |
 | POST | `/api/upload/<token>/<doc_key>` | upload oleh pabrik (raw body, `X-Filename`) |
 
+### Audit dokumen v0 (deterministik)
+
+- `_extract_text(path)` — PDF digital via PyMuPDF (fallback pypdf), file `.txt/.csv/.md/.json`; teks < 30 karakter dianggap `scanned` (butuh OCR).
+- `_parse_doc(text, doc_key)` — field: `invoice_no`, `consignee`, `seller`, `hs_codes[]`, `total` + `currency`, `qty` + `qty_unit`, `gross_weight_kg`.
+- `_audit(conn, s, docs, rule)` — bandingkan dengan data shipment: HS (prefix 6/8 digit dianggap cocok), total invoice (toleransi 2%, hanya USD), qty (hanya unit pcs/units), consignee (irisan kata kunci ≥3 huruf). PDF scan → temuan `info` "perlu OCR".
+- Dieksekusi saat upload dan lazy saat detail dibuka (kolom `extract_status`, `extract_json`, `extract_at` di tabel `docs`).
+- Batas: regex hanya untuk format umum; bukan pengganti review; belum OCR/LLM.
+
 ### Keamanan saat ini & batasnya
 
 - Path traversal diblokir (n static path dinormalisasi harus di dalam `static/`); nama file disanitasi; ukuran upload maks 10 MB; token acak `secrets.token_urlsafe(9)`.

@@ -15,6 +15,20 @@ import urllib.request
 BASE = os.path.dirname(os.path.abspath(__file__))
 
 
+def make_pdf(lines):
+    import pymupdf
+
+    doc = pymupdf.open()
+    page = doc.new_page()
+    y = 72
+    for line in lines:
+        page.insert_text((72, y), line, fontsize=11)
+        y += 16
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
 def req(port, method, path, data=None, headers=None):
     body = data if isinstance(data, (bytes, type(None))) else json.dumps(data).encode()
     hdr = dict(headers or {})
@@ -155,8 +169,92 @@ def main():
         )
         assert st == 404, (st, err)
 
+        # --- Audit dokumen otomatis: ekstraksi PDF + rekonsiliasi ---
+        st, d3 = req(
+            port,
+            "POST",
+            "/api/shipments",
+            {
+                "buyer": "PT Uji",
+                "product": "Serum Uji Audit",
+                "hs_code": "3304.99.00",
+                "qty": 10,
+                "unit_value": 5,
+                "incoterm": "FOB",
+            },
+        )
+        assert st == 201, d3
+        token3 = d3["token"]
+        inv_pdf = make_pdf(
+            [
+                "COMMERCIAL INVOICE",
+                "Invoice No: INV-2026-001",
+                "Seller: Guangzhou Beauty Lab",
+                "Consignee: PT Beda Jaya",
+                "HS Code: 3304.10.00",
+                "Total Quantity: 12 PCS",
+                "Total: USD 60.00",
+            ]
+        )
+        st, up = req(
+            port,
+            "POST",
+            f"/api/upload/{token3}/invoice",
+            data=inv_pdf,
+            headers={"X-Filename": "invoice.pdf"},
+        )
+        assert st == 200, up
+        audit = up["audit"]
+        f_inv = audit["fields"]["invoice"]
+        assert f_inv["invoice_no"] == "INV-2026-001", f_inv
+        assert f_inv["hs_codes"] == ["3304.10.00"] and f_inv["total"] == 60.0, f_inv
+        texts = " | ".join(f["text"] for f in audit["findings"])
+        for needle in (
+            "berbeda dari HS shipment",
+            "Total invoice",
+            "Qty di",
+            "tidak cocok dengan buyer",
+        ):
+            assert needle in texts, (needle, texts)
+        n_findings = len(audit["findings"])
+        assert n_findings == 4, audit["findings"]
+
+        # File teks dengan data yang cocok -> terbaca, tanpa temuan tambahan
+        pl_txt = (
+            "PACKING LIST\nConsignee: PT Uji\nHS Code: 3304.99.00\n"
+            "Total Quantity: 10 PCS\nGross Weight: 25 KG\n"
+        )
+        st, up = req(
+            port,
+            "POST",
+            f"/api/upload/{token3}/packing_list",
+            data=pl_txt.encode(),
+            headers={"X-Filename": "packing_list.txt"},
+        )
+        assert st == 200, up
+        f_pl = up["audit"]["fields"]["packing_list"]
+        assert f_pl["qty"] == 10 and f_pl["gross_weight_kg"] == 25.0, f_pl
+        assert f_pl["hs_codes"] == ["3304.99.00"], f_pl
+        assert len(up["audit"]["findings"]) == n_findings, up["audit"]["findings"]
+
+        # PDF scan (tanpa teks) -> status scanned, muncul saran OCR
+        st, up = req(
+            port,
+            "POST",
+            f"/api/upload/{token3}/coo",
+            data=make_pdf([]),
+            headers={"X-Filename": "coo_scan.pdf"},
+        )
+        assert st == 200, up
+        assert up["audit"]["statuses"]["coo"] == "scanned", up["audit"]["statuses"]
+        assert any(
+            "tidak bisa dibaca otomatis" in f["text"]
+            and "Certificate of Origin" in f["text"]
+            for f in up["audit"]["findings"]
+        ), up["audit"]["findings"]
+
         st, meta2 = req(port, "GET", "/api/meta")
-        assert meta2["stats"]["total"] == 2 and meta2["stats"]["in_transit"] == 1, (
+        assert meta2["stats"]["total"] == 3 and meta2["stats"]["in_transit"] == 1, (
             meta2["stats"]
         )
         print("SMOKE OK:", json.dumps(meta2["stats"]))

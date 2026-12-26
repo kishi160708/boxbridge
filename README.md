@@ -33,7 +33,7 @@ python -X utf8 test_smoke.py
 # SMOKE OK: {"total": 2, "released": 0, "in_transit": 1, "missing_docs": 5}
 ```
 
-Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Halal, Kemenkes, Karantina, LARTAS) → magic link pabrik untuk upload tanpa login → Clean Dispatch (hanya lolos kalau dokumen wajib lengkap) → tracker 6 tahap → riwayat aktivitas.
+Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Halal, Kemenkes, Karantina, LARTAS) → magic link pabrik untuk upload tanpa login → **audit dokumen otomatis v0** (ekstraksi teks PDF/file teks + cek selisih HS, total, qty, consignee) → Clean Dispatch (hanya lolos kalau dokumen wajib lengkap) → tracker 6 tahap → riwayat aktivitas.
 
 ## Dokumen kunci
 

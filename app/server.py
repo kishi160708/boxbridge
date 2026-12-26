@@ -187,6 +187,9 @@ def init_db():
                 filename TEXT,
                 size INTEGER,
                 uploaded_at TEXT,
+                extract_status TEXT DEFAULT '',
+                extract_json TEXT,
+                extract_at TEXT,
                 PRIMARY KEY (shipment_id, doc_key)
             );
             CREATE TABLE IF NOT EXISTS events (
@@ -198,6 +201,15 @@ def init_db():
             );
         """)
         )
+        # Migrasi ringan untuk DB lama yang belum punya kolom ekstraksi dokumen.
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(docs)")}
+        for col, ddl in (
+            ("extract_status", "TEXT DEFAULT ''"),
+            ("extract_json", "TEXT"),
+            ("extract_at", "TEXT"),
+        ):
+            if col not in cols:
+                conn.execute(f"ALTER TABLE docs ADD COLUMN {col} {ddl}")
         for row in HS_RULES:
             conn.execute(
                 "INSERT OR IGNORE INTO hs_rules(hs_code, description, category, permits, notes) VALUES (?,?,?,?,?)",
@@ -335,6 +347,270 @@ def _create_shipment(conn, data, actor="buyer"):
     return {"id": sid, "ref": ref, "token": token}
 
 
+# ---------- Audit dokumen: ekstraksi teks + rekonsiliasi deterministik ----------
+EXTRACT_MAX_CHARS = 20000
+HS_RE = re.compile(r"\b\d{4}\.\d{2}(?:\.\d{2})?\b")
+INV_RE = re.compile(
+    r"(?:invoice\s*(?:no\.?|number|#)|inv\s*(?:no\.?|#)|nomor\s+invoice)\s*[:：#]?\s*([A-Za-z0-9][A-Za-z0-9\-/.]{2,30})",
+    re.I,
+)
+CONSIGNEE_RE = re.compile(
+    r"(?:consignee|sold\s+to|bill\s+to|buyer|penerima|importir)\s*\)?\s*[:：]\s*(.{3,70})",
+    re.I,
+)
+SELLER_RE = re.compile(
+    r"(?:seller|shipper|exporter|supplier|penjual)\s*[:：]\s*(.{3,70})", re.I
+)
+TOTAL_RE = re.compile(
+    r"(?:grand\s+total|total\s+(?:amount|invoice|value|nilai)|total)\s*[:：]?\s*(USD|US\$|IDR|CNY|RMB|EUR|\$)?\s*([\d][\d.,]*)",
+    re.I,
+)
+QTY_RE = re.compile(
+    r"(?:total\s+(?:qty|quantity)|qty|quantity|jumlah|total\s+cartons|total\s+packages)\s*[:：]?\s*([\d][\d.,]*)\s*(pcs|cartons|ctns|units|packages|kg|kgs)?",
+    re.I,
+)
+GW_RE = re.compile(
+    r"(?:gross\s+weight|g\.?\s*w\.?|berat\s+kotor)\s*(?:\([^)]*\))?\s*[:：]?\s*([\d][\d.,]*)\s*(kg|kgs)?",
+    re.I,
+)
+TEXT_EXTS = (".txt", ".csv", ".md", ".json")
+
+
+def _num(raw):
+    raw = (raw or "").strip().rstrip(".,")
+    if "," in raw and "." in raw:
+        s = (
+            raw.replace(",", "")
+            if raw.rfind(".") > raw.rfind(",")
+            else raw.replace(".", "").replace(",", ".")
+        )
+    elif "," in raw:
+        parts = raw.split(",")
+        s = (
+            raw.replace(",", "")
+            if len(parts) > 1 and len(parts[-1]) == 3
+            else raw.replace(",", ".")
+        )
+    else:
+        s = raw
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _extract_text(path):
+    """Ambil teks dari PDF digital / file teks. PDF scan dikembalikan sebagai 'scanned'."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".pdf":
+        text = ""
+        try:
+            import pymupdf
+
+            with pymupdf.open(path) as pdf:
+                text = "\n".join(page.get_text() for page in pdf)
+        except Exception:
+            try:
+                from pypdf import PdfReader
+
+                text = "\n".join(
+                    (pg.extract_text() or "") for pg in PdfReader(path).pages
+                )
+            except Exception:
+                return "", "failed"
+        text = text.strip()
+        if len(text) < 30:
+            return "", "scanned"
+        return text[:EXTRACT_MAX_CHARS], "ok"
+    if ext in TEXT_EXTS:
+        try:
+            with open(path, "r", encoding="utf-8", errors="ignore") as fh:
+                text = fh.read(EXTRACT_MAX_CHARS).strip()
+        except OSError:
+            return "", "failed"
+        return (text, "ok") if text else ("", "scanned")
+    return "", "unsupported"
+
+
+def _parse_doc(text, doc_key):
+    flat = re.sub(r"[ \t]+", " ", text)
+    out = {"doc_type": doc_key}
+    m = INV_RE.search(flat)
+    if m:
+        out["invoice_no"] = m.group(1)[:40]
+    m = CONSIGNEE_RE.search(flat)
+    if m:
+        out["consignee"] = m.group(1).strip(" .,;")[:70]
+    m = SELLER_RE.search(flat)
+    if m:
+        out["seller"] = m.group(1).strip(" .,;")[:70]
+    codes = []
+    for code in HS_RE.findall(flat):
+        if code not in codes:
+            codes.append(code)
+    if codes:
+        out["hs_codes"] = codes[:12]
+    m = TOTAL_RE.search(flat)
+    if m:
+        amount = _num(m.group(2))
+        if amount is not None:
+            out["total"] = amount
+            cur = (m.group(1) or "USD").upper()
+            out["currency"] = "USD" if cur in ("$", "US$") else cur
+    m = QTY_RE.search(flat)
+    if m:
+        qty = _num(m.group(1))
+        if qty is not None:
+            out["qty"] = qty
+            out["qty_unit"] = (m.group(2) or "").lower()
+    m = GW_RE.search(flat)
+    if m:
+        weight = _num(m.group(1))
+        if weight is not None:
+            out["gross_weight_kg"] = weight
+    return out
+
+
+def _extract_doc(conn, sid, doc_key):
+    """Jalankan ekstraksi untuk satu dokumen yang sudah diunggah; simpan status + field JSON."""
+    s = conn.execute("SELECT token FROM shipments WHERE id=?", (sid,)).fetchone()
+    d = conn.execute(
+        "SELECT filename, received FROM docs WHERE shipment_id=? AND doc_key=?",
+        (sid, doc_key),
+    ).fetchone()
+    if not s or not d or not d["received"] or not d["filename"]:
+        return None
+    path = os.path.join(UPLOAD_DIR, s["token"], f"{doc_key}__{d['filename']}")
+    ts = now_iso()
+    if not os.path.isfile(path):
+        conn.execute(
+            "UPDATE docs SET extract_status=?, extract_at=?, extract_json=NULL WHERE shipment_id=? AND doc_key=?",
+            ("missing", ts, sid, doc_key),
+        )
+        conn.commit()
+        return "missing"
+    text, status = _extract_text(path)
+    fields = _parse_doc(text, doc_key) if status == "ok" else {}
+    conn.execute(
+        "UPDATE docs SET extract_status=?, extract_at=?, extract_json=? WHERE shipment_id=? AND doc_key=?",
+        (
+            status,
+            ts,
+            json.dumps(fields, ensure_ascii=False) if fields else None,
+            sid,
+            doc_key,
+        ),
+    )
+    conn.commit()
+    return status
+
+
+def _name_matches(doc_name, buyer):
+    words_a = {
+        w for w in re.findall(r"[a-z0-9]+", (doc_name or "").lower()) if len(w) >= 3
+    }
+    words_b = {
+        w for w in re.findall(r"[a-z0-9]+", (buyer or "").lower()) if len(w) >= 3
+    }
+    if not words_a or not words_b:
+        return None
+    return bool(words_a & words_b)
+
+
+def _audit(conn, s, docs, rule):
+    parsed, statuses = {}, {}
+    for d in docs:
+        if not d["received"]:
+            continue
+        statuses[d["doc_key"]] = d.get("extract_status") or "pending"
+        if statuses[d["doc_key"]] == "ok" and d.get("extract_json"):
+            try:
+                parsed[d["doc_key"]] = json.loads(d["extract_json"])
+            except (TypeError, ValueError):
+                pass
+    findings = []
+    declared_hs = s["hs_code"]
+    declared_total = round(s["qty"] * s["unit_value"], 2)
+    for d in docs:
+        p = parsed.get(d["doc_key"])
+        if not p:
+            continue
+        for code in p.get("hs_codes", []):
+            if not (
+                code == declared_hs
+                or declared_hs.startswith(code)
+                or code.startswith(declared_hs)
+            ):
+                findings.append(
+                    {
+                        "level": "error",
+                        "doc_key": d["doc_key"],
+                        "text": f"HS code di {d['label']} ({code}) berbeda dari HS shipment ({declared_hs}).",
+                    }
+                )
+                break
+        if (
+            d["doc_key"] == "invoice"
+            and p.get("total") is not None
+            and (p.get("currency") or "USD") == "USD"
+        ):
+            if declared_total > 0:
+                diff = abs(p["total"] - declared_total) / declared_total
+                if diff > 0.02:
+                    findings.append(
+                        {
+                            "level": "warn",
+                            "doc_key": "invoice",
+                            "text": f"Total invoice ${p['total']:,.2f} berbeda {diff * 100:.1f}% dari nilai shipment ${declared_total:,.2f}.",
+                        }
+                    )
+        unit = (p.get("qty_unit") or "").lower()
+        if (
+            p.get("qty") is not None
+            and d["doc_key"] in ("invoice", "packing_list")
+            and unit in ("", "pcs", "units", "unit")
+        ):
+            if abs(p["qty"] - s["qty"]) > 0.5:
+                findings.append(
+                    {
+                        "level": "warn",
+                        "doc_key": d["doc_key"],
+                        "text": f"Qty di {d['label']} ({p['qty']:g}) berbeda dari qty shipment ({s['qty']}).",
+                    }
+                )
+        if p.get("consignee") and _name_matches(p["consignee"], s["buyer"]) is False:
+            findings.append(
+                {
+                    "level": "warn",
+                    "doc_key": d["doc_key"],
+                    "text": f"Consignee di {d['label']} ('{p['consignee'][:40]}') tidak cocok dengan buyer '{s['buyer']}'.",
+                }
+            )
+    need_ocr = [
+        d["label"]
+        for d in docs
+        if statuses.get(d["doc_key"]) in ("scanned", "unsupported", "failed")
+    ]
+    for label in need_ocr:
+        findings.append(
+            {
+                "level": "info",
+                "doc_key": "",
+                "text": f"{label}: tidak bisa dibaca otomatis (scan/format) - perlu OCR atau review manual.",
+            }
+        )
+    return {
+        "fields": parsed,
+        "findings": findings,
+        "statuses": statuses,
+        "summary": {
+            "parsed": len(parsed),
+            "need_ocr": len(need_ocr),
+            "findings": len(findings),
+        },
+    }
+
+
 def _issues(conn, sid):
     s = conn.execute("SELECT * FROM shipments WHERE id=?", (sid,)).fetchone()
     rule = _get_rule(conn, s["hs_code"])
@@ -369,6 +645,11 @@ def _detail(conn, sid):
     if not s:
         return None
     rule = _get_rule(conn, s["hs_code"])
+    for d in conn.execute(
+        "SELECT doc_key FROM docs WHERE shipment_id=? AND received=1 AND COALESCE(extract_status,'')=''",
+        (sid,),
+    ).fetchall():
+        _extract_doc(conn, sid, d["doc_key"])
     docs = [
         dict(d)
         for d in conn.execute(
@@ -395,6 +676,7 @@ def _detail(conn, sid):
             "rule": rule,
             "docs": docs,
             "issues": _issues(conn, sid),
+            "audit": _audit(conn, s, docs, rule),
             "readiness": readiness,
             "events": events,
             "total_value": round(s["qty"] * s["unit_value"], 2),
@@ -425,7 +707,7 @@ def _set_doc(conn, sid, doc_key, filename, size, actor="buyer", record_event=Tru
         raise KeyError("Dokumen tidak dikenal untuk shipment ini")
     ts = now_iso()
     conn.execute(
-        "UPDATE docs SET received=1, filename=?, size=?, uploaded_at=? WHERE shipment_id=? AND doc_key=?",
+        "UPDATE docs SET received=1, filename=?, size=?, uploaded_at=?, extract_status='', extract_json=NULL, extract_at=NULL WHERE shipment_id=? AND doc_key=?",
         (filename, size, ts, sid, doc_key),
     )
     conn.execute("UPDATE shipments SET updated_at=? WHERE id=?", (ts, sid))
@@ -658,6 +940,7 @@ class Handler(BaseHTTPRequestHandler):
             with open(os.path.join(folder, stored), "wb") as fh:
                 fh.write(data)
             _set_doc(conn, s["id"], doc_key, safe, len(data), actor="factory")
+            _extract_doc(conn, s["id"], doc_key)
             d = _detail(conn, s["id"])
         return self._json(d)
 

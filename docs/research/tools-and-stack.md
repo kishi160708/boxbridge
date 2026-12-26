@@ -51,6 +51,13 @@ Sumber: [reducto.ai guide](https://reducto.ai/guides/best-document-ai-platforms-
 - **Privasi**: dokumen dagang sensitif — enkripsi at rest, akses minimal, retensi terbatas, DPA dengan vendor AI.
 - **Anti-slop di kode & tulisan:** tidak ada fitur hiasan tanpa bukti kebutuhan; tes nyata; README jujur soal batasan.
 
+## 3b. Audit dokumen v0 — yang dipelajari & dipakai
+
+- Praktik rekonsiliasi yang lazim dicek customs: konsistensi HS code, deskripsi barang, jumlah/kemasan (carton/pallet), berat netto/gross, nilai & mata uang, dan nama consignee di invoice ↔ packing list ↔ B/L. Sumber: [qumek.com](https://qumek.com/insights/commercial-invoice-and-packing-list), [cb31.com checklist](https://cb31.com/commercial-invoice-packing-list-customs-checklist.html), [harbortally.com](https://harbortally.com/guides/packing-list-vs-bill-of-lading-mismatch), [cx7.net](https://cx7.net/guide-document-consistency.php), [en.docloop.io](https://en.docloop.io/logistics-blog/detecter-incoherences-facture-packing-list-bill-of-lading).
+- Pilihan library: **PyMuPDF** untuk ekstraksi teks PDF digital (cepat), fallback **pypdf**; PDF scan tidak dibaca tanpa OCR. Perbandingan 2026: [parserkit.com](https://parserkit.com/best/pdf-libraries), [unsiloed.ai](https://www.unsiloed.ai/blog/document-parser-tools-technical-comparison-developers), [pdfmux.com](https://pdfmux.com/blog/extract-text-from-pdf-python).
+- Implementasi v0 di `app/server.py`: ekstraksi teks + regex field (HS, invoice no, total, qty, consignee, gross weight) + aturan pembanding. Belum OCR/LLM. Hasil uji ada di `app/test_smoke.py` (invoice konflik HS/qty/total/consignee → 4 temuan; packing list cocok → 0 temuan; PDF scan → saran OCR).
+- Data HS: API Indonesia (BTKI 2022, 11.545 kode, butuh API key gratis; [produk/hs](https://apiindonesia.id/en/produk/hs)) adalah kandidat integrasi berikutnya; cek lisensi & catatan validitas (`validasi_catatan`).
+
 ## 4. Skill yang dipasang di repo (`.opencode/skills/`)
 
 Disalin dari kolam skill lokal agar setiap sesi di repo ini membawa aturan kerja yang sama:

@@ -135,6 +135,7 @@ input:focus, select:focus { outline: none; border-color: var(--green); box-shado
 .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex: 0 0 auto; }
 .dot.warn { background: var(--amber); }
 .dot.error { background: var(--red); }
+.dot.info { background: var(--muted); }
 .event { display: flex; gap: 10px; padding: 8px 0; font-size: 13px; border-bottom: 1px dashed rgba(35, 48, 43, .7); }
 .event:last-child { border-bottom: 0; }
 .event .ts { color: var(--muted); white-space: nowrap; font-size: 12px; font-family: Consolas, monospace; }

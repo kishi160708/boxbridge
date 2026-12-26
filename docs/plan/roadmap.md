@@ -22,8 +22,9 @@ Update: 26 Des 2026.
 | P1 | 2–3 broker partner (LOI/WA) + 1 supplier pilot | Surat/kesediaan + 2–3 shipment pilot di aplikasi | **Belum** |
 | P1 | Business plan 10–12 hal + model finansial | `docs/plan/business-plan.md` + spreadsheet | **Belum** |
 | P1 | Update pitch deck: tim, kompetisi, traction, roadmap, ask | PDF deck v2 | **Belum** |
+| P2 | Audit dokumen v0: ekstraksi teks PDF/file teks + rekonsiliasi HS/total/qty/consignee | `_extract_text`, `_parse_doc`, `_audit` di `app/server.py` + panel UI | **Selesai** (diuji di `test_smoke.py`) |
+| P2 | OCR untuk PDF scan/gambar (PaddleOCR/Docling) + LLM extraction multi-bahasa | Pipeline OCR + schema JSON | **Belum** |
 | P2 | Dataset BTKI 2022 lengkap / API HS (apiindonesia.id dsb.) | `hs_rules` ≥ 11.545 kode + tarif | **Belum** |
-| P2 | Ekstraksi dokumen AI (Docling/PaddleOCR → cloud bila perlu) + reconciliation | Proposal + prototipe | **Belum** |
 | P2 | Migrasi produksi Next.js + Supabase (auth, storage, RLS) | App multi-user online | **Belum** |
 | P3 | Integrasi broker/CEISA via partner; tracking kapal | Integrasi | **Belum** |
 

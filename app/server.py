@@ -737,11 +737,20 @@ def _dispatch(conn, sid, actor="buyer"):
     s = conn.execute("SELECT * FROM shipments WHERE id=?", (sid,)).fetchone()
     if not s:
         raise KeyError("Shipment tidak ditemukan")
-    issues = [i["text"] for i in _issues(conn, sid)]
-    missing = [i for i in issues if i.startswith("Dokumen wajib belum")]
-    if missing:
-        raise ValueError("; ".join(missing))
     if s["stage"] < 2:
+        d = _detail(conn, sid)
+        missing = [
+            f"Dokumen wajib belum diterima: {x['label']}"
+            for x in d["docs"]
+            if x["required"] and not x["received"]
+        ]
+        if missing:
+            raise ValueError("; ".join(missing))
+        audit_errors = [
+            f["text"] for f in d["audit"]["findings"] if f["level"] == "error"
+        ]
+        if audit_errors:
+            raise ValueError("Error audit: " + "; ".join(audit_errors))
         conn.execute(
             "UPDATE shipments SET stage=2, updated_at=? WHERE id=?", (now_iso(), sid)
         )
@@ -1027,6 +1036,14 @@ class Handler(BaseHTTPRequestHandler):
             ).fetchone()
             if not s:
                 return self._json({"error": "Link upload tidak valid"}, 404)
+            doc = conn.execute(
+                "SELECT 1 FROM docs WHERE shipment_id=? AND doc_key=?",
+                (s["id"], doc_key),
+            ).fetchone()
+            if not doc:
+                return self._json(
+                    {"error": "Dokumen tidak dikenal untuk shipment ini"}, 404
+                )
             raw_name = unquote(self.headers.get("X-Filename") or "dokumen.pdf")
             ext = os.path.splitext(raw_name)[1].lower()[:10]
             if not re.fullmatch(r"\.[a-z0-9]+", ext or ""):

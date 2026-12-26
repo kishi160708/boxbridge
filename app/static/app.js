@@ -262,7 +262,7 @@ async function viewDetail(id) {
         <div class="muted small">Tahap aktif: <b style="color:var(--text)">${esc(d.stage_name)}</b> · HS <span class="mono">${esc(d.hs_code)}</span> · ${d.qty} unit · nilai $${d.total_value.toLocaleString('en-US')}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <a class="btn ghost" href="#/report/${esc(d.share_token)}" target="_blank" rel="noopener">Laporan Audit (PDF)</a>
-          <button class="btn ghost" id="btn-dispatch" ${d.stage >= 2 ? 'disabled' : ''}>Kirim ke Broker (Clean Dispatch)</button>
+          <button class="btn ghost" id="btn-dispatch" ${d.stage >= 2 || d.readiness < 100 || audit.findings.some(f => f.level === 'error') ? 'disabled' : ''}>Kirim ke Broker (Clean Dispatch)</button>
           <button class="btn" id="btn-advance" ${d.stage >= d.stage_max ? 'disabled' : ''}>Lanjut tahap →</button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 # Boxbridge MVP
 
-Prototipe sistem **pre-shipment compliance + 5 tahap clearance tracker** untuk koridor China → Indonesia.
+Prototipe sistem **pre-shipment compliance + 6 tahap clearance tracker** untuk koridor China → Indonesia.
 Dibuat untuk Track 3 (Cross-border Innovation) — HIYEP 2026.
 
 ## Jalankan
@@ -20,8 +20,8 @@ Uji: `python test_smoke.py`
 
 1. **Pre-Check** — input HS code, produk, qty, nilai, incoterm. Sistem mencocokkan HS code dengan aturan izin (BPOM-NA, BPOM-ML, Kemenkes Alkes, SNI, Halal, Karantina, LARTAS) dan membangkitkan checklist dokumen wajib + temuan otomatis.
 2. **Magic Link pabrik** — link unik tanpa login (`/#/upload/<token>`) agar supplier mengunggah dokumen; file benar-benar tersimpan di `uploads/<token>/`, dashboard buyer ikut ter-update.
-3. **Clean Dispatch** — tombol kirim ke broker hanya lolos bila semua dokumen wajib sudah diterima; jika belum, daftar dokumen yang kurang ditampilkan.
-4. **Tracker** — 5 tahap clearance (Documents Verified → Permits Filed → In Transit → Customs & Duties → Released) plus Pre-Check, berikut riwayat aktivitas.
+3. **Clean Dispatch** — tombol kirim ke broker hanya lolos bila semua dokumen wajib sudah diterima dan tidak ada temuan audit level error (mis. HS di invoice bentrok dengan HS shipment); jika belum, alasannya ditampilkan.
+4. **Tracker** — 6 tahap clearance (Documents Verified → Permits Filed → In Transit → Customs & Duties → Released) plus Pre-Check, berikut riwayat aktivitas.
 5. **Dashboard** — total shipment, released, in transit/clearance, dokumen kurang, kesiapan per shipment.
 6. **Audit Dokumen Otomatis (v0)** — saat file diunggah, teks PDF digital / file teks diekstrak (PyMuPDF, fallback pypdf) lalu dicocokkan otomatis:
    - HS code pada dokumen vs HS shipment

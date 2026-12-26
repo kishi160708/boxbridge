@@ -30,10 +30,10 @@ Tes end-to-end:
 ```powershell
 cd app
 python -X utf8 test_smoke.py
-# SMOKE OK: {"total": 2, "released": 0, "in_transit": 1, "missing_docs": 5}
+# SMOKE OK: {"total": 4, "released": 0, "in_transit": 1, "missing_docs": 9, ...}
 ```
 
-Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Halal, Kemenkes, Karantina, LARTAS) → magic link pabrik untuk upload tanpa login → **audit dokumen otomatis v0** (ekstraksi teks PDF/file teks + cek selisih HS, total, qty, consignee) → Clean Dispatch (hanya lolos kalau dokumen wajib lengkap) → tracker 6 tahap → riwayat aktivitas → **Laporan Audit PDF** read-only (`#/report/<share_token>`, tombol Print/Simpan PDF).
+Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Halal, Kemenkes, Karantina, LARTAS) → magic link pabrik untuk upload tanpa login → **audit dokumen otomatis v0** (ekstraksi teks PDF/file teks + cek selisih HS, total, qty, consignee) → Clean Dispatch (hanya lolos kalau dokumen wajib lengkap dan tidak ada temuan level error audit) → tracker 6 tahap → riwayat aktivitas → **Laporan Audit PDF** read-only (`#/report/<share_token>`, tombol Print/Simpan PDF).
 
 ## Dokumen kunci
 

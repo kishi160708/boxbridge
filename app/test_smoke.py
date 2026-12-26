@@ -253,6 +253,74 @@ def main():
             for f in up["audit"]["findings"]
         ), up["audit"]["findings"]
 
+        # doc_key aneh tidak boleh menulis file di luar folder upload shipment
+        st, err = req(
+            port,
+            "POST",
+            f"/api/upload/{token3}/..%2F..%2Fescaped",
+            data=b"x",
+            headers={"X-Filename": "x.pdf"},
+        )
+        assert st == 404, (st, err)
+        leaked = [
+            os.path.join(root, name)
+            for root, _, names in os.walk(tmp)
+            for name in names
+            if name.startswith("escaped")
+        ]
+        assert not leaked, leaked
+
+        # Audit error (HS dokumen bentrok) harus menahan Clean Dispatch
+        st, d4 = req(
+            port,
+            "POST",
+            "/api/shipments",
+            {
+                "buyer": "PT Uji",
+                "product": "Serum Uji Dispatch",
+                "hs_code": "3304.99.00",
+                "qty": 10,
+                "unit_value": 5,
+                "incoterm": "FOB",
+            },
+        )
+        assert st == 201, d4
+        token4 = d4["token"]
+        st, up = req(
+            port,
+            "POST",
+            f"/api/upload/{token4}/invoice",
+            data=make_pdf(
+                [
+                    "COMMERCIAL INVOICE",
+                    "Invoice No: INV-2026-D4",
+                    "Consignee: PT Uji",
+                    "HS Code: 3304.10.00",
+                    "Total Quantity: 10 PCS",
+                    "Total: USD 50.00",
+                ]
+            ),
+            headers={"X-Filename": "invoice.pdf"},
+        )
+        assert st == 200, up
+        assert [f["level"] for f in up["audit"]["findings"]] == ["error"], up["audit"]
+        for doc in d4["docs"]:
+            if doc["doc_key"] == "invoice":
+                continue
+            st, up = req(
+                port,
+                "POST",
+                f"/api/upload/{token4}/{doc['doc_key']}",
+                data=b"dummy",
+                headers={"X-Filename": "dokumen.pdf"},
+            )
+            assert st == 200, (doc, up)
+        assert up["readiness"] == 100
+        st, err = req(port, "POST", f"/api/shipments/{d4['id']}/dispatch")
+        assert st == 400 and "error audit" in err["error"].lower(), (st, err)
+        st, d4_after = req(port, "GET", f"/api/shipments/{d4['id']}")
+        assert d4_after["stage"] == 0, d4_after["stage"]
+
         # Laporan read-only via share_token terpisah dari token upload pabrik
         assert d3["share_token"] and d3["share_token"] != token3
         st, rep = req(port, "GET", f"/api/report/{d3['share_token']}")
@@ -268,10 +336,10 @@ def main():
 
         st, meta2 = req(port, "GET", "/api/meta")
         stats2 = meta2["stats"]
-        assert stats2["total"] == 3 and stats2["in_transit"] == 1, stats2
-        assert stats2["docs_received"] == 10, stats2
-        assert stats2["docs_parsed"] == 2, stats2
-        assert stats2["discrepancies_caught"] == 4, stats2
+        assert stats2["total"] == 4 and stats2["in_transit"] == 1, stats2
+        assert stats2["docs_received"] == 17, stats2
+        assert stats2["docs_parsed"] == 3, stats2
+        assert stats2["discrepancies_caught"] == 5, stats2
         print("SMOKE OK:", json.dumps(meta2["stats"]))
     finally:
         proc.terminate()

@@ -11,7 +11,8 @@ python server.py
 # buka http://127.0.0.1:8791  (ganti port: set BOXBRIDGE_PORT=xxxx)
 ```
 
-Tanpa dependensi eksternal (Python 3 + SQLite + HTML/CSS/JS statis). Database `boxbridge.db` dan folder `uploads/` dibuat otomatis saat pertama jalan.
+Tanpa dependensi wajib (Python 3 + SQLite + HTML/CSS/JS statis). Database `boxbridge.db` dan folder `uploads/` dibuat otomatis saat pertama jalan.
+Ekstraksi teks PDF memakai `pymupdf` (fallback `pypdf`) bila terpasang — `pip install pymupdf`; tanpa itu dokumen berstatus perlu review manual, aplikasi tetap jalan.
 
 Uji: `python test_smoke.py`
 

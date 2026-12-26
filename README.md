@@ -35,6 +35,8 @@ python -X utf8 test_smoke.py
 
 Alur yang sudah jalan: pre-check HS → checklist izin & dokumen (BPOM, SNI, Halal, Kemenkes, Karantina, LARTAS) → magic link pabrik untuk upload tanpa login → **audit dokumen otomatis v0** (ekstraksi teks PDF/file teks + cek selisih HS, total, qty, consignee) → Clean Dispatch (hanya lolos kalau dokumen wajib lengkap dan tidak ada temuan level error audit) → tracker 6 tahap → riwayat aktivitas → **Laporan Audit PDF** read-only (`#/report/<share_token>`, tombol Print/Simpan PDF).
 
+**Bahasa:** UI dan laporan bisa diganti 3 bahasa (Indonesia / English / 简体中文) lewat tombol `ID · EN · 中文` di header; pilihan tersimpan di browser. Pesan temuan audit & error dari server diterjemahkan di sisi tampilan.
+
 ## Dokumen kunci
 
 - [Info lomba & kontradiksi jadwal](docs/competition/overview.md) — **baca ini dulu sebelum daftar**

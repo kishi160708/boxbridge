@@ -1,18 +1,22 @@
-/* Boxbridge MVP frontend - vanilla JS, hash routing, no build step. */
+/* Boxbridge MVP frontend - vanilla JS, hash routing, no build step. Trilingual: ID / EN / ZH. */
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
+const BX = window.BX;
+const t = (k, v) => BX.t(k, v);
 let META = null;
 let timer = null;
 
+const locale = () => (BX.lang === 'zh' ? 'zh-CN' : BX.lang === 'en' ? 'en-US' : 'id-ID');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
 const fmtDate = (iso) => {
   if (!iso) return '';
   const d = new Date(iso);
-  return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(locale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 const fmtBytes = (n) => n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+const fmtNum = (n) => Number(n ?? 0).toLocaleString(BX.lang === 'id' ? 'en-US' : locale());
 const badgeClass = (pct) => pct >= 85 ? 'green' : pct >= 45 ? 'amber' : 'red';
 
 function toast(msg, isErr = false) {
@@ -25,8 +29,8 @@ function toast(msg, isErr = false) {
 async function api(path, opts = {}) {
   const res = await fetch(path, opts);
   let data = null;
-  try { data = await res.json(); } catch (e) { data = { error: 'Respons tidak valid' }; }
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  try { data = await res.json(); } catch (e) { data = { error: t('invalidResponse') }; }
+  if (!res.ok) throw new Error(BX.msg(data.error) || `HTTP ${res.status}`);
   return data;
 }
 
@@ -43,6 +47,7 @@ async function ensureMeta() {
 /* ---------------- Router ---------------- */
 async function router() {
   const hash = location.hash || '#/';
+  BX.chrome();
   try {
     if (hash.startsWith('#/upload/')) {
       setNav('upload');
@@ -58,12 +63,23 @@ async function router() {
     setNav('dashboard');
     return await viewDashboard();
   } catch (err) {
-    $app.innerHTML = `<div class="card"><h2>Gagal memuat</h2><p class="muted">${esc(err.message)}</p><a class="btn" href="#/">Kembali ke Dashboard</a></div>`;
+    $app.innerHTML = `<div class="card"><h2>${esc(t('loadFailed'))}</h2><p class="muted">${esc(err.message)}</p><a class="btn" href="#/">${esc(t('backToDashboard'))}</a></div>`;
   }
   void 0;
 }
 window.addEventListener('hashchange', router);
-window.addEventListener('DOMContentLoaded', router);
+window.addEventListener('DOMContentLoaded', () => {
+  BX.setLang(BX.lang);
+  document.querySelectorAll('#lang-switch button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.lang === BX.lang) return;
+      BX.setLang(btn.dataset.lang);
+      router();
+    });
+  });
+  BX.chrome();
+  router();
+});
 
 /* ---------------- Dashboard ---------------- */
 async function viewDashboard() {
@@ -72,10 +88,10 @@ async function viewDashboard() {
   const rows = shipments.map(s => `
     <tr data-id="${s.id}">
       <td><span class="mono">${esc(s.ref)}</span><div class="muted small">${esc(s.buyer)}</div></td>
-      <td><div style="font-weight:600">${esc(s.product)}</div><div class="muted small">${s.qty} × $${Number(s.unit_value).toLocaleString('en-US')} · ${esc(s.incoterm || '-')}</div></td>
-      <td><span class="mono">${esc(s.hs_code)}</span><div class="muted small">${s.rule ? esc(s.rule.category) : 'Belum dikenali'}</div></td>
-      <td>${s.rule ? s.rule.permits.map(p => `<span class="badge gray small" style="margin:2px 0">${esc(p)}</span>`).join(' ') : '<span class="badge red">Cek manual</span>'}</td>
-      <td><span class="badge ${s.stage >= 5 ? 'green' : s.stage >= 2 ? 'amber' : 'gray'}">${esc(s.stage_name)}</span></td>
+      <td><div style="font-weight:600">${esc(s.product)}</div><div class="muted small">${s.qty} × $${fmtNum(s.unit_value)} · ${esc(s.incoterm || '-')}</div></td>
+      <td><span class="mono">${esc(s.hs_code)}</span><div class="muted small">${s.rule ? esc(BX.categoryName(s.rule.category)) : esc(t('unknownCategory'))}</div></td>
+      <td>${s.rule ? s.rule.permits.map(p => `<span class="badge gray small" style="margin:2px 0">${esc(p)}</span>`).join(' ') : `<span class="badge red">${esc(t('manualCheck'))}</span>`}</td>
+      <td><span class="badge ${s.stage >= 5 ? 'green' : s.stage >= 2 ? 'amber' : 'gray'}">${esc(BX.stageName(s.stage_name))}</span></td>
       <td>
         <div class="progress-cell">
           <div class="bar ${badgeClass(s.readiness)}" style="flex:1"><i style="width:${s.readiness}%"></i></div>
@@ -86,31 +102,31 @@ async function viewDashboard() {
   $app.innerHTML = `
     <div class="row-between" style="margin-bottom:18px">
       <div>
-        <div class="eyebrow">Control tower</div>
-        <h1 style="margin:0">Dashboard Shipment</h1>
+        <div class="eyebrow">${esc(t('dashEyebrow'))}</div>
+        <h1 style="margin:0">${esc(t('dashTitle'))}</h1>
       </div>
-      <a class="btn ghost sm" href="/api/export/pilot.csv" download>Export Metrik Pilot (CSV)</a>
+      <a class="btn ghost sm" href="/api/export/pilot.csv" download>${esc(t('exportCsv'))}</a>
     </div>
-    <p class="sub">Pre-check kepatuhan sebelum kargo meninggalkan pabrik, lalu pantau 5 tahap clearance.</p>
+    <p class="sub">${esc(t('dashSub'))}</p>
     <div class="grid grid-4">
-      <div class="card stat"><div class="num">${st.total}</div><div class="lbl">Total shipment</div></div>
-      <div class="card stat green"><div class="num">${st.released}</div><div class="lbl">Released ke gudang</div></div>
-      <div class="card stat"><div class="num">${st.in_transit}</div><div class="lbl">Sedang di laut / clearance</div></div>
-      <div class="card stat amber"><div class="num">${st.missing_docs}</div><div class="lbl">Dokumen wajib belum lengkap</div></div>
+      <div class="card stat"><div class="num">${st.total}</div><div class="lbl">${esc(t('statTotal'))}</div></div>
+      <div class="card stat green"><div class="num">${st.released}</div><div class="lbl">${esc(t('statReleased'))}</div></div>
+      <div class="card stat"><div class="num">${st.in_transit}</div><div class="lbl">${esc(t('statTransit'))}</div></div>
+      <div class="card stat amber"><div class="num">${st.missing_docs}</div><div class="lbl">${esc(t('statMissing'))}</div></div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:16px">
-      <div class="card stat"><div class="num">${st.docs_received}</div><div class="lbl">Dokumen diterima</div></div>
-      <div class="card stat green"><div class="num">${st.docs_parsed}</div><div class="lbl">Dokumen terbaca otomatis</div></div>
-      <div class="card stat amber"><div class="num">${st.discrepancies_caught}</div><div class="lbl">Selisih tertangkap audit</div></div>
+      <div class="card stat"><div class="num">${st.docs_received}</div><div class="lbl">${esc(t('statReceived'))}</div></div>
+      <div class="card stat green"><div class="num">${st.docs_parsed}</div><div class="lbl">${esc(t('statParsed'))}</div></div>
+      <div class="card stat amber"><div class="num">${st.discrepancies_caught}</div><div class="lbl">${esc(t('statDiscrepancies'))}</div></div>
     </div>
     <div class="card" style="margin-top:18px;padding:8px 6px 4px">
       ${shipments.length ? `
       <div style="overflow-x:auto">
       <table>
-        <thead><tr><th>Ref / Buyer</th><th>Produk</th><th>HS Code</th><th>Izin wajib</th><th>Tahap</th><th>Kesiapan</th></tr></thead>
+        <thead><tr><th>${esc(t('thRefBuyer'))}</th><th>${esc(t('thProduct'))}</th><th>${esc(t('thHs'))}</th><th>${esc(t('thPermits'))}</th><th>${esc(t('thStage'))}</th><th>${esc(t('thReadiness'))}</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>` : `
-      <div class="empty"><p>Belum ada shipment.</p><a class="btn" href="#/new">+ Buat shipment pertama</a></div>`}
+      <div class="empty"><p>${esc(t('noShipments'))}</p><a class="btn" href="#/new">${esc(t('createFirst'))}</a></div>`}
     </div>`;
   $app.querySelectorAll('tbody tr').forEach(tr => {
     tr.addEventListener('click', () => { location.hash = `#/shipment/${tr.dataset.id}`; });
@@ -120,40 +136,44 @@ async function viewDashboard() {
 /* ---------------- New shipment ---------------- */
 async function viewNew() {
   const meta = await ensureMeta();
-  const opts = meta.rules.map(r => `<option value="${r.hs_code}">${r.hs_code} — ${esc(r.description)} (${esc(r.category)})</option>`).join('');
+  const opts = meta.rules.map(r => {
+    const ri = BX.ruleInfo(r);
+    return `<option value="${r.hs_code}">${r.hs_code} — ${esc(ri.description)} (${esc(BX.categoryName(r.category))})</option>`;
+  }).join('');
   $app.innerHTML = `
-    <a class="back" href="#/">← Dashboard</a>
+    <a class="back" href="#/">${esc(t('backDashboard'))}</a>
     <div class="eyebrow">Pre-Check</div>
-    <h1>Shipment Baru</h1>
-    <p class="sub">Sistem mencocokkan HS code dengan daftar izin &amp; dokumen wajib, lalu membuat checklist upload untuk pabrik.</p>
+    <h1>${esc(t('newTitle'))}</h1>
+    <p class="sub">${esc(t('newSub'))}</p>
     <form id="create-form" class="card">
       <div class="form-grid">
-        <div class="field"><label>Buyer / importir *</label><input name="buyer" required placeholder="PT Sinar Nusantara" /></div>
-        <div class="field"><label>Supplier / pabrik</label><input name="supplier" placeholder="Shenzhen Solartech Co." /></div>
-        <div class="field full"><label>Nama produk &amp; kemasan *</label><input name="product" required placeholder="Vitamin C Serum 30ml (2.000 pcs)" /></div>
-        <div class="field full"><label>HS Code *</label>
+        <div class="field"><label>${esc(t('fBuyer'))}</label><input name="buyer" required placeholder="PT Sinar Nusantara" /></div>
+        <div class="field"><label>${esc(t('fSupplier'))}</label><input name="supplier" placeholder="Shenzhen Solartech Co." /></div>
+        <div class="field full"><label>${esc(t('fProduct'))}</label><input name="product" required placeholder="Vitamin C Serum 30ml (2.000 pcs)" /></div>
+        <div class="field full"><label>${esc(t('fHs'))}</label>
           <select name="hs_code" id="hs-select" required>${opts}</select>
           <div id="rule-preview" class="rule-box" style="margin-top:8px"></div>
         </div>
-        <div class="field"><label>Qty *</label><input name="qty" type="number" min="1" value="100" required /></div>
-        <div class="field"><label>Nilai per unit (USD) *</label><input name="unit_value" type="number" min="0" step="0.01" value="10" required /></div>
-        <div class="field"><label>Incoterm</label>
+        <div class="field"><label>${esc(t('fQty'))}</label><input name="qty" type="number" min="1" value="100" required /></div>
+        <div class="field"><label>${esc(t('fUnitValue'))}</label><input name="unit_value" type="number" min="0" step="0.01" value="10" required /></div>
+        <div class="field"><label>${esc(t('fIncoterm'))}</label>
           <select name="incoterm"><option>FOB</option><option>CIF</option><option>FCA</option><option>EXW</option><option>DDP</option></select>
         </div>
-        <div class="field"><label>Origin</label><input name="origin" value="Shenzhen, CN" /></div>
-        <div class="field"><label>Destination</label><input name="destination" value="Tanjung Priok, ID" /></div>
-        <div class="field" style="justify-content:flex-end"><button class="btn" type="submit">Jalankan Pre-Check →</button></div>
+        <div class="field"><label>${esc(t('fOrigin'))}</label><input name="origin" value="Shenzhen, CN" /></div>
+        <div class="field"><label>${esc(t('fDestination'))}</label><input name="destination" value="Tanjung Priok, ID" /></div>
+        <div class="field" style="justify-content:flex-end"><button class="btn" type="submit">${esc(t('submitPrecheck'))}</button></div>
       </div>
     </form>`;
   const select = document.getElementById('hs-select');
   const preview = document.getElementById('rule-preview');
   const showRule = () => {
     const r = meta.rules.find(x => x.hs_code === select.value);
-    if (!r) { preview.textContent = 'HS belum dikenali - pre-check akan menandai perlu verifikasi manual.'; return; }
-    preview.innerHTML = `<b>${esc(r.description)}</b> · ${esc(r.category)}
+    if (!r) { preview.textContent = t('hsUnknownPreview'); return; }
+    const ri = BX.ruleInfo(r);
+    preview.innerHTML = `<b>${esc(ri.description)}</b> · ${esc(BX.categoryName(r.category))}
       <div class="chips">${r.permits.map(p => `<span class="badge green">${esc(p)}</span>`).join('')}</div>
-      <div class="muted small">${esc(r.notes)}</div>
-      <div class="small" style="margin-top:6px">Dokumen wajib (${r.docs.length}): ${r.docs.map(d => esc(d.label)).join(', ')}</div>`;
+      <div class="muted small">${esc(ri.notes)}</div>
+      <div class="small" style="margin-top:6px">${esc(t('requiredDocsLine', { n: r.docs.length, list: r.docs.map(d => BX.docLabel(d.label)).join(', ') }))}</div>`;
   };
   select.addEventListener('change', showRule);
   showRule();
@@ -166,10 +186,10 @@ async function viewNew() {
       body.qty = Number(body.qty); body.unit_value = Number(body.unit_value);
       const d = await api('/api/shipments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       META = null;
-      toast(`Shipment ${d.ref} dibuat · ${d.issues.length} temuan pre-check`);
+      toast(t('toastCreated', { ref: d.ref, n: d.issues.length }));
       location.hash = `#/shipment/${d.id}`;
     } catch (err) {
-      toast(err.message, true);
+      toast(BX.msg(err.message), true);
       btn.disabled = false;
     }
   });
@@ -179,20 +199,20 @@ async function viewNew() {
 function stepperHtml(d) {
   return `<div class="stepper">${META.stages.map((s, i) => {
     const cls = i < d.stage ? 'done' : i === d.stage ? (d.stage === d.stage_max ? 'done current' : 'current') : '';
-    return `<div class="step ${cls}">${esc(s)}</div>`;
+    return `<div class="step ${cls}">${esc(BX.stageName(s))}</div>`;
   }).join('')}</div>`;
 }
 
 function docsHtml(d, uploader) {
   return d.docs.map(doc => {
     const right = uploader
-      ? `<label class="btn ghost sm">${doc.received ? 'Ganti file' : 'Upload'}<input type="file" data-doc="${esc(doc.doc_key)}" style="display:none" /></label>`
-      : (!doc.received ? `<label class="btn ghost sm">Upload<input type="file" data-doc="${esc(doc.doc_key)}" style="display:none" /></label>` : '');
+      ? `<label class="btn ghost sm">${doc.received ? esc(t('replaceFile')) : esc(t('upload'))}<input type="file" data-doc="${esc(doc.doc_key)}" style="display:none" /></label>`
+      : (!doc.received ? `<label class="btn ghost sm">${esc(t('upload'))}<input type="file" data-doc="${esc(doc.doc_key)}" style="display:none" /></label>` : '');
     return `<div class="doc">
       <div class="ico ${doc.received ? 'ok' : 'no'}">${doc.received ? '✓' : '!'}</div>
       <div class="meta">
-        <div class="name">${esc(doc.label)} ${doc.required ? '' : '<span class="muted small">(opsional)</span>'}</div>
-        <div class="file">${doc.received ? `${esc(doc.filename)} · ${fmtBytes(doc.size)} · ${fmtDate(doc.uploaded_at)}` : 'Belum diterima'}</div>
+        <div class="name">${esc(BX.docLabel(doc.label))} ${doc.required ? '' : `<span class="muted small">(${esc(t('optional'))})</span>`}</div>
+        <div class="file">${doc.received ? `${esc(doc.filename)} · ${fmtBytes(doc.size)} · ${fmtDate(doc.uploaded_at)}` : esc(t('notReceived'))}</div>
       </div>
       ${right}
     </div>`;
@@ -210,9 +230,9 @@ function bindUploads(root, urlForDoc, after) {
           headers: { 'X-Filename': encodeURIComponent(file.name) },
           body: file,
         });
-        toast(`Dokumen terunggah: ${inp.dataset.doc.replace(/^permit_/, '')}`);
+        toast(t('toastDocUploaded', { doc: inp.dataset.doc.replace(/^permit_/, '') }));
         await after();
-      } catch (err) { toast(err.message, true); }
+      } catch (err) { toast(BX.msg(err.message), true); }
     });
   });
 }
@@ -221,118 +241,120 @@ async function viewDetail(id) {
   await ensureMeta();
   const d = await api(`/api/shipments/${id}`);
   const issues = d.issues.length
-    ? d.issues.map(i => `<div class="issue"><span class="dot ${i.level}"></span><span>${esc(i.text)}</span></div>`).join('')
-    : `<div class="issue"><span class="dot" style="background:var(--green)"></span><span>Semua pre-check lolos - siap dispatch ke broker.</span></div>`;
-  const events = d.events.map(e => `<div class="event"><span class="ts">${fmtDate(e.ts)}</span><div><b>${esc(e.actor)}</b> · ${esc(e.message)}</div></div>`).join('');
+    ? d.issues.map(i => `<div class="issue"><span class="dot ${i.level}"></span><span>${esc(BX.msg(i.text))}</span></div>`).join('')
+    : `<div class="issue"><span class="dot" style="background:var(--green)"></span><span>${esc(t('precheckClear'))}</span></div>`;
+  const events = d.events.map(e => `<div class="event"><span class="ts">${fmtDate(e.ts)}</span><div><b>${esc(e.actor)}</b> · ${esc(BX.msg(e.message))}</div></div>`).join('');
   const uploadBase = `${location.origin}/#/upload/${d.token}`;
   const waFactory = 'https://wa.me/?text=' + encodeURIComponent(
-    `Halo ${d.supplier || 'tim pabrik'}, mohon upload dokumen shipment ${d.ref} (${d.product}) lewat link Boxbridge ini, tanpa perlu login: ${uploadBase}`
+    t('waFactoryMsg', { supplier: d.supplier || (BX.lang === 'id' ? 'tim pabrik' : BX.lang === 'en' ? 'factory team' : '工厂团队'), ref: d.ref, product: d.product, url: uploadBase })
   );
   const audit = d.audit || { fields: {}, findings: [], summary: { parsed: 0, need_ocr: 0 } };
   const auditFindings = audit.findings.length
-    ? audit.findings.map(f => `<div class="issue"><span class="dot ${esc(f.level)}"></span><span>${esc(f.text)}</span></div>`).join('')
-    : `<div class="issue"><span class="dot" style="background:var(--green)"></span><span>${audit.summary.parsed ? 'Tidak ada selisih yang terdeteksi dari dokumen yang terbaca.' : 'Belum ada dokumen terbaca - upload PDF digital (bukan scan) untuk audit otomatis.'}</span></div>`;
+    ? audit.findings.map(f => `<div class="issue"><span class="dot ${esc(f.level)}"></span><span>${esc(BX.msg(f.text))}</span></div>`).join('')
+    : `<div class="issue"><span class="dot" style="background:var(--green)"></span><span>${esc(audit.summary.parsed ? t('auditNoFindingsParsed') : t('auditNoDocs'))}</span></div>`;
   const auditFields = Object.entries(audit.fields).map(([key, f]) => {
-    const label = (d.docs.find(x => x.doc_key === key) || {}).label || key;
+    const rawLabel = (d.docs.find(x => x.doc_key === key) || {}).label || key;
+    const label = BX.docLabel(rawLabel);
     const parts = [];
     if (f.invoice_no) parts.push(`No. ${esc(f.invoice_no)}`);
     if (f.hs_codes) parts.push(`HS ${esc(f.hs_codes.join(', '))}`);
     if (f.qty != null) parts.push(`Qty ${f.qty} ${esc(f.qty_unit || '')}`);
     if (f.total != null) parts.push(`${esc(f.currency || 'USD')} ${Number(f.total).toLocaleString('en-US')}`);
     if (f.gross_weight_kg != null) parts.push(`GW ${f.gross_weight_kg} kg`);
-    if (f.consignee) parts.push(`Consignee: ${esc(f.consignee)}`);
-    return `<div class="event"><div><b>${esc(label)}</b> · ${parts.join(' · ') || 'tidak ada field dikenali'}</div></div>`;
+    if (f.consignee) parts.push(esc(t('consigneePrefix', { v: f.consignee })));
+    return `<div class="event"><div><b>${esc(label)}</b> · ${parts.join(' · ') || esc(t('auditNoFields'))}</div></div>`;
   }).join('');
+  const ri = d.rule ? BX.ruleInfo(d.rule) : null;
   $app.innerHTML = `
-    <a class="back" href="#/">← Dashboard</a>
+    <a class="back" href="#/">${esc(t('backDashboard'))}</a>
     <div class="row-between">
       <div>
-        <div class="eyebrow">Shipment ${esc(d.ref)}</div>
+        <div class="eyebrow">${esc(t('shipmentEyebrow', { ref: d.ref }))}</div>
         <h1>${esc(d.product)}</h1>
-        <p class="sub">${esc(d.buyer)} ← ${esc(d.supplier || 'supplier')} · ${esc(d.origin || '-')} → ${esc(d.destination || '-')}</p>
+        <p class="sub">${esc(d.buyer)} ← ${esc(d.supplier || (BX.lang === 'id' ? 'supplier' : BX.lang === 'en' ? 'supplier' : '供应商'))} · ${esc(d.origin || '-')} → ${esc(d.destination || '-')}</p>
       </div>
       <div style="text-align:right">
-        <div class="muted small">Kesiapan dokumen</div>
+        <div class="muted small">${esc(t('readinessLabel'))}</div>
         <div style="font-size:30px;font-weight:800;color:${d.readiness >= 85 ? 'var(--green)' : d.readiness >= 45 ? 'var(--amber)' : 'var(--red)'}">${d.readiness}%</div>
       </div>
     </div>
     <div class="card">
       ${stepperHtml(d)}
       <div class="row-between" style="margin-top:14px;border-top:1px solid var(--line);padding-top:16px">
-        <div class="muted small">Tahap aktif: <b style="color:var(--text)">${esc(d.stage_name)}</b> · HS <span class="mono">${esc(d.hs_code)}</span> · ${d.qty} unit · nilai $${d.total_value.toLocaleString('en-US')}</div>
+        <div class="muted small">${esc(t('activeStage'))}: <b style="color:var(--text)">${esc(BX.stageName(d.stage_name))}</b> · HS <span class="mono">${esc(d.hs_code)}</span> · ${esc(t('unitValueLine', { qty: d.qty, value: fmtNum(d.total_value) }))}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <a class="btn ghost" href="#/report/${esc(d.share_token)}" target="_blank" rel="noopener">Laporan Audit (PDF)</a>
-          <button class="btn ghost" id="btn-dispatch" ${d.stage >= 2 || d.readiness < 100 || audit.findings.some(f => f.level === 'error') ? 'disabled' : ''}>Kirim ke Broker (Clean Dispatch)</button>
-          <button class="btn" id="btn-advance" ${d.stage >= d.stage_max ? 'disabled' : ''}>Lanjut tahap →</button>
+          <a class="btn ghost" href="#/report/${esc(d.share_token)}" target="_blank" rel="noopener">${esc(t('reportPdf'))}</a>
+          <button class="btn ghost" id="btn-dispatch" ${d.stage >= 2 || d.readiness < 100 || audit.findings.some(f => f.level === 'error') ? 'disabled' : ''}>${esc(t('cleanDispatch'))}</button>
+          <button class="btn" id="btn-advance" ${d.stage >= d.stage_max ? 'disabled' : ''}>${esc(t('advanceStage'))}</button>
         </div>
       </div>
     </div>
     <div class="grid grid-2" style="margin-top:18px">
       <div>
         <div class="card" style="margin-top:0">
-          <div class="row-between"><h2>Checklist Dokumen (${d.docs.filter(x => x.received).length}/${d.docs.length})</h2>
-            <span class="badge ${d.rule ? 'green' : 'red'}">${d.rule ? esc(d.rule.category) : 'HS belum dikenali'}</span></div>
-          ${d.rule ? `<div class="muted small" style="margin-bottom:8px">${esc(d.rule.description)} — ${esc(d.rule.notes)}</div>` : ''}
+          <div class="row-between"><h2>${esc(t('checklistTitle', { done: d.docs.filter(x => x.received).length, total: d.docs.length }))}</h2>
+            <span class="badge ${d.rule ? 'green' : 'red'}">${d.rule ? esc(BX.categoryName(d.rule.category)) : esc(t('hsUnknownBadge'))}</span></div>
+          ${d.rule ? `<div class="muted small" style="margin-bottom:8px">${esc(ri.description)} — ${esc(ri.notes)}</div>` : ''}
           ${docsHtml(d, false)}
         </div>
         <div class="card">
-          <h2>Magic Link Pabrik</h2>
-          <p class="muted small" style="margin:0">Kirim link ini ke supplier. Mereka bisa upload dokumen tanpa login; dashboard ikut ter-update.</p>
+          <h2>${esc(t('magicTitle'))}</h2>
+          <p class="muted small" style="margin:0">${esc(t('magicDesc'))}</p>
           <div class="link-box">
             <input id="magic-url" readonly value="${esc(uploadBase)}" />
-            <button class="btn ghost sm" id="btn-copy">Copy</button>
-            <a class="btn ghost sm" href="${esc(uploadBase)}" target="_blank" rel="noopener">Buka</a>
+            <button class="btn ghost sm" id="btn-copy">${esc(t('copy'))}</button>
+            <a class="btn ghost sm" href="${esc(uploadBase)}" target="_blank" rel="noopener">${esc(t('open'))}</a>
           </div>
-          <a class="btn sm" style="margin-top:10px" href="${esc(waFactory)}" target="_blank" rel="noopener">Kirim link via WhatsApp</a>
+          <a class="btn sm" style="margin-top:10px" href="${esc(waFactory)}" target="_blank" rel="noopener">${esc(t('sendWaFactory'))}</a>
         </div>
         <div class="card">
-          <h2>Detail Shipment</h2>
+          <h2>${esc(t('detailTitle'))}</h2>
           <dl class="kv">
-            <dt>Ref</dt><dd class="mono">${esc(d.ref)}</dd>
-            <dt>HS Code</dt><dd class="mono">${esc(d.hs_code)}</dd>
-            <dt>Izin wajib</dt><dd>${d.rule ? d.rule.permits.map(p => `<span class="badge green" style="margin:2px 2px 2px 0">${esc(p)}</span>`).join('') : '-'}</dd>
-            <dt>Incoterm</dt><dd>${esc(d.incoterm || '-')}</dd>
-            <dt>Nilai total</dt><dd>$${d.total_value.toLocaleString('en-US')}</dd>
-            <dt>Dibuat</dt><dd>${fmtDate(d.created_at)}</dd>
+            <dt>${esc(t('kvRef'))}</dt><dd class="mono">${esc(d.ref)}</dd>
+            <dt>${esc(t('kvHs'))}</dt><dd class="mono">${esc(d.hs_code)}</dd>
+            <dt>${esc(t('kvPermits'))}</dt><dd>${d.rule ? d.rule.permits.map(p => `<span class="badge green" style="margin:2px 2px 2px 0">${esc(p)}</span>`).join('') : '-'}</dd>
+            <dt>${esc(t('kvIncoterm'))}</dt><dd>${esc(d.incoterm || '-')}</dd>
+            <dt>${esc(t('kvTotal'))}</dt><dd>$${fmtNum(d.total_value)}</dd>
+            <dt>${esc(t('kvCreated'))}</dt><dd>${fmtDate(d.created_at)}</dd>
           </dl>
         </div>
       </div>
       <div>
         <div class="card" style="margin-top:0">
-          <h2>Temuan Pre-Check (${d.issues.length})</h2>
+          <h2>${esc(t('precheckTitle', { n: d.issues.length }))}</h2>
           ${issues}
         </div>
         <div class="card">
-          <h2>Audit Dokumen Otomatis</h2>
-          <p class="muted small" style="margin:0 0 8px">Ekstraksi teks + cek selisih HS, qty, total, consignee. Hasil parser wajib direview; PDF scan perlu OCR.</p>
+          <h2>${esc(t('auditTitle'))}</h2>
+          <p class="muted small" style="margin:0 0 8px">${esc(t('auditDesc'))}</p>
           <div class="chips" style="margin-bottom:4px">
-            <span class="badge green">${audit.summary.parsed} terbaca</span>
-            ${audit.summary.need_ocr ? `<span class="badge amber">${audit.summary.need_ocr} perlu OCR</span>` : ''}
-            <span class="badge gray">${audit.findings.length} temuan</span>
+            <span class="badge green">${esc(t('auditParsed', { n: audit.summary.parsed }))}</span>
+            ${audit.summary.need_ocr ? `<span class="badge amber">${esc(t('auditNeedOcr', { n: audit.summary.need_ocr }))}</span>` : ''}
+            <span class="badge gray">${esc(t('auditFindingsBadge', { n: audit.findings.length }))}</span>
           </div>
           ${auditFindings}
           ${auditFields}
         </div>
         <div class="card">
-          <h2>Riwayat</h2>
-          ${events || '<div class="muted small">Belum ada aktivitas.</div>'}
+          <h2>${esc(t('eventsTitle'))}</h2>
+          ${events || `<div class="muted small">${esc(t('noActivity'))}</div>`}
         </div>
       </div>
     </div>`;
 
   bindUploads($app, key => `/api/shipments/${d.id}/upload/${key}`, () => viewDetail(d.id));
   document.getElementById('btn-advance').addEventListener('click', async () => {
-    try { await api(`/api/shipments/${d.id}/advance`, { method: 'POST' }); META = null; toast('Tahap diperbarui'); await viewDetail(d.id); }
-    catch (err) { toast(err.message, true); }
+    try { await api(`/api/shipments/${d.id}/advance`, { method: 'POST' }); META = null; toast(t('toastStageUpdated')); await viewDetail(d.id); }
+    catch (err) { toast(BX.msg(err.message), true); }
   });
   document.getElementById('btn-dispatch').addEventListener('click', async () => {
-    try { await api(`/api/shipments/${d.id}/dispatch`, { method: 'POST' }); META = null; toast('Berkas dikirim ke broker'); await viewDetail(d.id); }
-    catch (err) { toast(err.message, true); }
+    try { await api(`/api/shipments/${d.id}/dispatch`, { method: 'POST' }); META = null; toast(t('toastDispatched')); await viewDetail(d.id); }
+    catch (err) { toast(BX.msg(err.message), true); }
   });
   document.getElementById('btn-copy').addEventListener('click', async () => {
     const input = document.getElementById('magic-url');
-    try { await navigator.clipboard.writeText(input.value); toast('Link pabrik disalin'); }
-    catch (e) { input.select(); document.execCommand('copy'); toast('Link pabrik disalin'); }
+    try { await navigator.clipboard.writeText(input.value); toast(t('toastLinkCopied')); }
+    catch (e) { input.select(); document.execCommand('copy'); toast(t('toastLinkCopied')); }
   });
 }
 
@@ -341,57 +363,57 @@ async function viewReport(token) {
   await ensureMeta();
   const d = await api(`/api/report/${encodeURIComponent(token)}`);
   const audit = d.audit || { fields: {}, findings: [], summary: { parsed: 0, need_ocr: 0 } };
-  const docRows = d.docs.map(x => `<tr><td>${esc(x.label)}${x.required ? '' : ' <span class="muted">(opsional)</span>'}</td><td>${x.received ? 'Diterima' : 'Belum'}</td><td>${x.received ? `${esc(x.filename)} · ${fmtBytes(x.size)}` : '-'}</td></tr>`).join('');
+  const docRows = d.docs.map(x => `<tr><td>${esc(BX.docLabel(x.label))}${x.required ? '' : ` <span class="muted">(${esc(t('optional'))})</span>`}</td><td>${esc(x.received ? t('received') : t('pending'))}</td><td>${x.received ? `${esc(x.filename)} · ${fmtBytes(x.size)}` : '-'}</td></tr>`).join('');
   const findings = [
     ...d.issues.map(i => ({ level: i.level, text: i.text })),
     ...audit.findings,
-  ].map(f => `<li class="${esc(f.level)}">${esc(f.text)}</li>`).join('') || '<li class="ok">Tidak ada temuan.</li>';
+  ].map(f => `<li class="${esc(f.level)}">${esc(BX.msg(f.text))}</li>`).join('') || `<li class="ok">${esc(t('reportNoFindings'))}</li>`;
   const steps = META.stages.map((s, i) => {
     const cls = i < d.stage ? 'done' : i === d.stage ? 'current' : '';
-    return `<span class="${cls}">${i + 1}. ${esc(s)}</span>`;
+    return `<span class="${cls}">${i + 1}. ${esc(BX.stageName(s))}</span>`;
   }).join(' <span class="sep">→</span> ');
   const reportUrl = `${location.origin}/#/report/${d.share_token}`;
   const waReport = 'https://wa.me/?text=' + encodeURIComponent(
-    `Laporan Audit Boxbridge ${d.ref} (${d.product}) - kesiapan ${d.readiness}%: ${reportUrl}`
+    t('waReportMsg', { ref: d.ref, product: d.product, readiness: d.readiness, url: reportUrl })
   );
   $app.innerHTML = `
   <div class="report-toolbar no-print">
-    <a class="btn ghost" href="#/shipment/${d.id}">← Kembali ke shipment</a>
+    <a class="btn ghost" href="#/shipment/${d.id}">${esc(t('backToShipment'))}</a>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <a class="btn" href="${esc(waReport)}" target="_blank" rel="noopener">Kirim via WhatsApp</a>
-      <button class="btn" id="btn-print">Print / Simpan PDF</button>
+      <a class="btn" href="${esc(waReport)}" target="_blank" rel="noopener">${esc(t('sendWaReport'))}</a>
+      <button class="btn" id="btn-print">${esc(t('printPdf'))}</button>
     </div>
   </div>
   <article class="report-doc">
     <header class="report-head">
-      <div><div class="report-brand">Box<span>bridge</span></div><div class="report-tag">Pre-Shipment Compliance Audit Report</div></div>
+      <div><div class="report-brand">Box<span>bridge</span></div><div class="report-tag">${esc(t('reportTag'))}</div></div>
       <div class="report-ref"><div>${esc(d.ref)}</div><small>${fmtDate(d.created_at)}</small></div>
     </header>
     <section class="report-grid">
-      <div><label>Buyer / Importir</label><b>${esc(d.buyer)}</b></div>
-      <div><label>Supplier</label><b>${esc(d.supplier || '-')}</b></div>
-      <div><label>Produk</label><b>${esc(d.product)}</b></div>
-      <div><label>HS Code</label><b class="mono">${esc(d.hs_code)}</b></div>
-      <div><label>Rute</label><b>${esc(d.origin || '-')} → ${esc(d.destination || '-')}</b></div>
-      <div><label>Qty / Nilai</label><b>${d.qty} × $${Number(d.unit_value).toLocaleString('en-US')} = $${d.total_value.toLocaleString('en-US')} (${esc(d.incoterm || '-')})</b></div>
+      <div><label>${esc(t('reportBuyer'))}</label><b>${esc(d.buyer)}</b></div>
+      <div><label>${esc(t('reportSupplier'))}</label><b>${esc(d.supplier || '-')}</b></div>
+      <div><label>${esc(t('reportProduct'))}</label><b>${esc(d.product)}</b></div>
+      <div><label>${esc(t('kvHs'))}</label><b class="mono">${esc(d.hs_code)}</b></div>
+      <div><label>${esc(t('reportRoute'))}</label><b>${esc(d.origin || '-')} → ${esc(d.destination || '-')}</b></div>
+      <div><label>${esc(t('reportQtyValue'))}</label><b>${d.qty} × $${fmtNum(d.unit_value)} = $${fmtNum(d.total_value)} (${esc(d.incoterm || '-')})</b></div>
     </section>
     <section>
-      <h2>Ringkasan</h2>
-      <p>Kesiapan dokumen: <b>${d.readiness}%</b> · Tahap: <b>${esc(d.stage_name)}</b> · Izin wajib: <b>${d.rule ? esc(d.rule.permits.join(', ')) : 'HS belum dikenali - perlu verifikasi manual'}</b></p>
+      <h2>${esc(t('reportSummary'))}</h2>
+      <p>${esc(t('reportReadiness'))}: <b>${d.readiness}%</b> · ${esc(t('reportStage'))}: <b>${esc(BX.stageName(d.stage_name))}</b> · ${esc(t('reportPermits'))}: <b>${d.rule ? esc(d.rule.permits.join(', ')) : esc(t('reportUnknownHs'))}</b></p>
       <div class="report-steps">${steps}</div>
     </section>
     <section>
-      <h2>Checklist Dokumen (${d.docs.filter(x => x.received).length}/${d.docs.length})</h2>
-      <table class="report-table"><thead><tr><th>Dokumen</th><th>Status</th><th>File</th></tr></thead><tbody>${docRows}</tbody></table>
+      <h2>${esc(t('reportChecklist'))} (${d.docs.filter(x => x.received).length}/${d.docs.length})</h2>
+      <table class="report-table"><thead><tr><th>${esc(t('reportThDoc'))}</th><th>${esc(t('reportThStatus'))}</th><th>${esc(t('reportThFile'))}</th></tr></thead><tbody>${docRows}</tbody></table>
     </section>
     <section>
-      <h2>Temuan Pre-Check &amp; Audit Dokumen (${d.issues.length + audit.findings.length})</h2>
+      <h2>${esc(t('reportFindingsTitle'))} (${d.issues.length + audit.findings.length})</h2>
       <ul class="report-findings">${findings}</ul>
-      <p class="report-note">Dokumen terbaca otomatis: ${audit.summary.parsed} · perlu OCR/manual: ${audit.summary.need_ocr}. Temuan adalah bantuan review, bukan nasihat hukum/kepabeanan; verifikasi akhir oleh broker/PPJK.</p>
+      <p class="report-note">${esc(t('reportNote', { parsed: audit.summary.parsed, ocr: audit.summary.need_ocr }))}</p>
     </section>
     <footer class="report-foot">
-      <div>Boxbridge MVP · aturan HS masih contoh dan wajib diverifikasi broker · dicetak ${fmtDate(new Date().toISOString())}</div>
-      <div>Link laporan: ${esc(`${location.origin}/#/report/${d.share_token}`)}</div>
+      <div>${esc(t('reportFooter', { ts: fmtDate(new Date().toISOString()) }))}</div>
+      <div>${esc(t('reportLink'))} ${esc(reportUrl)}</div>
     </footer>
   </article>`;
   document.getElementById('btn-print').addEventListener('click', () => window.print());
@@ -403,18 +425,18 @@ async function viewUpload(token) {
   const done = d.docs.filter(x => x.received).length;
   $app.innerHTML = `
     <div class="upload-shell">
-      <div class="eyebrow">Boxbridge · Upload Dokumen Pabrik</div>
+      <div class="eyebrow">${esc(t('uploadEyebrow'))}</div>
       <h1>${esc(d.ref)}</h1>
       <p class="sub">${esc(d.product)} · ${esc(d.supplier || 'supplier')} → ${esc(d.buyer)}</p>
       <div class="card">
         <div class="row-between" style="margin-bottom:6px">
-          <h2 style="margin:0">Dokumen untuk dikirim</h2>
-          <span class="badge ${done === d.docs.length ? 'green' : 'amber'}">${done}/${d.docs.length} diterima</span>
+          <h2 style="margin:0">${esc(t('uploadTitle'))}</h2>
+          <span class="badge ${done === d.docs.length ? 'green' : 'amber'}">${esc(t('uploadDone', { done, total: d.docs.length }))}</span>
         </div>
-        <p class="muted small">Upload file PDF/gambar (maks 10 MB per file). Tidak perlu login.</p>
+        <p class="muted small">${esc(t('uploadHint'))}</p>
         <div id="upload-docs">${docsHtml(d, true)}</div>
       </div>
-      <p class="hint" style="margin-top:14px">HS <span class="mono">${esc(d.hs_code)}</span> · Destinasi ${esc(d.destination || '-')} · Halaman ini milik Boxbridge untuk pre-shipment compliance.</p>
+      <p class="hint" style="margin-top:14px">${esc(t('uploadFooter', { hs: d.hs_code, dest: d.destination || '-' }))}</p>
     </div>`;
   bindUploads($app, key => `/api/upload/${token}/${key}`, () => viewUpload(token));
 }

@@ -88,6 +88,9 @@ def main():
 
         st, html = req(port, "GET", "/")
         assert st == 200 and "Boxbridge" in html
+        assert "lang-switch" in html and "/i18n.js" in html
+        st, i18n_js = req(port, "GET", "/i18n.js")
+        assert st == 200 and "货运看板" in i18n_js and "Shipment Dashboard" in i18n_js
         st, body = req(port, "GET", "/../server.py")
         assert st == 403 and "ThreadingHTTPServer" not in str(
             body

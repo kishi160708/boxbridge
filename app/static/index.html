@@ -20,13 +20,19 @@
       <span class="brand-name">Box<b>bridge</b></span>
     </a>
     <nav id="nav" class="nav">
-      <a href="#/" data-route="dashboard">Dashboard</a>
-      <a href="#/new" data-route="new">Shipment Baru</a>
+      <a href="#/" data-route="dashboard" data-i18n="navDashboard">Dashboard</a>
+      <a href="#/new" data-route="new" data-i18n="navNew">Shipment Baru</a>
     </nav>
-    <span class="tagline">Pre-shipment compliance · Indonesia–China corridor</span>
+    <span class="tagline" data-i18n="tagline">Pre-shipment compliance · Indonesia–China corridor</span>
+    <div class="lang-switch" id="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-lang="id" lang="id">ID</button>
+      <button type="button" data-lang="en" lang="en">EN</button>
+      <button type="button" data-lang="zh" lang="zh-CN">中文</button>
+    </div>
   </header>
   <main id="app" class="wrap"></main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/i18n.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

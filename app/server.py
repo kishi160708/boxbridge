@@ -1532,6 +1532,7 @@ class Handler(BaseHTTPRequestHandler):
                 d = _detail(conn, s["id"]) if s else None
             if not d:
                 return self._json({"error": "Link laporan tidak valid"}, 404)
+            d.pop("token", None)
             d.pop("review_token", None)
             return self._json(d)
         if len(parts) == 3 and parts[1] == "review":

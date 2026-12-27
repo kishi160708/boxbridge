@@ -1,0 +1,26 @@
+name: Boxbridge improvement bot
+
+on:
+  schedule:
+    - cron: "0 2 * * *"   # 09:00 WIB
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y libgl1
+      - run: pip install pymupdf rapidocr-onnxruntime==1.2.3
+      - name: Run bot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -X utf8 tools/github_bot.py

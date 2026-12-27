@@ -974,6 +974,7 @@ def check_review():
         # review_token tidak boleh bocor ke report/upload; POST report review tetap 404.
         st, report = req(port, "GET", f"/api/report/{share}")
         assert st == 200 and "review_token" not in report, report
+        assert "token" not in report and "share_token" not in report, report
         st, upload = req(port, "GET", f"/api/upload/{token}")
         assert st == 200 and "review_token" not in upload, upload
         st, up = req(
@@ -984,6 +985,7 @@ def check_review():
             headers={"X-Filename": urllib.parse.quote("invoice.txt")},
         )
         assert st == 200 and "review_token" not in up, up
+        assert "share_token" not in up and "token" not in up, up
         st, err = req(
             port, "POST", f"/api/report/{share}/review", base_payload
         )

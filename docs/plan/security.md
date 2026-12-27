@@ -67,6 +67,14 @@ Each finding below was checked against the code and, where noted, reproduced aga
 
 13. Security review/pen test of the migrated Next.js + Supabase stack (auth, RLS, private storage buckets); dependency pinning and scanning (`pip-audit`, Dependabot); monitoring and alerting; incident response contact.
 
-## Threat-model note
+## Fixes applied (28 Dec 2026)
+
+- **S-1 / S-2:** report GET and upload POST responses now omit `token`, `share_token`, and `review_token`; smoke tests assert all three are absent.
+- **S-8:** static file path check now uses a separator boundary (`static_root + os.sep`) instead of a raw string prefix.
+- **S-9:** non-numeric shipment IDs return `400` with a generic message instead of `500` with `int()` internals.
+- **S-11:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer` are sent on JSON, static, and CSV responses.
+- **S-12:** review `level` and `doc_key` are taken from the server-side matched finding; client-supplied values are ignored.
+
+Remaining P0/P1 items (S-3, S-4, S-5, S-6, S-7, S-10, S-13) are unchanged.
 
 The MVP assumes a trusted local network or a demo instance containing only fake data. Given S-1 through S-3, do **not** expose `python app/server.py` directly to the public internet with real client documents. For a public judge demo, prefer demo mode (`BOXBRIDGE_DEMO=1`) with no real data and note the limitations above in the submission.

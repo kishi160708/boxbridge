@@ -1333,13 +1333,9 @@ def _save_review(conn, token, data):
     if not matched:
         raise ValueError("Temuan tidak ditemukan pada shipment ini")
     raw_level = str(data.get("level") or "").strip()
-    level = (raw_level or str(matched.get("level") or "info"))[:20]
+    level = str(matched.get("level") or "info")[:20]
     raw_doc = data.get("doc_key")
-    doc_key = (
-        str(raw_doc).strip()
-        if raw_doc not in (None, "")
-        else str(matched.get("doc_key") or "")
-    )[:80]
+    doc_key = str(matched.get("doc_key") or "")[:80]
     note = str(data.get("note") or "").strip()[:500]
     ts = now_iso()
     conn.execute(
@@ -1381,6 +1377,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(body)
 
@@ -1519,8 +1518,12 @@ class Handler(BaseHTTPRequestHandler):
                     items.append(d)
             return self._json({"shipments": items})
         if len(parts) == 3 and parts[1] == "shipments":
+            try:
+                sid = int(parts[2])
+            except ValueError:
+                return self._json({"error": "ID shipment tidak valid"}, 400)
             with db() as conn:
-                d = _detail(conn, int(parts[2]))
+                d = _detail(conn, sid)
             if not d:
                 return self._json({"error": "Shipment tidak ditemukan"}, 404)
             return self._json(d)
@@ -1534,6 +1537,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "Link laporan tidak valid"}, 404)
             d.pop("token", None)
             d.pop("review_token", None)
+            d.pop("share_token", None)
             return self._json(d)
         if len(parts) == 3 and parts[1] == "review":
             with db() as conn:
@@ -1635,7 +1639,10 @@ class Handler(BaseHTTPRequestHandler):
                 detail = _detail(conn, created["id"])
             return self._json(detail, 201)
 
-        sid = int(parts[2])
+        try:
+            sid = int(parts[2])
+        except ValueError:
+            raise ValueError("ID shipment tidak valid")
         action = parts[3] if len(parts) > 3 else None
         if action == "advance":
             with db() as conn:
@@ -1717,13 +1724,16 @@ class Handler(BaseHTTPRequestHandler):
             _extract_doc(conn, s["id"], doc_key)
             d = _detail(conn, s["id"])
             d.pop("review_token", None)
+            d.pop("token", None)
+            d.pop("share_token", None)
         return self._json(d)
 
     # ---------- static ----------
     def _static(self, path):
         rel = "index.html" if path in ("/", "") else path.lstrip("/")
-        full = os.path.normpath(os.path.join(STATIC_DIR, rel))
-        if not full.startswith(os.path.normpath(STATIC_DIR)):
+        static_root = os.path.normpath(STATIC_DIR)
+        full = os.path.normpath(os.path.join(static_root, rel))
+        if full != static_root and not full.startswith(static_root + os.sep):
             return self._json({"error": "Forbidden"}, 403)
         if not os.path.isfile(full):
             full = os.path.join(STATIC_DIR, "index.html")
@@ -1739,6 +1749,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(body)
 

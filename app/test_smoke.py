@@ -315,6 +315,12 @@ def main():
             "海关编码：3304.99.00\n"
             "数量：10 件\n"
             "毛重：25 KG\n"
+            "净重（KG）：20\n"
+            "总箱数（CTNS）：10\n"
+            "贸易术语：FOB\n"
+            "起运港：深圳\n"
+            "目的港：雅加达\n"
+            "船名：COSCO STAR\n"
         )
         st, up = req(
             port,
@@ -331,6 +337,11 @@ def main():
         assert f_api["hs_codes"] == ["3304.99.00"], f_api
         assert f_api["qty"] == 10.0 and f_api["qty_unit"] == "件", f_api
         assert f_api["seller"] == "广州美妆实验室", f_api
+        assert f_api["net_weight_kg"] == 20.0 and f_api["packages"] == 10.0, f_api
+        assert f_api["incoterm"] == "FOB", f_api
+        assert f_api["port_of_loading"] == "深圳", f_api
+        assert f_api["port_of_discharge"] == "雅加达", f_api
+        assert f_api["vessel"] == "COSCO STAR", f_api
 
         # Aturan HS membawa status verifikasi + sumber (tidak mengklaim terverifikasi)
         assert up["rule"]["verification_status"] == "unverified", up["rule"]
@@ -451,12 +462,186 @@ def main():
         assert d3["ref"] in csv_text and csv_text.count("\n") >= 4, csv_text
         assert "minutes_saved" in csv_text and "PPJK Uji" in csv_text, csv_text[:400]
 
+        # --- Audit v2: field baru + kemasan/pelabuhan/shipper/duplikat invoice ---
+        def upload_text(token, doc_key, filename, content):
+            st, up = req(
+                port,
+                "POST",
+                f"/api/upload/{token}/{doc_key}",
+                data=content.encode("utf-8"),
+                headers={"X-Filename": filename},
+            )
+            assert st == 200, (doc_key, up)
+            return up
+
+        def new_shipment(product):
+            st, created = req(
+                port,
+                "POST",
+                "/api/shipments",
+                {
+                    "buyer": "PT Uji",
+                    "product": product,
+                    "hs_code": "3304.99.00",
+                    "qty": 10,
+                    "unit_value": 5,
+                    "origin": "Shenzhen, CN",
+                    "destination": "Tanjung Priok, ID",
+                    "incoterm": "FOB",
+                },
+            )
+            assert st == 201, created
+            return created
+
+        # Dokumen cocok: kemasan, pelabuhan, shipper tidak memicu warning
+        s5 = new_shipment("Serum Uji Audit v2 Cocok")
+        up = upload_text(
+            s5["token"],
+            "invoice",
+            "inv_v2.txt",
+            "COMMERCIAL INVOICE\n"
+            "Invoice No: INV-AUDIT-MATCH-01\n"
+            "Seller: Guangzhou Beauty Lab\n"
+            "Consignee: PT Uji\n"
+            "HS Code: 3304.99.00\n"
+            "Total Quantity: 10 PCS\n"
+            "Total: USD 50.00\n"
+            "Incoterm: FOB\n"
+            "Port of Loading: Shenzhen, CN\n"
+            "Port of Discharge: Tanjung Priok, ID\n"
+            "Vessel: COSCO STAR\n",
+        )
+        f_inv5 = up["audit"]["fields"]["invoice"]
+        assert f_inv5["incoterm"] == "FOB", f_inv5
+        assert f_inv5["port_of_loading"] == "Shenzhen, CN", f_inv5
+        assert f_inv5["port_of_discharge"] == "Tanjung Priok, ID", f_inv5
+        assert f_inv5["vessel"] == "COSCO STAR", f_inv5
+        assert up["audit"]["findings"] == [], up["audit"]["findings"]
+        up = upload_text(
+            s5["token"],
+            "packing_list",
+            "pl_v2.txt",
+            "PACKING LIST\n"
+            "Consignee: PT Uji\n"
+            "HS Code: 3304.99.00\n"
+            "Total Quantity: 10 PCS\n"
+            "Gross Weight: 25 KG\n"
+            "Net Weight: 20 KG\n"
+            "Total Packages: 12 CTNS\n",
+        )
+        f_pl5 = up["audit"]["fields"]["packing_list"]
+        assert f_pl5["packages"] == 12.0 and f_pl5["net_weight_kg"] == 20.0, f_pl5
+        assert up["audit"]["findings"] == [], up["audit"]["findings"]
+        up = upload_text(
+            s5["token"],
+            "bl",
+            "bl_v2.txt",
+            "BILL OF LADING\n"
+            "Shipper: Guangzhou Beauty Lab\n"
+            "Consignee: PT Uji\n"
+            "Port of Loading: Shenzhen, CN\n"
+            "Port of Discharge: Tanjung Priok, ID\n"
+            "Vessel: COSCO STAR\n"
+            "Gross Weight: 25 KG\n"
+            "Total Packages: 12 CTNS\n",
+        )
+        f_bl5 = up["audit"]["fields"]["bl"]
+        assert f_bl5["seller"] == "Guangzhou Beauty Lab", f_bl5
+        assert f_bl5["packages"] == 12.0 and f_bl5["gross_weight_kg"] == 25.0, f_bl5
+        assert f_bl5["port_of_loading"] == "Shenzhen, CN", f_bl5
+        assert f_bl5["port_of_discharge"] == "Tanjung Priok, ID", f_bl5
+        assert f_bl5["vessel"] == "COSCO STAR", f_bl5
+        assert up["audit"]["findings"] == [], up["audit"]["findings"]
+
+        # Dokumen beda: kemasan, pelabuhan, shipper -> 4 warning
+        s6 = new_shipment("Serum Uji Audit v2 Beda")
+        up = upload_text(
+            s6["token"],
+            "invoice",
+            "inv_beda.txt",
+            "COMMERCIAL INVOICE\n"
+            "Invoice No: INV-AUDIT-MISMATCH-02\n"
+            "Seller: Guangzhou Beauty Lab\n"
+            "Consignee: PT Uji\n"
+            "HS Code: 3304.99.00\n"
+            "Total Quantity: 10 PCS\n"
+            "Total: USD 50.00\n",
+        )
+        assert up["audit"]["findings"] == [], up["audit"]["findings"]
+        up = upload_text(
+            s6["token"],
+            "packing_list",
+            "pl_beda.txt",
+            "PACKING LIST\n"
+            "Consignee: PT Uji\n"
+            "HS Code: 3304.99.00\n"
+            "Total Quantity: 10 PCS\n"
+            "Gross Weight: 25 KG\n"
+            "Net Weight: 18 KG\n"
+            "Total Packages: 12 CTNS\n",
+        )
+        assert up["audit"]["findings"] == [], up["audit"]["findings"]
+        up = upload_text(
+            s6["token"],
+            "bl",
+            "bl_beda.txt",
+            "BILL OF LADING\n"
+            "Shipper: Shenzhen Other Trading Co.\n"
+            "Consignee: PT Uji\n"
+            "Port of Loading: Shanghai, CN\n"
+            "Port of Discharge: Singapore, SG\n"
+            "Vessel: OTHER VESSEL\n"
+            "Gross Weight: 25 KG\n"
+            "Total Packages: 10 CTNS\n",
+        )
+        findings6 = up["audit"]["findings"]
+        texts6 = " | ".join(f["text"] for f in findings6)
+        assert len(findings6) == 4 and all(
+            f["level"] == "warn" for f in findings6
+        ), findings6
+        for needle in (
+            "Jumlah kemasan di Packing List (12) dan B/L (10) tidak sama.",
+            "Port of loading di Bill of Lading / Air Waybill ('Shanghai, CN') tidak cocok dengan origin shipment 'Shenzhen, CN'.",
+            "Port of discharge di Bill of Lading / Air Waybill ('Singapore, SG') tidak cocok dengan destination shipment 'Tanjung Priok, ID'.",
+            "Shipper di Bill of Lading / Air Waybill ('Shenzhen Other Trading Co') tidak cocok dengan seller di Commercial Invoice ('Guangzhou Beauty Lab').",
+        ):
+            assert needle in texts6, (needle, texts6)
+
+        # Nomor invoice sama lintas dua shipment -> warning duplikasi
+        s7 = new_shipment("Serum Uji Duplikat A")
+        s8 = new_shipment("Serum Uji Duplikat B")
+        inv_dup = (
+            "COMMERCIAL INVOICE\n"
+            "Invoice No: INV-DUP-9001\n"
+            "Seller: Guangzhou Beauty Lab\n"
+            "Consignee: PT Uji\n"
+            "HS Code: 3304.99.00\n"
+            "Total Quantity: 10 PCS\n"
+            "Total: USD 50.00\n"
+        )
+        up = upload_text(s7["token"], "invoice", "inv_dup_a.txt", inv_dup)
+        assert up["audit"]["findings"] == [], up["audit"]["findings"]
+        up = upload_text(s8["token"], "invoice", "inv_dup_b.txt", inv_dup)
+        findings8 = up["audit"]["findings"]
+        assert len(findings8) == 1 and findings8[0]["level"] == "warn", findings8
+        assert (
+            findings8[0]["text"]
+            == f"Invoice no INV-DUP-9001 juga muncul di shipment {s7['ref']} - cek duplikasi dokumen."
+        ), findings8
+        st, d7 = req(port, "GET", f"/api/shipments/{s7['id']}")
+        assert st == 200 and any(
+            f["text"]
+            == f"Invoice no INV-DUP-9001 juga muncul di shipment {s8['ref']} - cek duplikasi dokumen."
+            for f in d7["audit"]["findings"]
+        ), d7["audit"]["findings"]
+
         st, meta2 = req(port, "GET", "/api/meta")
         stats2 = meta2["stats"]
-        assert stats2["total"] == 4 and stats2["in_transit"] == 1, stats2
-        assert stats2["docs_received"] == 19, stats2
-        assert stats2["docs_parsed"] == 5, stats2
-        assert stats2["discrepancies_caught"] == 6, stats2
+        assert stats2["total"] == 8 and stats2["in_transit"] == 1, stats2
+        assert stats2["missing_docs"] == 27, stats2
+        assert stats2["docs_received"] == 27, stats2
+        assert stats2["docs_parsed"] == 13, stats2
+        assert stats2["discrepancies_caught"] == 12, stats2
         assert stats2["pilot_shipments"] == 1 and stats2["minutes_saved"] == 33.0, (
             stats2
         )
@@ -470,6 +655,7 @@ def main():
         shutil.rmtree(tmp, ignore_errors=True)
     check_demo_seed()
     check_ocr_image()
+    check_review()
 
 
 def check_ocr_image():
@@ -545,6 +731,45 @@ def check_demo_seed():
         )
         assert s1["baseline_minutes"] == 45 and s1["boxbridge_minutes"] == 12, s1
         assert s1["partner"] == "PPJK Contoh (demo)", s1
+        # Shipment 2: invoice scan (OCR) + packing list, stage & pilot tetap kosong.
+        seeded2 = [x for x in data["shipments"] if x["hs_code"] == "3304.99.00"]
+        assert len(seeded2) == 1, data["shipments"]
+        s2 = seeded2[0]
+        assert s2["stage"] == 0 and s2["readiness"] < 100, s2
+        assert s2["baseline_minutes"] is None and s2["boxbridge_minutes"] is None, s2
+        assert s2["partner"] == "" and s2["willingness_to_pay_usd"] is None, s2
+        docs2 = {d["doc_key"]: d for d in s2["docs"]}
+        inv = docs2["invoice"]
+        assert inv["received"] == 1 and inv["filename"] == "invoice_demo_scan.pdf", inv
+        assert inv["extract_status"] in ("ocr", "scanned"), inv
+        pl = docs2["packing_list"]
+        assert pl["received"] == 1 and pl["filename"] == "packing_list_demo.txt", pl
+        assert pl["extract_status"] == "ok", pl
+        # Tidak semua dokumen di-seed: dashboard tetap menunjukkan dokumen kurang.
+        assert any(d["required"] and not d["received"] for d in s2["docs"]), s2["docs"]
+        if inv["extract_status"] == "ocr":
+            inv_f = s2["audit"]["fields"].get("invoice") or {}
+            assert inv_f.get("invoice_no") == "INV-DEMO-COSM-002", inv_f
+            assert inv_f.get("qty") == 1800, inv_f
+            assert inv_f.get("total") == 9000.0, inv_f
+            assert inv_f.get("hs_codes") == ["3304.99.00"], inv_f
+            texts2 = [f["text"] for f in s2["audit"]["findings"]]
+            assert (
+                "Qty di Commercial Invoice (1800) berbeda dari qty shipment (2000)."
+                in texts2
+            ), texts2
+            assert (
+                "Qty invoice (1800) dan packing list (2000) tidak sama." in texts2
+            ), texts2
+            assert not any(
+                f["level"] == "error" for f in s2["audit"]["findings"]
+            ), s2["audit"]["findings"]
+        else:
+            # Tanpa OCR: tetap graceful, tandai perlu OCR / review manual.
+            assert s2["audit"]["summary"]["need_ocr"] >= 1, s2["audit"]
+            assert any(
+                "perlu OCR" in f["text"] for f in s2["audit"]["findings"]
+            ), s2["audit"]["findings"]
         st, meta = req(port, "GET", "/api/meta")
         assert (
             st == 200
@@ -559,6 +784,291 @@ def check_demo_seed():
         except subprocess.TimeoutExpired:
             proc.kill()
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def check_review():
+    """Review broker/PPJK lewat token terpisah: API, persistensi, event, isolasi token."""
+    tmp = tempfile.mkdtemp(prefix="boxbridge_review_")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(
+        os.environ,
+        BOXBRIDGE_DB=os.path.join(tmp, "review.db"),
+        BOXBRIDGE_UPLOADS=os.path.join(tmp, "uploads"),
+        BOXBRIDGE_DEMO="0",
+        BOXBRIDGE_PORT=str(port),
+        PYTHONIOENCODING="utf-8",
+    )
+    proc = subprocess.Popen(
+        [sys.executable, os.path.join(BASE, "server.py")],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    try:
+        for _ in range(50):
+            try:
+                st, _ = req(port, "GET", "/api/meta")
+                if st == 200:
+                    break
+            except Exception:
+                time.sleep(0.1)
+        else:
+            raise AssertionError("Server review tidak start")
+
+        st, created = req(
+            port,
+            "POST",
+            "/api/shipments",
+            {
+                "buyer": "PT Review Uji",
+                "supplier": "Supplier Uji",
+                "product": "Serum Review 30ml",
+                "hs_code": "3304.99.00",
+                "qty": 10,
+                "unit_value": 5,
+                "incoterm": "FOB",
+            },
+        )
+        assert st == 201, created
+        sid = created["id"]
+        token = created["token"]
+        share = created["share_token"]
+        rtoken = created["review_token"]
+        assert isinstance(rtoken, str) and len(rtoken) >= 8, created
+        assert len({rtoken, token, share}) == 3, (rtoken, token, share)
+
+        st, owner = req(port, "GET", f"/api/shipments/{sid}")
+        assert st == 200 and owner["review_token"] == rtoken, owner
+        assert owner["reviewed_by"] == "" and owner["reviewed_at"] == "", owner
+
+        st, rev = req(port, "GET", f"/api/review/{rtoken}")
+        assert st == 200, rev
+        assert rev["id"] == sid and rev["ref"] == created["ref"], rev
+        assert rev["reviews"] == [], rev
+        assert "token" not in rev and "share_token" not in rev, rev
+        texts = [x["text"] for x in rev["issues"]] + [
+            x["text"] for x in rev["audit"]["findings"]
+        ]
+        assert len(texts) >= 2 and all(
+            any(x["text"] == t for x in rev["issues"]) for t in texts[: len(rev["issues"])]
+        ), texts
+
+        st, err = req(port, "GET", "/api/review/token-tidak-ada")
+        assert st == 404 and err["error"] == "Link review tidak valid", (st, err)
+
+        f0 = rev["issues"][0]
+        f1 = rev["issues"][1]
+        base_payload = {
+            "finding_text": f0["text"],
+            "level": f0["level"],
+            "doc_key": "",
+            "decision": "confirm",
+            "note": "Sesuai dokumen",
+            "reviewer": "Budi PPJK",
+        }
+        # Validasi 400: keputusan salah, reviewer kosong/terlalu panjang, temuan asing.
+        st, err = req(
+            port,
+            "POST",
+            f"/api/review/{rtoken}/review",
+            dict(base_payload, decision="hapus"),
+        )
+        assert st == 400 and "Keputusan review" in err["error"], (st, err)
+        st, err = req(
+            port,
+            "POST",
+            f"/api/review/{rtoken}/review",
+            dict(base_payload, reviewer="   "),
+        )
+        assert st == 400 and "reviewer" in err["error"].lower(), (st, err)
+        st, err = req(
+            port,
+            "POST",
+            f"/api/review/{rtoken}/review",
+            dict(base_payload, reviewer="x" * 81),
+        )
+        assert st == 400 and "reviewer" in err["error"].lower(), (st, err)
+        st, err = req(
+            port,
+            "POST",
+            f"/api/review/{rtoken}/review",
+            dict(base_payload, finding_text="Temuan karangan yang tidak ada"),
+        )
+        assert st == 400 and err["error"] == "Temuan tidak ditemukan pada shipment ini", (
+            st,
+            err,
+        )
+        st, err = req(
+            port,
+            "POST",
+            "/api/review/token-tidak-ada/review",
+            base_payload,
+        )
+        assert st == 404 and err["error"] == "Link review tidak valid", (st, err)
+
+        # Confirm tersimpan.
+        st, out = req(port, "POST", f"/api/review/{rtoken}/review", base_payload)
+        assert st == 200, out
+        assert out["review"]["decision"] == "confirm", out
+        assert out["review"]["reviewer"] == "Budi PPJK", out
+        assert out["review"]["note"] == "Sesuai dokumen", out
+        assert len(out["reviews"]) == 1, out
+        reviewed_at = out["review"]["ts"]
+        assert reviewed_at, out
+
+        # Dismiss temuan kedua.
+        st, out = req(
+            port,
+            "POST",
+            f"/api/review/{rtoken}/review",
+            {
+                "finding_text": f1["text"],
+                "level": f1["level"],
+                "doc_key": "",
+                "decision": "dismiss",
+                "note": "Bukan selisih material",
+                "reviewer": "Siti PPJK",
+            },
+        )
+        assert st == 200 and out["review"]["decision"] == "dismiss", out
+        assert len(out["reviews"]) == 2, out
+
+        # Persistensi via GET review + detail owner + event.
+        st, rev2 = req(port, "GET", f"/api/review/{rtoken}")
+        assert st == 200 and len(rev2["reviews"]) == 2, rev2
+        by_text = {r["finding_text"]: r for r in rev2["reviews"]}
+        assert by_text[f0["text"]]["decision"] == "confirm", by_text
+        assert by_text[f1["text"]]["decision"] == "dismiss", by_text
+        assert rev2["reviewed_by"] == "Siti PPJK" and rev2["reviewed_at"], rev2
+        st, owner2 = req(port, "GET", f"/api/shipments/{sid}")
+        assert st == 200
+        assert owner2["reviewed_by"] == "Siti PPJK" and owner2["reviewed_at"], owner2
+        broker_events = [e for e in owner2["events"] if e["actor"] == "broker"]
+        assert any(
+            e["message"] == f"Review broker: confirm - {f0['text'][:80]}"
+            for e in broker_events
+        ), broker_events
+        assert any(
+            e["message"] == f"Review broker: dismiss - {f1['text'][:80]}"
+            for e in broker_events
+        ), broker_events
+
+        # Upsert: temuan sama tidak menghasilkan baris ganda.
+        st, out = req(
+            port,
+            "POST",
+            f"/api/review/{rtoken}/review",
+            dict(base_payload, decision="override", note="Override broker"),
+        )
+        assert st == 200 and len(out["reviews"]) == 2, out
+        assert out["review"]["decision"] == "override", out
+        assert out["review"]["id"] == by_text[f0["text"]]["id"], out
+        st, owner3 = req(port, "GET", f"/api/shipments/{sid}")
+        assert owner3["reviewed_by"] == "Budi PPJK", owner3
+        assert (
+            sum(1 for e in owner3["events"] if e["actor"] == "broker") == 3
+        ), owner3["events"]
+
+        # review_token tidak boleh bocor ke report/upload; POST report review tetap 404.
+        st, report = req(port, "GET", f"/api/report/{share}")
+        assert st == 200 and "review_token" not in report, report
+        st, upload = req(port, "GET", f"/api/upload/{token}")
+        assert st == 200 and "review_token" not in upload, upload
+        st, up = req(
+            port,
+            "POST",
+            f"/api/upload/{token}/invoice",
+            data=b"COMMERCIAL INVOICE\nInvoice No: INV-REV-1\n",
+            headers={"X-Filename": urllib.parse.quote("invoice.txt")},
+        )
+        assert st == 200 and "review_token" not in up, up
+        st, err = req(
+            port, "POST", f"/api/report/{share}/review", base_payload
+        )
+        assert st == 404, (st, err)
+        st, err = req(port, "POST", f"/api/report/{token}/review", base_payload)
+        assert st == 404, (st, err)
+        print("REVIEW OK")
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+    check_review_migration()
+
+
+def check_review_migration():
+    """DB lama tanpa kolom review: init_db menambah kolom, tabel, dan backfill token."""
+    import sqlite3
+
+    if BASE not in sys.path:
+        sys.path.insert(0, BASE)
+    import server
+
+    legacy_dir = tempfile.mkdtemp(prefix="boxbridge_legacy_")
+    db_path = os.path.join(legacy_dir, "legacy.db")
+    conn = sqlite3.connect(db_path)
+    conn.executescript(
+        """
+        CREATE TABLE shipments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ref TEXT UNIQUE NOT NULL,
+            buyer TEXT NOT NULL,
+            supplier TEXT DEFAULT '',
+            product TEXT NOT NULL,
+            hs_code TEXT NOT NULL,
+            qty INTEGER NOT NULL DEFAULT 1,
+            unit_value REAL NOT NULL DEFAULT 0,
+            origin TEXT DEFAULT '',
+            destination TEXT DEFAULT '',
+            incoterm TEXT DEFAULT '',
+            stage INTEGER NOT NULL DEFAULT 0,
+            token TEXT UNIQUE NOT NULL,
+            share_token TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        INSERT INTO shipments(ref,buyer,product,hs_code,token,share_token,created_at,updated_at)
+        VALUES ('BX-LEGACY-1','PT Lama','Produk Lama','3304.99.00','tok-legacy','shr-legacy',
+                '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');
+        """
+    )
+    conn.commit()
+    conn.close()
+    orig = (server.DB_PATH, server.UPLOAD_DIR, server.SEED_DEMO)
+    try:
+        server.DB_PATH = db_path
+        server.UPLOAD_DIR = os.path.join(legacy_dir, "uploads")
+        server.SEED_DEMO = False
+        server.init_db()
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(shipments)")}
+        assert {"review_token", "reviewed_by", "reviewed_at"} <= cols, cols
+        row = conn.execute(
+            "SELECT review_token, reviewed_by, reviewed_at FROM shipments WHERE ref='BX-LEGACY-1'"
+        ).fetchone()
+        assert row and row["review_token"], dict(row) if row else None
+        idx = [
+            r["name"]
+            for r in conn.execute("PRAGMA index_list(shipments)")
+            if r["unique"]
+        ]
+        assert idx, idx
+        tables = {
+            r["name"]
+            for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        assert "finding_reviews" in tables, tables
+        conn.close()
+        print("REVIEW MIGRATION OK")
+    finally:
+        server.DB_PATH, server.UPLOAD_DIR, server.SEED_DEMO = orig
+        shutil.rmtree(legacy_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

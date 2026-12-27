@@ -162,6 +162,18 @@ input:focus, select:focus { outline: none; border-color: var(--green); box-shado
 .kv dd { margin: 0; font-weight: 600; }
 .upload-shell { max-width: 640px; margin: 40px auto; }
 .back { color: var(--green); font-size: 13px; font-weight: 600; display: inline-block; margin-bottom: 14px; }
+/* ---------- Broker review ---------- */
+.review-shell { max-width: 860px; }
+.review-row { border-top: 1px solid var(--line); padding: 14px 0; margin: 0; }
+.review-row:first-of-type { border-top: 0; }
+.review-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+.review-text { flex: 1; font-size: 13.5px; }
+.review-badges { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.review-fields { display: grid; grid-template-columns: 150px 1fr 1.4fr auto; gap: 10px; align-items: end; margin-top: 8px; }
+.review-fields input, .review-fields select { width: 100%; }
+@media (max-width: 720px) {
+  .review-fields { grid-template-columns: 1fr; }
+}
 /* ---------- Printable audit report ---------- */
 .report-toolbar { display: flex; justify-content: space-between; gap: 12px; margin: 0 auto 16px; max-width: 840px; }
 .report-doc { background: #fff; color: #111; max-width: 840px; margin: 0 auto; padding: 40px 44px; border-radius: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); font-size: 13.5px; line-height: 1.5; }

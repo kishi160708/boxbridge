@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxbridge — Business Plan v0.2</title>
+<meta name="author" content="Boxbridge">
+<meta name="description" content="Boxbridge Business Plan v0.2 — pre-shipment compliance audit for regulated imports from China to Indonesia. Planning assumptions only; 0 paying customers.">
+<style>
+
+:root{
+  --navy:#0d2438; --navy-2:#173a56; --teal:#0e766e; --teal-100:#e8f4f2;
+  --ink:#1b2836; --muted:#5c6c7c; --line:#d6dfe7; --soft:#f4f7fa;
+  --amber:#8a5207; --amber-bg:#fdf3e1; --red:#9f2a1f;
+}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,"Noto Sans",sans-serif;font-size:9.6pt;line-height:1.48;color:var(--ink);}
+@page{size:A4;margin:16mm 15mm 18mm 15mm;}
+h2{font-size:16.5pt;line-height:1.2;color:var(--navy);margin:24px 0 10px;padding:0 0 6px;border-bottom:1.6px solid var(--line);letter-spacing:-0.01em;break-after:avoid;font-weight:650;}
+h2:first-child{margin-top:0}
+h2.appendix{break-before:page;}
+h3{font-size:11pt;line-height:1.3;color:var(--navy-2);margin:15px 0 6px;break-after:avoid;font-weight:650;}
+p{margin:0 0 7px;orphans:3;widows:3;}
+strong{font-weight:650;color:#0f2233}
+em{font-style:italic}
+hr{border:0;border-top:0.6pt solid var(--line);margin:14px 0;}
+#contents{break-before:page;}
+#sec-1{break-before:page;}
+a{color:var(--navy);text-decoration:none}
+code{font-family:"Cascadia Mono","Consolas","DejaVu Sans Mono",monospace;font-size:8.4pt;background:#eef2f6;padding:0.5px 3px;border-radius:3px;color:#14324a;word-break:break-word;}
+ul,ol{margin:2px 0 9px;padding-left:17px;}
+li{margin:0 0 3.5px;}
+blockquote{margin:10px 0 12px;padding:9px 12px;background:var(--teal-100);border-left:3px solid var(--teal);border-radius:0 4px 4px 0;font-size:9.2pt;break-inside:avoid;}
+blockquote p{margin:0;}
+blockquote.caution{background:var(--amber-bg);border-left-color:#c47a12;color:#3d2a0a;}
+table{width:100%;border-collapse:collapse;margin:6px 0 12px;font-size:8.3pt;line-height:1.32;font-variant-numeric:tabular-nums;}
+thead{display:table-header-group;}
+th{background:var(--navy);color:#fff;text-align:left;font-weight:600;padding:5px 6px;vertical-align:bottom;border:0.5pt solid #2b4a63;}
+td{padding:4px 6px;border:0.5pt solid var(--line);vertical-align:top;background:#fff;}
+tbody tr:nth-child(even) td{background:#f5f8fb;}
+tr{break-inside:avoid;}
+.num{text-align:right;white-space:nowrap;}
+.ctr{text-align:center;}
+table.wide{font-size:7.9pt;}
+table.wide th,table.wide td{padding:4px 5px;}
+table.xwide{font-size:7.1pt;}
+table.xwide th,table.xwide td{padding:3px 4px;}
+.toc{margin-top:10px;}
+.toc-item{display:flex;align-items:baseline;padding:6px 0;border-bottom:0.5pt solid #e6ecf1;}
+.toc-item a{font-size:10.2pt;font-weight:550;color:var(--navy);}
+.toc-dots{flex:1;border-bottom:1px dotted #9fb0c0;margin:0 7px;transform:translateY(-3px);}
+.toc-page{font-size:9.4pt;font-weight:650;color:var(--teal);min-width:16px;text-align:right;}
+.toc-note{font-size:8.4pt;color:var(--muted);margin-top:10px;}
+.cover{position:relative;height:297mm;width:210mm;margin:-16mm -15mm -18mm;padding:19mm 18mm 15mm;background:linear-gradient(155deg,#091a2b 0%,#102e46 55%,#0a3837 100%);color:#eef6fa;overflow:hidden;break-after:page;}
+.cover-art{position:absolute;inset:0;width:100%;height:100%;z-index:0;}
+.cover-inner{position:relative;z-index:2;display:flex;flex-direction:column;height:100%;}
+.cover-top{display:flex;justify-content:space-between;align-items:center;}
+.brand{display:flex;align-items:center;gap:9px;font-size:11pt;font-weight:700;letter-spacing:0.22em;color:#fff;}
+.cover-tag{font-size:8pt;letter-spacing:0.18em;color:#9fc7d8;border:0.6px solid rgba(159,199,216,0.45);padding:4px 9px;border-radius:2px;}
+.cover-main{margin-top:36mm;max-width:168mm;}
+.eyebrow{font-size:8.4pt;letter-spacing:0.19em;color:#6fd6c8;font-weight:600;margin-bottom:7mm;}
+.cover h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:58pt;line-height:1;letter-spacing:-0.015em;margin:0 0 5mm;color:#ffffff;}
+.cover-sub{font-size:18.5pt;line-height:1.3;font-weight:300;color:#dcecf5;margin:0 0 8mm;max-width:150mm;}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:7mm;}
+.chip{font-size:8.2pt;line-height:1;padding:6px 9px;border:0.6px solid rgba(220,236,245,0.35);border-radius:20px;color:#dcecf5;background:rgba(255,255,255,0.04);}
+.chip-good{border-color:rgba(111,214,200,0.6);color:#a9ece2;background:rgba(14,118,110,0.25);}
+.cover-note{font-size:10pt;line-height:1.5;color:#b9d1de;border-left:2px solid #2da99c;padding-left:10px;max-width:140mm;}
+.cover-bottom{margin-top:auto;}
+.cover-rule{height:0.7px;background:rgba(185,209,222,0.35);margin-bottom:5mm;}
+.cover-meta{display:grid;grid-template-columns:1fr 1fr;gap:3mm 8mm;font-size:8.6pt;line-height:1.4;color:#c9dbe6;}
+.meta-k{display:block;font-size:6.9pt;letter-spacing:0.14em;text-transform:uppercase;color:#6fa3b8;margin-bottom:1.5px;}
+
+</style>
+</head>
+<body>
+
+<section class="cover">
+<svg class="cover-art" viewBox="0 0 595 842" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <g fill="none" stroke="#5eead4" stroke-opacity="0.09" stroke-width="1.1">
+    <circle cx="540" cy="760" r="250"/><circle cx="540" cy="760" r="196"/>
+    <circle cx="540" cy="760" r="142"/><circle cx="540" cy="760" r="90"/>
+  </g>
+  <path d="M-30 735 Q 300 520 640 735" fill="none" stroke="#5eead4" stroke-opacity="0.14" stroke-width="1.8"/>
+  <path d="M-30 770 Q 300 560 640 770" fill="none" stroke="#60a5fa" stroke-opacity="0.10" stroke-width="1.2"/>
+  <g stroke="#93c5fd" stroke-opacity="0.12" stroke-width="0.9">
+    <line x1="80" y1="716" x2="80" y2="770"/><line x1="170" y1="666" x2="170" y2="770"/>
+    <line x1="260" y1="634" x2="260" y2="770"/><line x1="350" y1="634" x2="350" y2="770"/>
+    <line x1="440" y1="666" x2="440" y2="770"/><line x1="520" y1="716" x2="520" y2="770"/>
+  </g>
+</svg>
+<div class="cover-inner">
+  <div class="cover-top">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+        <path d="M2 26 Q17 12 32 26" fill="none" stroke="#6fd6c8" stroke-width="2.2" stroke-linecap="round"/>
+        <rect x="11" y="18" width="7" height="7" rx="1.4" fill="#2da99c"/>
+        <rect x="17" y="14" width="7" height="7" rx="1.4" fill="#7dd3fc" fill-opacity="0.9"/>
+        <line x1="4" y1="29" x2="30" y2="29" stroke="#7dd3fc" stroke-opacity="0.5" stroke-width="1.2"/>
+      </svg>
+      <span>BOXBRIDGE</span>
+    </div>
+    <div class="cover-tag">BUSINESS PLAN &middot; V0.2</div>
+  </div>
+  <div class="cover-main">
+    <div class="eyebrow">PRE-SHIPMENT COMPLIANCE &middot; CHINA &rarr; INDONESIA</div>
+    <h1>Boxbridge</h1>
+    <p class="cover-sub">Pre-shipment compliance audit for regulated imports from China to Indonesia</p>
+    <div class="chips">
+      <span class="chip">0 paying customers</span>
+      <span class="chip">0 completed pilots</span>
+      <span class="chip">12 rules unverified</span>
+      <span class="chip chip-good">Working prototype + passing tests</span>
+    </div>
+    <div class="cover-note">This plan separates what is built and verified, what is assumed, and what must still be proven by real pilot shipments.</div>
+  </div>
+  <div class="cover-bottom">
+    <div class="cover-rule"></div>
+    <div class="cover-meta">
+      <div><span class="meta-k">Prepared for</span>HIYEP <em>Sail From Hangzhou 2026</em> &mdash; Track 3, Cross-border Innovation Main Track</div>
+      <div><span class="meta-k">Date</span>27 December 2026 &middot; USD throughout</div>
+      <div><span class="meta-k">Document</span>Business Plan v0.2 &middot; supersedes draft v0.1</div>
+      <div><span class="meta-k">Confidentiality</span>No customer data, credentials or personal data</div>
+    </div>
+  </div>
+</div>
+</section>
+<main>
+<h2 id="doc-control">Document control and basis of preparation</h2>
+<table>
+<thead><tr>
+<th>Item</th>
+<th>Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>Document</td>
+<td>Boxbridge Business Plan, version 0.2 (27 December 2026)</td>
+</tr>
+<tr>
+<td>Supersedes</td>
+<td>Draft v0.1 (26 December 2026; updated 27 December 2026)</td>
+</tr>
+<tr>
+<td>Product</td>
+<td>Buyer-side pre-shipment compliance audit for the China → Indonesia corridor, starting with cosmetics and skincare</td>
+</tr>
+<tr>
+<td>Company status</td>
+<td>Pre-revenue. No company entity, paid customer, completed pilot or signed Letter of Intent (LOI) is recorded in this repository as of 27 December 2026</td>
+</tr>
+<tr>
+<td>Financial basis</td>
+<td>Three planning scenarios generated by <code>docs/plan/model.py</code> → <code>docs/plan/model.json</code>. These are planning assumptions, not historical results, forecasts or commitments</td>
+</tr>
+<tr>
+<td>Verification basis</td>
+<td>Repository inspection, test runs and the model check executed on 27 December 2026, as recorded in Appendix B</td>
+</tr>
+<tr>
+<td>Team</td>
+<td>Placeholder entries only. Names, roles and backgrounds must be completed before submission; the competition's international-student requirement is not yet confirmed</td>
+</tr>
+<tr>
+<td>Known gaps</td>
+<td>No pilot data, no broker-verified rules, no real-document OCR benchmark, no authentication, no revenue. Each gap is labelled where it appears</td>
+</tr>
+</tbody></table>
+<p><strong>How to read the evidence labels used in this plan</strong></p>
+<ul><li><strong>Built and verified in the repository</strong> — the capability exists in <code>app/</code> and was exercised by the test suite or a command run on 27 December 2026.</li><li><strong>Documented, not independently re-verified</strong> — competitor, regulatory and competition-site facts are reproduced from internal research notes compiled on 26–27 December 2026. They were not re-fetched for this version, and vendor claims are the vendors' own.</li><li><strong>Planning assumption</strong> — a number chosen inside the financial model or a target set by the team. It is not a measured result.</li><li><strong>Not yet measured / open</strong> — a claim that requires pilot data, broker review or organiser confirmation before it can be used.</li></ul>
+<blockquote class="callout caution"><p><strong>Caution — what this plan does not claim.</strong> Boxbridge is not production-ready, not legally compliant as a customs service, not broker-approved, and has no paying customers. The 12 HS rules in the application are unverified reference examples, not legal advice. The rules engine does not replace a licensed customs broker (PPJK), and no finding should be filed without human review.</p></blockquote>
+<h2 id="contents">Contents</h2>
+<div class="toc">
+<div class="toc-item"><a href="#sec-1">1. Executive Summary</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-1">4</span></div>
+<div class="toc-item"><a href="#sec-2">2. Problem and Market Context</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-2">4</span></div>
+<div class="toc-item"><a href="#sec-3">3. Product and Technology</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-3">5</span></div>
+<div class="toc-item"><a href="#sec-4">4. Traction and Evidence</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-4">8</span></div>
+<div class="toc-item"><a href="#sec-5">5. Business Model and Unit Economics</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-5">9</span></div>
+<div class="toc-item"><a href="#sec-6">6. Competitive Landscape</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-6">10</span></div>
+<div class="toc-item"><a href="#sec-7">7. Go-to-Market Plan</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-7">11</span></div>
+<div class="toc-item"><a href="#sec-8">8. Operations, Compliance and Data Handling</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-8">12</span></div>
+<div class="toc-item"><a href="#sec-9">9. Financial Plan</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-9">13</span></div>
+<div class="toc-item"><a href="#sec-10">10. Roadmap and Milestones</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-10">15</span></div>
+<div class="toc-item"><a href="#sec-11">11. Team and Organisation</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-11">15</span></div>
+<div class="toc-item"><a href="#sec-12">12. Risk Analysis and Mitigations</a><span class="toc-dots"></span><span class="toc-page" data-target="sec-12">16</span></div>
+<div class="toc-item"><a href="#app-a">Appendix A — Financial Model Output</a><span class="toc-dots"></span><span class="toc-page" data-target="app-a">18</span></div>
+<div class="toc-item"><a href="#app-b">Appendix B — Data Provenance, Unverified Claims and Open Questions</a><span class="toc-dots"></span><span class="toc-page" data-target="app-b">20</span></div>
+<div class="toc-item"><a href="#app-c">Appendix C — Sources, Reference Index and Glossary</a><span class="toc-dots"></span><span class="toc-page" data-target="app-c">22</span></div>
+</div>
+<p class="toc-note">Page numbers refer to the printed PDF. Sections 1–12 are followed by Appendices A–C. Financial tables are planning scenarios, not forecasts.</p>
+<h2 id="sec-1">1. Executive Summary</h2>
+<p>Importers of regulated goods into Indonesia lose time and money before cargo moves. Factories send invoices, packing lists, bills of lading and certificates over chat and email, often as scans in English, Bahasa Indonesia or Mandarin. The buyer then reconciles HS code, consignee, quantity, weight, invoice total and permit documents by hand. Errors surface late — when a broker files, when a permit is requested, or when customs asks a question.</p>
+<p><strong>Boxbridge</strong> is a buyer-side pre-shipment compliance layer for the China → Indonesia corridor. For each shipment it turns an HS code into a permit and document checklist, sends the factory a login-free magic link to upload documents, runs a deterministic audit (digital PDFs, local OCR for scans and images, Mandarin text decoding, and cross-document checks), blocks Clean Dispatch while required documents are missing or an error-level finding remains, and gives the buyer a printable audit report plus a six-stage tracker to share with the broker. Brokers keep the filing relationship. Boxbridge takes no custody of goods or funds and does not submit customs declarations.</p>
+<p>The first niche is cosmetics and skincare, where BPOM notification, halal and labelling requirements make document errors costly and repeatable. The commercial model is a flat fee per audited shipment, targeted at $150–$400, with a 15% partner revenue share and an $8 per-shipment variable infrastructure cost built into the planning scenarios. The entry offer is a free pilot on 2–3 shipments in exchange for baseline time data and feedback.</p>
+<p><strong>Traction is early and is stated plainly.</strong> A working local prototype exists and passes its automated tests; a synthetic OCR benchmark and a demo seed with a scanned invoice exist; eight UI screenshots and an ROI calculator exist. There are <strong>0 paying customers, 0 completed paid pilots, 0 completed free pilots and no LOI</strong>. All 12 HS rules are unverified. No team member is named in this version; team placeholders must be replaced before submission.</p>
+<p><strong>Financial headline (planning scenarios, not forecasts).</strong> The base case assumes 3 partner accounts averaging 8 shipments per month in Year 1: 288 audited shipments, $57,600 revenue, 81.0% gross margin, $44,000 operating expense and $2,656 EBITDA. By Year 3 the base case reaches $1,296,000 revenue and $694,760 EBITDA. The conservative case (1 partner, $150 fee) reports negative EBITDA of $10,264 in Year 1 and positive EBITDA of $1,416 in Year 2. The stretch case (5 partners, $250 fee) reaches $150,000 revenue and $60,700 EBITDA in Year 1. The model also carries an <strong>indicative $50,000 pre-seed</strong> that has <strong>not been raised and is not a commitment</strong>.</p>
+<p><strong>What must be true for this plan to work</strong></p>
+<table>
+<thead><tr>
+<th>#</th>
+<th>Condition the plan depends on</th>
+<th>Falsified if</th>
+</tr></thead><tbody>
+<tr>
+<td>1</td>
+<td>Three partner accounts run 8 shipments per month each in Year 1 at about $200 per shipment</td>
+<td>Fewer than one partner converts after 20 qualified conversations, or stated willingness to pay is below $100 per shipment</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The audit catches discrepancies brokers value without blocking clean shipments</td>
+<td>Measured audit time does not fall versus baseline, or false positives exceed 1 in 10 shipments</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Brokers accept a buyer-side tool as complementary</td>
+<td>Two or more brokers treat it as a threat or refuse to receive its report</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Rules stay accurate enough for pilot use through broker review</td>
+<td>A rule error causes a rejected filing, or a reviewing broker rejects a rule after the first verification round</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Support and onboarding load stay inside the planned payroll and opex envelope</td>
+<td>Support exceeds about one hour per shipment at a $200 fee</td>
+</tr>
+</tbody></table>
+<p>Every condition is currently untested. The next milestone is not more software; it is 2–3 real shipments with 1–2 broker or importer partners, recorded in the pilot metrics CSV.</p>
+<h2 id="sec-2">2. Problem and Market Context</h2>
+<h3 id="2-1-the-operating-problem">2.1 The operating problem</h3>
+<p>A regulated import shipment needs a consistent document set. Depending on the product and HS code, that includes a commercial invoice, packing list, bill of lading or airway bill, certificate of origin, importer identification (NIB and API-U or API-P), and product-specific permits such as BPOM notification, halal certification, Kemenkes medical-device licence, SNI, quarantine or LARTAS approval. The internal compliance notes in <code>docs/research/indonesia-import-compliance.md</code> collect the general process and sources; they also warn that rules change quickly and that every final rule must be verified by a broker.</p>
+<p>In practice the factory works over chat and email. Documents arrive as PDFs, scans and photographs, in English, Chinese and Bahasa Indonesia. They frequently disagree with each other or with the shipment record: a wrong or missing HS code, a different consignee or shipper, an invoice total that does not match quantity × unit price, a packing-list quantity or weight that differs from the bill of lading, or a required permit that was never issued. The buyer discovers this late, often after the factory has booked freight.</p>
+<p>The internal research notes position existing Indonesian compliance software on the <strong>broker side</strong>: JARVIS and Fr8co sell document drafting, extraction and CEISA/INSW connectivity to PPJK firms and forwarders. The buyer — especially a small importer or brand team — has no simple pre-shipment layer that works before a broker is engaged and without forcing the factory to create an account. That gap is the working hypothesis behind Boxbridge, not a proven market fact.</p>
+<h3 id="2-2-why-cosmetics-and-skincare-first">2.2 Why cosmetics and skincare first</h3>
+<ul><li><strong>Audit-mandatory paperwork.</strong> Cosmetics and skincare imports involve BPOM notification per SKU, halal requirements and Indonesian labelling rules, plus the standard shipping document set. The compliance notes record these as the niche's key permits.</li><li><strong>Repeatable document errors.</strong> The same invoice, packing-list, HS-code, quantity and consignee checks recur across SKUs and shipments, which makes a deterministic rule set and cross-document audit useful rather than bespoke.</li><li><strong>A reachable buyer and a broker channel.</strong> Brand teams and small importers can be reached directly, and the PPJK brokers who file for them can refer or partner rather than be displaced.</li><li><strong>Expansion path, not current scope.</strong> The rule model already names categories such as packaged food, medical devices, electronics/SNI and steel/materials. They are expansion options only after the first niche is validated.</li></ul>
+<h3 id="2-3-market-definition-and-sizing-stance">2.3 Market definition and sizing stance</h3>
+<p>This plan deliberately <strong>does not state a TAM, SAM or SOM figure</strong>. The market-size and damage figures used in the original pitch deck — 74% of businesses affected, a $6.5B digital bill-of-lading opportunity, a $2,478 demurrage example and a 17.4% trade-cost reduction — are <strong>not used</strong> in this plan because their primary sources are not in the repository (see Appendix B). Vendor and research claims in internal notes are recorded for orientation only.</p>
+<p>What the plan does claim is narrower and testable: <strong>small and mid-size Indonesian importers of cosmetics and skincare sourcing from China will pay a flat fee per shipment to prevent avoidable document errors before dispatch.</strong> The Year 1 base case implies 288 audited shipments from 3 partner accounts, roughly 8 per month each. No market-share percentage is assumed, and no claim is made that 288 shipments is a large share of corridor volume. A bottom-up market estimate — sourced import values for the relevant HS chapters, number of importers, average shipments per SKU, and an explicit serviceable-obtainable fraction — is an open task listed in Appendix B.</p>
+<h3 id="2-4-working-assumptions-about-the-buyer">2.4 Working assumptions about the buyer</h3>
+<table>
+<thead><tr>
+<th>Assumption</th>
+<th>Why it is plausible</th>
+<th>How the pilot tests it</th>
+</tr></thead><tbody>
+<tr>
+<td>Buyers feel the cost of document errors before dispatch</td>
+<td>Errors trigger rework, permit delays and late filings; brokers charge for corrections</td>
+<td>Broker interview: most common errors, frequency, time lost per case</td>
+</tr>
+<tr>
+<td>A flat per-shipment fee is easier to approve than a subscription or ERP change</td>
+<td>No integration, no custody, no replacement of the broker; price scales with usage</td>
+<td>Stated willingness to pay in USD per shipment during the 15-minute interview</td>
+</tr>
+<tr>
+<td>Factories will upload through a login-free link</td>
+<td>Removes account creation and training friction for Chinese suppliers</td>
+<td>Share of documents returned through the magic link during the pilot</td>
+</tr>
+<tr>
+<td>Brokers will accept a buyer-side pre-check</td>
+<td>Boxbridge does not file or take their client relationship; it cleans the file before it reaches them</td>
+<td>Partner status recorded as lead, pilot, paid, LOI or churn</td>
+</tr>
+</tbody></table>
+<h2 id="sec-3">3. Product and Technology</h2>
+<h3 id="3-1-what-is-built-today">3.1 What is built today</h3>
+<p>The MVP is a local, single-tenant web application in <code>app/</code>: Python standard library HTTP server, SQLite and a static single-page interface, with optional PyMuPDF and RapidOCR for extraction. The table below reflects the repository and the tests run on 27 December 2026.</p>
+<table>
+<thead><tr>
+<th>Capability</th>
+<th>What exists in <code>app/</code></th>
+<th>Evidence status</th>
+</tr></thead><tbody>
+<tr>
+<td>HS pre-check and checklist</td>
+<td>Enter HS code, product, quantity, unit value, origin, destination and incoterm. Matches against 12 example rules covering BPOM-NA, BPOM-ML, Kemenkes Alkes, SNI, Halal, Karantina and LARTAS; generates required-document checklist and pre-check issues; unknown HS codes are flagged, never guessed</td>
+<td>Built; covered by tests. <strong>All 12 rules are unverified reference examples</strong></td>
+</tr>
+<tr>
+<td>Rule provenance</td>
+<td>Each rule carries <code>unverified</code> or <code>broker-verified</code> status, verifier, timestamp and source, shown as a badge in the UI and returned by the API</td>
+<td>Built; all 12 currently <code>unverified</code></td>
+</tr>
+<tr>
+<td>Factory magic link</td>
+<td>Unique login-free upload URL (<code>#/upload/&lt;token&gt;</code>); files stored under the shipment token; sanitised filenames; 10 MB cap; path traversal blocked; buyer dashboard updates</td>
+<td>Built; covered by tests</td>
+</tr>
+<tr>
+<td>Deterministic audit v2</td>
+<td>Extracts text from digital PDFs (PyMuPDF, optional <code>pypdf</code> fallback); decodes text, CSV, Markdown and JSON as UTF-8 then GB18030 for Mandarin; runs local RapidOCR on scanned PDFs and images (PNG, JPG, BMP, TIFF, WebP), up to 3 pages at 160 DPI</td>
+<td>Built; covered by tests, including OCR on a scanned PDF and a PNG image and Mandarin GB18030 parsing</td>
+</tr>
+<tr>
+<td>Parsed fields</td>
+<td>Invoice number, consignee, seller, HS codes, total and currency, quantity and unit, gross weight, packages, net weight, port of loading, port of discharge, vessel, incoterm</td>
+<td>Built; covered by tests</td>
+</tr>
+<tr>
+<td>Cross-document checks</td>
+<td>HS mismatch (error); invoice total vs quantity × unit value (USD, 2% tolerance); document quantity vs shipment quantity; consignee vs buyer; invoice quantity vs packing list quantity; packing list vs bill-of-lading gross weight (2%) and package count; bill-of-lading ports vs origin and destination; bill-of-lading shipper vs invoice seller; duplicate invoice number across shipments; unreadable documents flagged "perlu OCR"</td>
+<td>Built; covered by tests. Scans that cannot be read are marked, never guessed</td>
+</tr>
+<tr>
+<td>Clean Dispatch and stage gates</td>
+<td>Dispatch and advances from stages 0 and 1 are blocked unless every required document is received and no error-level audit finding remains; warnings and info never block</td>
+<td>Built; covered by tests</td>
+</tr>
+<tr>
+<td>Six-stage tracker</td>
+<td>Pre-Check → Documents Verified → Permits Filed → In Transit → Customs &amp; Duties → Released, with an event log</td>
+<td>Built; covered by tests</td>
+</tr>
+<tr>
+<td>Broker review workflow</td>
+<td>Separate review token and page (<code>#/review/&lt;review_token&gt;</code>); reviewer confirms, dismisses or overrides each finding with name and optional note; decisions upserted per finding and logged as broker events</td>
+<td>Built; covered by tests, including token isolation and legacy database migration</td>
+</tr>
+<tr>
+<td>Read-only audit report</td>
+<td>Share-token report page (<code>#/report/&lt;share_token&gt;</code>) with print/save-PDF and WhatsApp share; no upload control in the UI</td>
+<td>Built; <strong>API caveat S-1/S-2: the report API response still exposes the upload token, so the report is read-only in the UI, not at the API level</strong></td>
+</tr>
+<tr>
+<td>Pilot evidence and metrics</td>
+<td>Per-shipment pilot form (partner, manual vs Boxbridge minutes, baseline source, willingness to pay, partner status, notes); dashboard totals; <code>GET /api/export/pilot.csv</code></td>
+<td>Built; covered by tests. The CSV in the repo contains only an example row</td>
+</tr>
+<tr>
+<td>Rule administration CLIs</td>
+<td><code>app/rule_admin.py</code> lists, shows, verifies and unverifies rules with an append-only audit trail; <code>app/import_rules.py</code> validates a whole CSV before an atomic import and never marks rules broker-verified</td>
+<td>Built; covered by <code>test_rules.py</code></td>
+</tr>
+<tr>
+<td>Trilingual UI</td>
+<td>Indonesian, English and Simplified Chinese (<code>ID · EN · 中文</code>), including review screens and server messages</td>
+<td>Built</td>
+</tr>
+<tr>
+<td>Demo seed</td>
+<td>Empty database seeds one clean solar-panel shipment (7/7 documents, stage 1) and one cosmetics shipment whose invoice is an image-only scanned PDF read by local OCR, producing two quantity warnings while five required documents remain missing</td>
+<td>Built; covered by tests; <strong>all demo data is synthetic</strong></td>
+</tr>
+<tr>
+<td>ROI / payback calculator</td>
+<td>Self-contained bilingual HTML calculator in <code>docs/submission/roi-calculator.html</code>; no server or network needed</td>
+<td>Present; defaults are illustrative and user-editable (see Appendix B)</td>
+</tr>
+</tbody></table>
+<h3 id="3-2-how-the-audit-works-and-where-it-stops">3.2 How the audit works, and where it stops</h3>
+<p>The audit is <strong>deterministic</strong>: regex parsing over common printed labels in English, Indonesian and Mandarin, followed by rule-based comparisons. It is not a language model. Scanned PDFs and images are rasterised locally at 160 DPI for up to three pages per document and passed to RapidOCR (<code>rapidocr-onnxruntime</code>). Files are processed locally; the MVP does not send documents to an external service.</p>
+<p>The audit reports three levels: <strong>error</strong> for an HS code mismatch between a document and the shipment record; <strong>warn</strong> for mismatches in total, quantity, consignee, weight, packages, ports, shipper/seller and duplicate invoice numbers; and <strong>info</strong> for unreadable documents or a non-USD invoice total that needs manual conversion. Only error-level findings and missing required documents block Clean Dispatch. Every finding is advice for human review; the reviewing broker can confirm, dismiss or override it.</p>
+<p><strong>Deliberate boundaries (what Boxbridge does not do):</strong></p>
+<ul><li>No custody of goods, no payments or escrow, no marketplace.</li><li>No customs filing (PIB/PEB) and no CEISA/INSW submission; the licensed PPJK broker files.</li><li>No legal or customs advice; outputs are review aids.</li><li>No LLM extraction, no full tariff database, no machine learning model, no live vessel or AIS tracking, no email or WhatsApp notifications from the server, no billing.</li><li>No authentication or roles in the MVP; capability tokens are the only access control. The product is suitable only for local or demo use with non-sensitive sample data until the security prerequisites in Section 8 are met.</li></ul>
+<h3 id="3-3-verification-tests-ci-and-the-synthetic-ocr-benchmark">3.3 Verification: tests, CI and the synthetic OCR benchmark</h3>
+<table>
+<thead><tr>
+<th>Check</th>
+<th>Command</th>
+<th>Result on 27 December 2026</th>
+</tr></thead><tbody>
+<tr>
+<td>End-to-end HTTP, OCR, demo seed, review, migration</td>
+<td><code>python -X utf8 app/test_smoke.py</code></td>
+<td>Exit 0. Output: <code>SMOKE OK</code>, <code>DEMO SEED OK</code>, <code>OCR IMAGE OK</code>, <code>REVIEW OK</code>, <code>REVIEW MIGRATION OK</code></td>
+</tr>
+<tr>
+<td>Rule admin and CSV import</td>
+<td><code>python -X utf8 app/test_rules.py</code></td>
+<td>Exit 0. Output: <code>RULES TESTS OK</code></td>
+</tr>
+<tr>
+<td>Financial model and plan-figure check</td>
+<td><code>python -X utf8 docs/plan/model.py --check</code></td>
+<td>Exit 0. Output: <code>PLAN FIGURES OK</code></td>
+</tr>
+<tr>
+<td>Continuous integration</td>
+<td><code>.github/workflows/ci.yml</code></td>
+<td>Configured for Python 3.12 on Ubuntu with <code>libgl1</code>, <code>pymupdf</code> and <code>rapidocr-onnxruntime==1.2.3</code>, running both test files on push and pull request. The workflow is configured; this plan does not claim an observed GitHub Actions run</td>
+</tr>
+</tbody></table>
+<p>The smoke test starts isolated servers on temporary databases and covers pre-check, magic-link upload, dispatch gating, stage advance, pilot evidence, report, CSV export, OCR on a scanned PDF and a PNG image, Mandarin GB18030 parsing, audit v2 fields and findings, demo seed, broker review persistence and token isolation, and legacy database migration. The rules test covers rule-admin list/show/verify/unverify, invalid inputs, the append-only audit trail, CSV import idempotency, preservation of broker verification on conflict, and atomic failure on an invalid CSV.</p>
+<p><strong>Synthetic OCR benchmark</strong> (<code>docs/research/ocr-benchmark-2026-12-27.md</code>, reproducible with <code>python tools/benchmark_ocr.py --timing-rerun</code>):</p>
+<table>
+<thead><tr>
+<th>Measure</th>
+<th>Result</th>
+<th>What it does and does not mean</th>
+</tr></thead><tbody>
+<tr>
+<td>Sample</td>
+<td>6 synthetic documents: 2 English invoices, 2 Mandarin invoices, 2 English packing lists; 34 ground-truth fields</td>
+<td>Clean single-column pages generated programmatically. Not customer scans</td>
+</tr>
+<tr>
+<td>Field accuracy</td>
+<td>33/34 = 97.1% exact match; 5/6 full-field matches</td>
+<td>Descriptive result for these synthetic samples only; no confidence interval, no population estimate</td>
+</tr>
+<tr>
+<td>Single miss</td>
+<td>Consignee <code>PT Sumber Makmur Abadi</code> OCR'd as <code>PT SumberMakmur Abadi</code> at 110 DPI (one space lost)</td>
+<td>Exact-string rubric is strict; a whitespace-insensitive comparison would have scored 34/34, which the report does not claim</td>
+</tr>
+<tr>
+<td>OCR time</td>
+<td>Primary pass 27.09 s total (mean 4.51 s, min 3.58 s, max 7.48 s); warm rerun 17.47 s total (mean 2.91 s)</td>
+<td>Single machine, single run; indicative only, not a latency SLA</td>
+</tr>
+<tr>
+<td>Determinism</td>
+<td>Identical OCR text and parsed fields on 6/6 reruns</td>
+<td>For these synthetic inputs</td>
+</tr>
+<tr>
+<td>Coverage gaps</td>
+<td>No handwriting, stamps, tables, skew, blur, photos, multi-column layouts or low-DPI real scans; DPI and file format were confounded</td>
+<td><strong>No real-document accuracy claim may be made.</strong> The report itself states this</td>
+</tr>
+</tbody></table>
+<h3 id="3-4-known-limitations-before-paid-or-scaled-use">3.4 Known limitations before paid or scaled use</h3>
+<ul><li><strong>Rules:</strong> 12 example HS rules, not the full BTKI tariff book. Internal research notes cite vendor claims of 11,545 HS codes (API Indonesia, data dated 11 November 2026) and 11,702 rows (EximPedia); neither dataset is integrated or validated. LARTAS, BPOM, SNI, halal and Kemenkes requirements change, and the compliance notes list regulations such as Permendag 16/2025 and 20/2025 that still need primary-source verification.</li><li><strong>Extraction:</strong> regex parsing covers common printed labels only. Unusual formats, line-item tables and multi-page documents are unhandled; unreadable documents are marked for manual review. Real-document field accuracy is unmeasured; 10–20 real broker documents are needed for a benchmark.</li><li><strong>Security:</strong> no login, roles or per-shipment authorisation; no rate limiting, antivirus or content-type validation; no at-rest encryption; tokens travel in URLs. The report API token exposure (S-1/S-2, documented in <code>docs/plan/security.md</code> and <code>app/README.md</code>) must be fixed before sharing real documents.</li><li><strong>Scale and operations:</strong> single-tenant SQLite; no backups, retention policy or audit log beyond the event table; Dockerfile, <code>render.yaml</code> and <code>Procfile</code> exist but were not built or run in the authoring environment (Docker was unavailable), so deployment on a host is unverified.</li><li><strong>No billing:</strong> payment collection is manual and not implemented.</li></ul>
+<h2 id="sec-4">4. Traction and Evidence</h2>
+<h3 id="4-1-traction-statement">4.1 Traction statement</h3>
+<table>
+<thead><tr>
+<th>Metric</th>
+<th>Status as of 27 December 2026</th>
+<th>Evidence class</th>
+</tr></thead><tbody>
+<tr>
+<td>Paying customers</td>
+<td><strong>0</strong></td>
+<td>No customer record, invoice or payment in the repository</td>
+</tr>
+<tr>
+<td>Completed paid pilots</td>
+<td><strong>0</strong></td>
+<td>No pilot record</td>
+</tr>
+<tr>
+<td>Completed free pilots</td>
+<td><strong>0</strong></td>
+<td><code>docs/plan/pilot-metrics.csv</code> contains one example row only</td>
+</tr>
+<tr>
+<td>Real shipments processed through the app</td>
+<td><strong>0</strong></td>
+<td>No real document set in the repository; demo seed data is synthetic</td>
+</tr>
+<tr>
+<td>Signed Letters of Intent or broker partners</td>
+<td><strong>0</strong></td>
+<td>No LOI, email or partner record in the repository</td>
+</tr>
+<tr>
+<td>Broker-verified HS rules</td>
+<td><strong>0 of 12</strong></td>
+<td>Every rule has status <code>unverified</code></td>
+</tr>
+<tr>
+<td>Real-document OCR accuracy</td>
+<td><strong>Not measured</strong></td>
+<td>Only the 6-sample synthetic benchmark exists</td>
+</tr>
+<tr>
+<td>Revenue to date</td>
+<td><strong>$0</strong></td>
+<td>Pre-revenue</td>
+</tr>
+<tr>
+<td>Team roster</td>
+<td><strong>Not populated</strong></td>
+<td>Placeholders only; international-student requirement unconfirmed</td>
+</tr>
+<tr>
+<td>Working prototype</td>
+<td><strong>Yes</strong></td>
+<td>Local MVP in <code>app/</code>; tests pass (Section 3.3)</td>
+</tr>
+<tr>
+<td>Automated tests and CI</td>
+<td><strong>Yes</strong></td>
+<td><code>test_smoke.py</code> and <code>test_rules.py</code> exit 0 on 27 December 2026; CI workflow configured</td>
+</tr>
+<tr>
+<td>Synthetic OCR benchmark</td>
+<td><strong>Yes, synthetic only</strong></td>
+<td>33/34 fields exact on 6 generated documents</td>
+</tr>
+<tr>
+<td>Demo dataset</td>
+<td><strong>Yes, synthetic</strong></td>
+<td>Clean shipment plus scanned-invoice cosmetics shipment</td>
+</tr>
+<tr>
+<td>Submission assets</td>
+<td><strong>Present</strong></td>
+<td>Eight screenshots, bilingual ROI calculator, pitch deck v2 (14 pages) in <code>docs/submission/</code></td>
+</tr>
+</tbody></table>
+<h3 id="4-2-what-the-evidence-proves-and-what-it-does-not">4.2 What the evidence proves, and what it does not</h3>
+<p>The prototype proves that the core workflow can run end to end on synthetic and demo data: a shipment can be created, a factory can upload through a link, documents can be extracted (including local OCR and Mandarin text), discrepancies can be detected, dispatch can be blocked, a broker can review findings through a separate link, and pilot metrics can be exported. It also proves that the rule-verification workflow and CSV import can be operated with an audit trail, and that an image-only scanned invoice is handled without a text layer.</p>
+<p>It does <strong>not</strong> prove that real factories will upload through the link, that real Indonesian broker documents parse correctly, that the 12 rules match current regulation, that brokers will accept a buyer-side report, or that any importer will pay. Those are exactly the questions the pilot kit in Section 7 is designed to answer. The demo records in the seed (for example, 45 → 12 minutes, willingness to pay $200, partner "PPJK Contoh (demo)") are synthetic fixtures and must never be cited as traction.</p>
+<h3 id="4-3-competition-status-and-eligibility">4.3 Competition status and eligibility</h3>
+<p>The internal site-verification note of 27 December 2026 records that the owner has registered for HIYEP <em>Sail From Hangzhou 2026</em> and that the organiser's materials describe a 1–10 member team that must include international students, with Chinese students encouraged. Press sources cited in the notes describe a 3–10 member team. The event site carries contradictory registration deadlines — early January 2027 in one place and 15 December 2026 in another. The site-verification note also extracts a 5 MB per-file upload limit and category labels from the portal's front-end code; those were not confirmed against written organiser documentation.</p>
+<table>
+<thead><tr>
+<th>Item</th>
+<th>Status</th>
+<th>Action</th>
+</tr></thead><tbody>
+<tr>
+<td>Registration</td>
+<td>Owner reports registered via the portal; not independently re-verified for this plan</td>
+<td>Check submission status in the Applicant Panel and keep the confirmation</td>
+</tr>
+<tr>
+<td>Eligibility of team members</td>
+<td><strong>Unconfirmed</strong></td>
+<td>Email <code>cnhiyep@163.com</code> or message <code>+86 17816890686</code>; do not invest further until answered</td>
+</tr>
+<tr>
+<td>Team size and international-student rule</td>
+<td><strong>Unconfirmed</strong> (sources conflict: 1–10 vs 3–10)</td>
+<td>Prepare a roster of at least 3 including a qualifying international student if the rule applies</td>
+</tr>
+<tr>
+<td>Deadline</td>
+<td><strong>Conflicting</strong> on the organiser's own site</td>
+<td>Confirm the actual submission date with the organiser</td>
+</tr>
+<tr>
+<td>Submission file limit</td>
+<td>5 MB per file reported from portal code</td>
+<td>Keep the final PDF well below 5 MB; this document is designed to fit</td>
+</tr>
+</tbody></table>
+<p>The 100-point rubric is reproduced in the internal competition notes: Actual Data and Results (30), Team's Resources and Abilities (25), Text and Competition Performance (20), Creative Expression (15) and Cross-border Incorporation (10). The 30-point data criterion cannot be met with claims; it is the reason the pilot, not feature count, is the immediate priority.</p>
+<h2 id="sec-5">5. Business Model and Unit Economics</h2>
+<h3 id="5-1-revenue-model">5.1 Revenue model</h3>
+<p>Boxbridge charges a <strong>flat fee per audited shipment</strong> and takes <strong>zero custody</strong> of goods, funds or payments. The target range carried forward from the original wedge is <strong>$150–$400 per shipment</strong>; none of it has been validated with a paying customer. The financial scenarios use $150 (conservative), $200 (base) and $250 (stretch) — all at or below the midpoint of the target range. The $400 upper bound is untested.</p>
+<table>
+<thead><tr>
+<th>Element</th>
+<th>Terms</th>
+<th>Status</th>
+</tr></thead><tbody>
+<tr>
+<td>Price</td>
+<td>Flat fee per audited shipment; target range $150–$400; scenarios use $150 / $200 / $250</td>
+<td>Target; willingness to pay untested</td>
+</tr>
+<tr>
+<td>Who pays</td>
+<td>The buyer or importer receiving the audit service (not the factory)</td>
+<td>Assumption to validate in pilot</td>
+</tr>
+<tr>
+<td>Partner share</td>
+<td>15% of revenue to referral/channel partners</td>
+<td>Planning assumption in <code>model.py</code></td>
+</tr>
+<tr>
+<td>Variable cost</td>
+<td>$8 per shipment for hosting, OCR/AI, storage and payment fees</td>
+<td>Planning assumption in <code>model.py</code></td>
+</tr>
+<tr>
+<td>Pilot offer</td>
+<td>Free audit for the first 2–3 shipments in exchange for baseline time data, discrepancy evidence and feedback; then convert to paid per shipment</td>
+<td>Offer defined in <code>docs/plan/pilot-offer.md</code>; not yet run</td>
+</tr>
+<tr>
+<td>Custody / payments</td>
+<td>None; buyer pays directly; no escrow, no marketplace</td>
+<td>Product boundary</td>
+</tr>
+<tr>
+<td>Contracting</td>
+<td>Per-shipment use after pilot; no subscription or integration required</td>
+<td>No paid contract exists</td>
+</tr>
+</tbody></table>
+<p><strong>Why a flat fee per shipment.</strong> It aligns price with usage and with the value event (a cleaner file before dispatch), is easy to trial without an ERP integration, does not require a percentage of cargo value, and avoids escrow or payment licensing. It also fits the buyer-side positioning: Boxbridge does not charge the broker or replace the broker's filing fee.</p>
+<p><strong>Why the scenarios use $150–$250 rather than $400.</strong> The scenarios deliberately use the lower half of the target range rather than the $400 upper bound. The model treats $200 as the base planning fee because it sits inside the stated range and produces a workable unit contribution while remaining plausible for a small importer; it is an assumption, not evidence. The pilot interview asks for stated willingness to pay in USD per shipment, and the falsification threshold in Section 1 is below $100 per shipment.</p>
+<h3 id="5-2-unit-economics-per-shipment">5.2 Unit economics per shipment</h3>
+<p>Derived directly from the assumptions in <code>docs/plan/model.json</code> (partner share 15%, variable infrastructure $8 per shipment):</p>
+<table>
+<thead><tr>
+<th>Per audited shipment</th>
+<th class="num">Conservative ($150 fee)</th>
+<th class="num">Base ($200 fee)</th>
+<th class="num">Stretch ($250 fee)</th>
+</tr></thead><tbody>
+<tr>
+<td>Fee revenue</td>
+<td class="num">$150.00</td>
+<td class="num">$200.00</td>
+<td class="num">$250.00</td>
+</tr>
+<tr>
+<td>Partner revenue share (15%)</td>
+<td class="num">$22.50</td>
+<td class="num">$30.00</td>
+<td class="num">$37.50</td>
+</tr>
+<tr>
+<td>Variable infrastructure cost</td>
+<td class="num">$8.00</td>
+<td class="num">$8.00</td>
+<td class="num">$8.00</td>
+</tr>
+<tr>
+<td>Cost of revenue</td>
+<td class="num">$30.50</td>
+<td class="num">$38.00</td>
+<td class="num">$45.50</td>
+</tr>
+<tr>
+<td>Contribution per shipment</td>
+<td class="num">$119.50</td>
+<td class="num">$162.00</td>
+<td class="num">$204.50</td>
+</tr>
+<tr>
+<td>Gross margin</td>
+<td class="num">79.7%</td>
+<td class="num">81.0%</td>
+<td class="num">81.8%</td>
+</tr>
+</tbody></table>
+<p>These margins are <strong>model structure</strong>, not observed performance. Cost of revenue includes only the partner share and the $8 variable cost. Founder time, support, onboarding, rule maintenance and sales are in payroll and operating expense, not in cost of revenue. Gross margin therefore says nothing about whether the business is profitable at a given volume; EBITDA in Section 9 does.</p>
+<h3 id="5-3-what-the-model-excludes">5.3 What the model excludes</h3>
+<ul><li>No customer acquisition cost per partner, no churn, no lifetime value, no contract term and no collection timing.</li><li>No payment processing fee beyond the $8 variable cost assumption, and no bad debt.</li><li>No cash-flow statement, balance sheet, working capital, taxes, depreciation or amortisation. "EBITDA" here is revenue minus cost of revenue minus the four operating-expense lines; it is an operating-profit proxy.</li><li>No headcount build: payroll is a dollar line per scenario and year, not a hiring or salary plan.</li><li>No cost for the founder's time beyond the payroll line.</li><li>The 18-month runway mentioned in draft v0.1 for the $50,000 ask is <strong>not</strong> produced by the model; it should be treated as an indicative target until a monthly cash plan exists (Appendix B).</li></ul>
+<h3 id="5-4-roi-calculator-present-illustrative-not-evidence">5.4 ROI calculator — present, illustrative, not evidence</h3>
+<p><code>docs/submission/roi-calculator.html</code> is a self-contained, bilingual (EN/ID) calculator that lets a buyer enter volume, manual and Boxbridge audit time, loaded staff cost and fee. It states on the page that it uses no testimonials, market projections or hidden benchmarks, and that the result is arithmetic on the user's own inputs.</p>
+<p>With its <strong>default</strong> inputs — 3 shipments per month, 45 hours manual audit time, 12 hours Boxbridge audit time, $8 per hour staff cost and a $200 fee — it returns 99 hours saved per month, $792 staff cost saved per month, $600 in monthly fees, a net benefit of $192 per month ($2,304 per year, $64 per shipment) and a break-even fee of $264 per shipment. These defaults are <strong>illustrative placeholders and are not a Boxbridge claim</strong>; 45 hours per shipment is implausible for most importers, and the default unit is hours. Users can switch to minutes. The calculator must be shown only with an explanation that all inputs are the user's own estimates; the pilot measures real minutes in the app.</p>
+<h2 id="sec-6">6. Competitive Landscape</h2>
+<p>The competitor notes in <code>docs/research/competitors.md</code> were compiled on 26 December 2026 from vendor websites and third-party directories. <strong>The descriptions and claims below are reproduced from those notes and were not independently audited or re-fetched for this version.</strong></p>
+<table>
+<thead><tr>
+<th>Player</th>
+<th>Typical customer</th>
+<th>What they do (as recorded in research notes)</th>
+<th>Boxbridge difference</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>JARVIS</strong> (jar-vis.com)</td>
+<td>PPJK customs brokers</td>
+<td>AI customs document drafting: reads invoice, AWB and packing list; drafts PIB/PEB; validates HS and LARTAS; calculates duties and taxes; submits to CEISA 4.0; tracking. Vendor claims 3 staff handle 120 → 1,200 filings per month and a 7-day free trial</td>
+<td>Buyer-side pre-shipment audit before cargo moves; pairs with a broker instead of selling only to the broker. Boxbridge does not draft or submit filings</td>
+</tr>
+<tr>
+<td><strong>Fr8co</strong> (fr8co.ai)</td>
+<td>Forwarders and logistics firms</td>
+<td>AI PPJK platform: OCR+LLM document reading, HS classification, duty/tax estimates, LARTAS validation, host-to-host CEISA and INSW connectivity, TPS Online module. Vendor claims 99.4% field accuracy, 30+ forwarders, 10,000+ documents per month and ISO 27001:2022</td>
+<td>Lightweight self-serve magic link for factories; flat fee per shipment; compliance-first wedge; no filing or connectivity layer. Claimed accuracy is the vendor's, not verified</td>
+</tr>
+<tr>
+<td><strong>DeltaSoft / bzone</strong></td>
+<td>PPJK firms, enterprise ERP users</td>
+<td>Operational and ERP software for brokers; connectivity layers between ERP systems and CEISA 4.0 / INSW</td>
+<td>No ERP replacement; sits in front of broker filing</td>
+</tr>
+<tr>
+<td><strong>Global suites</strong> — Descartes, Zonos, Avalara, SAP/Oracle GTM, Trademo, E2open (Amber Road)</td>
+<td>Enterprises and large forwarders</td>
+<td>Broad trade compliance, landed cost, duty/tax calculation, global trade management</td>
+<td>Narrow China → Indonesia corridor, audit-mandatory niche, simple UX for smaller importers; no enterprise rollout</td>
+</tr>
+<tr>
+<td><strong>Data vendors</strong> — API Indonesia, EximPedia</td>
+<td>Developers, analysts</td>
+<td>HS/BTKI code lookups and tariff data (vendor claims of 11,545 and 11,702 eight-digit codes)</td>
+<td>Potential data sources for Boxbridge's rule base, not competitors; neither is integrated or validated today</td>
+</tr>
+</tbody></table>
+<p><strong>Positioning in one line:</strong> broker tools file; Boxbridge cleans the file before it reaches the broker. The buyer-side wedge rests on three choices: the buyer is the customer, the factory needs no account, and the service takes no custody.</p>
+<p><strong>Competitive risks and responses</strong></p>
+<ul><li><strong>Incumbent expansion.</strong> JARVIS or Fr8co could add a buyer-facing pre-check link. Boxbridge's intended defensibility is corridor- and niche-specific rules with provenance, pilot evidence of discrepancies caught, broker partnerships and speed of iteration — not the interface alone. Today none of those advantages is proven.</li><li><strong>Vendor accuracy claims.</strong> Incumbents market high accuracy figures. Boxbridge should not compete on unverified accuracy claims; its synthetic OCR benchmark is explicitly not a real-world claim, and its audit is deterministic and explainable per finding.</li><li><strong>Broker perception.</strong> If brokers view Boxbridge as a competitor, adoption stops. The pilot kit treats broker resistance as a red flag and a finding, not something to argue around.</li><li><strong>"Not invented here" by brokers.</strong> Some PPJK firms may prefer manual checks or their existing software. The partner share and the broker review link are designed to make the broker the reviewer of record rather than a bypassed party.</li></ul>
+<h2 id="sec-7">7. Go-to-Market Plan</h2>
+<p>The go-to-market plan uses the pilot kit in <code>docs/plan/pilot-kit/</code> and the one-page offer in <code>docs/plan/pilot-offer.md</code>. It is founder-led and deliberately small: the goal of the next phase is evidence from 2–3 real shipments, not volume.</p>
+<h3 id="7-1-pilot-funnel-and-seven-day-cycle">7.1 Pilot funnel and seven-day cycle</h3>
+<table>
+<thead><tr>
+<th>Step</th>
+<th>Action</th>
+<th>Output / evidence</th>
+</tr></thead><tbody>
+<tr>
+<td>Day 1</td>
+<td>Select 10 targets: 5 small-to-mid PPJK brokers or forwarders (Jakarta, Surabaya, Batam) and 5 cosmetic/skincare importers active with China</td>
+<td>Personal lead tracker outside the repository using aliases such as <code>PPJK-01</code></td>
+</tr>
+<tr>
+<td>Days 2–3</td>
+<td>Send outreach in Indonesian, English or Mandarin using <code>pilot-kit/outreach-messages.md</code>; offer a free 2–3 shipment pilot, state that the broker keeps CEISA filing and that Boxbridge takes no custody</td>
+<td>Message log; replies</td>
+</tr>
+<tr>
+<td>Days 3–5</td>
+<td>Run a 15-minute broker/importer interview using <code>pilot-kit/broker-interview.md</code>: permits required, HS plausibility, most common errors, baseline manual audit minutes, willingness to pay, pilot interest</td>
+<td>Interview notes; baseline minutes; WTP figure</td>
+</tr>
+<tr>
+<td>Days 5–7</td>
+<td>Create the shipment in the app; send the magic link to the factory; upload real documents (anonymised where needed); save pilot evidence; export <code>pilot.csv</code>; share the audit report PDF</td>
+<td>Shipment records, audit findings, filled <code>docs/plan/pilot-metrics.csv</code> summary</td>
+</tr>
+<tr>
+<td>Day 7</td>
+<td>Collect the minimum evidence pack: at least one broker partner (chat, email or LOI), two shipments processed and one real discrepancy caught or measured time saved</td>
+<td>Aggregate, non-personal metrics only</td>
+</tr>
+</tbody></table>
+<p><strong>Minimum metrics recorded per shipment</strong> (from the pilot kit and the app's pilot form): required vs received vs parsed documents (including OCR); error/warn findings caught before dispatch; manual audit minutes (baseline) vs Boxbridge minutes and how each was measured; willingness to pay in USD per shipment; partner status (<code>lead</code>, <code>pilot</code>, <code>paid</code>, <code>loi</code>, <code>churn</code>); and qualitative notes on useful and unnecessary features.</p>
+<h3 id="7-2-pilot-success-criteria">7.2 Pilot success criteria</h3>
+<ul><li>At least 2 real shipments processed through the app.</li><li>At least 1 real discrepancy caught (or documented evidence of no discrepancy with audit time below baseline).</li><li>At least 1 broker or importer willing to act as a partner (chat, email or non-binding LOI using the template in <code>pilot-kit/loi-template.md</code>).</li><li>Feedback on must-have features, unnecessary features and willingness to pay.</li><li>Partner confirms whether the 12 example rules are plausible for the target HS codes; any corrections are recorded through the rule-admin workflow.</li></ul>
+<p>If these criteria are not met after 20 qualified conversations, the plan's assumptions in Section 1 are falsified and the proposition should be revised before spending on scale.</p>
+<h3 id="7-3-channels-and-sales-motion">7.3 Channels and sales motion</h3>
+<ol><li><strong>Founder-led outreach (weeks 1–4).</strong> Direct contact with 10–20 brokers and importers; 15-minute interviews; demo on real or anonymised documents.</li><li><strong>Broker referral channel (months 2–4).</strong> Partner share of 15% of revenue as modelled; brokers introduce importers and can review findings through their own link.</li><li><strong>Supplier and agency introductions.</strong> Chinese suppliers and sourcing agencies inside the Hangzhou cross-border e-commerce network can introduce Indonesian buyers; the magic link is the supplier-side touchpoint.</li><li><strong>Proof content.</strong> A three-minute walkthrough of one serum shipment from pre-check to Clean Dispatch, a one-page case study after the first pilot, and the printable audit report as the leave-behind.</li><li><strong>Funnel discipline.</strong> Track conversations, interviews, pilots, LOIs and paid conversions weekly. No paid advertising or event spend is assumed in Year 1 beyond the model's GTM line ($6,000 base case).</li></ol>
+<p><strong>Sales-cycle reality.</strong> B2B compliance tools often face slow adoption, security review and trust questions. The plan mitigates this with a free pilot that has a defined end, a flat low-commitment fee, broker endorsement and human review. The risk remains high and is carried in Section 12.</p>
+<h2 id="sec-8">8. Operations, Compliance and Data Handling</h2>
+<h3 id="8-1-operating-model">8.1 Operating model</h3>
+<ul><li><strong>Buyer-owned shipments.</strong> The buyer creates the shipment and holds the owner view. The factory receives only the upload link. The broker receives only the review link. The report link is read-only in the UI.</li><li><strong>Human in the loop.</strong> Findings are review aids. A broker or importer decides whether to correct a document; the licensed PPJK makes the filing decision. The report and plan state this restriction; no output is legal or customs advice.</li><li><strong>No filing, no custody.</strong> Boxbridge does not submit PIB/PEB to CEISA, does not connect to INSW, does not hold funds or goods and does not act as a customs broker.</li><li><strong>Pilot data hygiene.</strong> The repository is public. Team members must never commit real client documents, personal contact details, document numbers or credentials. Contacts live in a personal spreadsheet; the repository holds aliases only. Pilot metrics are aggregated and non-personal. Real documents may be used for a benchmark only with permission, anonymisation and storage outside the repository.</li></ul>
+<h3 id="8-2-rule-governance">8.2 Rule governance</h3>
+<p>Every HS rule carries a source, a verification status and verifier metadata. The workflow is designed so that no rule becomes <code>broker-verified</code> without a named broker and a source:</p>
+<ol><li>A broker reviews the proposed permits and documents for an HS code.</li><li><code>app/rule_admin.py verify --hs &lt;code&gt; --by "&lt;broker&gt;" --source "&lt;source&gt;"</code> sets status, verifier and timestamp and appends an entry to the append-only <code>rule_verifications</code> trail.</li><li><code>unverify</code> records the reason and resets status while keeping the source.</li><li>Bulk updates go through <code>app/import_rules.py</code>, which validates the whole CSV before an atomic transaction and <strong>never writes <code>broker-verified</code></strong>; existing broker verification metadata is preserved on conflict.</li></ol>
+<p>Today all 12 rules are <code>unverified</code>. The first target for verification is the cosmetics/skincare set around HS <code>3304.99.00</code>, followed by the other example codes. Regulatory sources and open questions are listed in <code>docs/research/indonesia-import-compliance.md</code>; rule changes are expected (for example, LARTAS updates and halal obligations) and must be re-verified periodically.</p>
+<h3 id="8-3-security-and-privacy-prerequisites-before-real-client-documents">8.3 Security and privacy prerequisites before real client documents</h3>
+<p>The MVP is not safe for sensitive client documents in its current form. The following are prerequisites, not optional hardening, before a paid pilot handles real data:</p>
+<table>
+<thead><tr>
+<th>Gap in MVP</th>
+<th>Required before real documents</th>
+</tr></thead><tbody>
+<tr>
+<td>No user login, roles or per-shipment authorisation; capability tokens are the only access control</td>
+<td>Authentication, owner/reviewer roles, per-shipment authorisation checks</td>
+</tr>
+<tr>
+<td>Report API response exposes the upload token and share token (S-1/S-2); upload POST still returns tokens</td>
+<td>Explicit response projections that strip all tokens not needed by that view; tests for each endpoint</td>
+</tr>
+<tr>
+<td>No transport or at-rest encryption</td>
+<td>HTTPS/TLS, encrypted storage, secret management</td>
+</tr>
+<tr>
+<td>No upload content validation or antivirus; 10 MB cap and extension sanitisation only</td>
+<td>Content-type allowlist, malware scanning, size and retention policy</td>
+</tr>
+<tr>
+<td>No rate limiting, no abuse controls</td>
+<td>Rate limiting and basic monitoring</td>
+</tr>
+<tr>
+<td>Public repository workflow</td>
+<td>Written data-processing terms and anonymisation procedure for pilot documents</td>
+</tr>
+<tr>
+<td>Single-tenant local SQLite</td>
+<td>A hosted multi-tenant or isolated-instance deployment with backups (architecture options in <code>docs/plan/architecture.md</code>)</td>
+</tr>
+</tbody></table>
+<p>Until these are addressed, real-document pilots should use anonymised copies or a controlled local setup agreed with the partner. The internal security checklist is in <code>docs/plan/security.md</code>.</p>
+<h3 id="8-4-quality-and-release-process">8.4 Quality and release process</h3>
+<ul><li><code>app/test_smoke.py</code> and <code>app/test_rules.py</code> run on every push and pull request through GitHub Actions.</li><li>The financial model check (<code>python -X utf8 docs/plan/model.py --check</code>) fails if any headline scenario figure is missing from the business plan, which prevents stale numbers in this document.</li><li>Changes to rules go through the audited CLI path; changes to the model are made in <code>model.py</code> and regenerated to <code>model.json</code>.</li><li>Deployment assets (<code>Dockerfile</code>, <code>render.yaml</code>, <code>Procfile</code>, <code>docs/plan/deployment.md</code>) exist but have not been built or run; they must be verified on a host with Docker or the target platform before being relied on.</li></ul>
+<h2 id="sec-9">9. Financial Plan</h2>
+<p>All figures in this section are generated by <code>docs/plan/model.py</code> and stored in <code>docs/plan/model.json</code>. They are <strong>planning scenarios built on assumptions</strong>, not history, forecasts, budgets or commitments. The model contains no cash-flow statement, balance sheet, tax calculation, working-capital model or customer-acquisition model. Full line items for every year are in Appendix A.</p>
+<h3 id="9-1-scenario-assumptions">9.1 Scenario assumptions</h3>
+<table>
+<thead><tr>
+<th>Driver</th>
+<th>Conservative</th>
+<th>Base</th>
+<th>Stretch</th>
+</tr></thead><tbody>
+<tr>
+<td>Fee per audited shipment</td>
+<td>$150</td>
+<td>$200</td>
+<td>$250</td>
+</tr>
+<tr>
+<td>Partner accounts, Year 1 → Year 2 → Year 3</td>
+<td>1 → 4 → 10</td>
+<td>3 → 12 → 30</td>
+<td>5 → 25 → 60</td>
+</tr>
+<tr>
+<td>Shipments per partner per month, Year 1 → Year 2 → Year 3</td>
+<td>4 → 6 → 8</td>
+<td>8 → 12 → 18</td>
+<td>10 → 18 → 24</td>
+</tr>
+<tr>
+<td>Partner revenue share</td>
+<td>15%</td>
+<td>15%</td>
+<td>15%</td>
+</tr>
+<tr>
+<td>Variable infrastructure cost per shipment</td>
+<td>$8</td>
+<td>$8</td>
+<td>$8</td>
+</tr>
+<tr>
+<td>Payroll, Year 1 → Year 2 → Year 3</td>
+<td>$12,000 → $24,000 → $48,000</td>
+<td>$30,000 → $96,000 → $240,000</td>
+<td>$40,000 → $180,000 → $420,000</td>
+</tr>
+<tr>
+<td>GTM, Year 1 → Year 2 → Year 3</td>
+<td>$2,000 → $5,000 → $10,000</td>
+<td>$6,000 → $25,000 → $70,000</td>
+<td>$12,000 → $60,000 → $160,000</td>
+</tr>
+<tr>
+<td>Tools, Year 1 → Year 2 → Year 3</td>
+<td>$1,000 → $2,000 → $3,000</td>
+<td>$3,000 → $6,000 → $15,000</td>
+<td>$4,000 → $12,000 → $25,000</td>
+</tr>
+<tr>
+<td>G&amp;A, Year 1 → Year 2 → Year 3</td>
+<td>$1,000 → $2,000 → $3,000</td>
+<td>$5,000 → $12,000 → $30,000</td>
+<td>$6,000 → $20,000 → $45,000</td>
+</tr>
+</tbody></table>
+<p>Shipments are calculated as partners × shipments per partner per month × 12. Revenue is shipments × fee. Cost of revenue is 15% of revenue plus $8 per shipment. Operating expense is payroll + GTM + tools + G&amp;A. EBITDA is revenue − cost of revenue − operating expense.</p>
+<h3 id="9-2-scenario-results">9.2 Scenario results</h3>
+<table class="wide">
+<thead><tr>
+<th>Scenario</th>
+<th class="num">Year</th>
+<th class="num">Partners</th>
+<th class="num">Shipments / partner / month</th>
+<th class="num">Shipments</th>
+<th class="num">Revenue ($)</th>
+<th class="num">Gross margin</th>
+<th class="num">Opex ($)</th>
+<th class="num">EBITDA ($)</th>
+</tr></thead><tbody>
+<tr>
+<td>Conservative</td>
+<td class="num">1</td>
+<td class="num">1</td>
+<td class="num">4</td>
+<td class="num">48</td>
+<td class="num">7,200</td>
+<td class="num">79.7%</td>
+<td class="num">16,000</td>
+<td class="num">-10,264</td>
+</tr>
+<tr>
+<td>Conservative</td>
+<td class="num">2</td>
+<td class="num">4</td>
+<td class="num">6</td>
+<td class="num">288</td>
+<td class="num">43,200</td>
+<td class="num">79.7%</td>
+<td class="num">33,000</td>
+<td class="num">1,416</td>
+</tr>
+<tr>
+<td>Conservative</td>
+<td class="num">3</td>
+<td class="num">10</td>
+<td class="num">8</td>
+<td class="num">960</td>
+<td class="num">144,000</td>
+<td class="num">79.7%</td>
+<td class="num">64,000</td>
+<td class="num">50,720</td>
+</tr>
+<tr>
+<td>Base</td>
+<td class="num">1</td>
+<td class="num">3</td>
+<td class="num">8</td>
+<td class="num">288</td>
+<td class="num">57,600</td>
+<td class="num">81.0%</td>
+<td class="num">44,000</td>
+<td class="num">2,656</td>
+</tr>
+<tr>
+<td>Base</td>
+<td class="num">2</td>
+<td class="num">12</td>
+<td class="num">12</td>
+<td class="num">1,728</td>
+<td class="num">345,600</td>
+<td class="num">81.0%</td>
+<td class="num">139,000</td>
+<td class="num">140,936</td>
+</tr>
+<tr>
+<td>Base</td>
+<td class="num">3</td>
+<td class="num">30</td>
+<td class="num">18</td>
+<td class="num">6,480</td>
+<td class="num">1,296,000</td>
+<td class="num">81.0%</td>
+<td class="num">355,000</td>
+<td class="num">694,760</td>
+</tr>
+<tr>
+<td>Stretch</td>
+<td class="num">1</td>
+<td class="num">5</td>
+<td class="num">10</td>
+<td class="num">600</td>
+<td class="num">150,000</td>
+<td class="num">81.8%</td>
+<td class="num">62,000</td>
+<td class="num">60,700</td>
+</tr>
+<tr>
+<td>Stretch</td>
+<td class="num">2</td>
+<td class="num">25</td>
+<td class="num">18</td>
+<td class="num">5,400</td>
+<td class="num">1,350,000</td>
+<td class="num">81.8%</td>
+<td class="num">272,000</td>
+<td class="num">832,300</td>
+</tr>
+<tr>
+<td>Stretch</td>
+<td class="num">3</td>
+<td class="num">60</td>
+<td class="num">24</td>
+<td class="num">17,280</td>
+<td class="num">4,320,000</td>
+<td class="num">81.8%</td>
+<td class="num">650,000</td>
+<td class="num">2,883,760</td>
+</tr>
+</tbody></table>
+<p><strong>How to read the scenarios.</strong> The conservative case assumes one partner at 4 shipments per month and a $150 fee: 48 shipments and $7,200 revenue against $16,000 of operating expense, producing a <strong>negative EBITDA of $10,264 in Year 1</strong> and only $1,416 of EBITDA in Year 2. It is the honest downside if pilots produce a single small partner. The base case needs three partners averaging 8 shipments per month at $200 to reach $57,600 revenue and $2,656 EBITDA in Year 1 — a thin operating margin that leaves no room for a support load above the plan. The stretch case assumes five partners at 10 shipments per month and a $250 fee; it is included to show upside, not as a target. In all three cases the business is unproven and pre-revenue today.</p>
+<h3 id="9-3-funding-requirement-and-use-of-funds-indicative-not-raised">9.3 Funding requirement and use of funds (indicative, not raised)</h3>
+<p>The model carries a <strong>$50,000 pre-seed ask</strong> with the status "indicative post-competition pre-seed; not raised, not a commitment". The draft v0.1 rationale is to run lean on competition and prize funds for the first pilots and, only if pilot evidence supports scale, raise a small pre-seed. <strong>No instrument, valuation, dilution or investor commitment is defined</strong>, and no cash-flow or runway calculation exists in the model.</p>
+<table>
+<thead><tr>
+<th>Use of funds</th>
+<th class="num">Amount</th>
+<th class="num">Share</th>
+<th>What it is for</th>
+<th>Why not less / why not more</th>
+</tr></thead><tbody>
+<tr>
+<td>Product, security and OCR</td>
+<td class="num">$17,500</td>
+<td class="num">35%</td>
+<td>Authentication, roles and per-shipment authorisation; fixing token exposure; TLS and encrypted storage; upload validation; real-document OCR benchmark and parser hardening</td>
+<td>Cannot be reduced if real client documents are to be handled; more is premature before pilot evidence shows which formats matter</td>
+</tr>
+<tr>
+<td>Pilot operations and data</td>
+<td class="num">$10,000</td>
+<td class="num">20%</td>
+<td>2–3 paid-stage pilot shipments after the free pilots, partner onboarding, benchmark on 10–20 real documents, pilot documentation</td>
+<td>Directly buys the evidence the 30-point data criterion and the model's assumptions require; not more until pilot conversion is shown</td>
+</tr>
+<tr>
+<td>Go-to-market</td>
+<td class="num">$10,000</td>
+<td class="num">20%</td>
+<td>Founder-led outreach tools, travel or event costs, partner onboarding, case-study production</td>
+<td>Outreach is founder time (in payroll), so cash need is modest at this stage; more spend before conversion data would be speculative</td>
+</tr>
+<tr>
+<td>Compliance, legal and broker advisory</td>
+<td class="num">$7,500</td>
+<td class="num">15%</td>
+<td>Terms of service and disclaimers, data-processing terms, broker advisory for rule verification, regulatory source checks</td>
+<td>Advisory is needed to make rule and liability positions defensible; over-spending before the niche is validated is not justified</td>
+</tr>
+<tr>
+<td>Reserve</td>
+<td class="num">$5,000</td>
+<td class="num">10%</td>
+<td>Buffer for overruns and unplanned legal or hosting costs</td>
+<td>A small reserve is prudent for a pre-revenue team; a larger reserve would idle capital</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td class="num"><strong>$50,000</strong></td>
+<td class="num"><strong>100%</strong></td>
+<td></td>
+<td>Sums exactly to the ask; asserted in <code>model.py</code></td>
+</tr>
+</tbody></table>
+<p>Draft v0.1 described $50,000 as funding 18 months of runway. That runway figure is <strong>not in <code>model.json</code></strong> and depends on hiring, timing and the scenario; a monthly cash plan is a prerequisite before relying on it.</p>
+<h3 id="9-4-planning-implications">9.4 Planning implications</h3>
+<ul><li>The base case is not venture-scale by itself in Year 1; it is designed to prove willingness to pay and unit economics with minimal capital.</li><li>The conservative case requires the $50,000 envelope or slower spending: the Year 1 EBITDA loss of $10,264 is about one fifth of the indicative ask, but the model does not show cash timing.</li><li>Payroll is the largest line in every scenario after Year 1. If pilots do not convert, payroll and GTM increases in Year 2 should not be committed.</li><li>Any change to fee, partner share, infrastructure cost or partner counts requires re-running <code>model.py</code> and updating this document; the <code>--check</code> flag fails if headline figures are out of date.</li></ul>
+<h2 id="sec-10">10. Roadmap and Milestones</h2>
+<p>Dates are targets set by the team and depend on competition eligibility, which is not yet confirmed. Competition stage dates are reproduced from the organiser-site notes in <code>docs/competition/</code>; they are not independently confirmed.</p>
+<table>
+<thead><tr>
+<th>Horizon</th>
+<th>Milestones</th>
+<th>Evidence required</th>
+<th>Status</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Next 30 days</strong> (by 26 January 2027)</td>
+<td>Confirm eligibility, team-size rule, international-student requirement and real submission deadline with the organiser; form a team that meets the rule; fix report/upload token exposure (S-1/S-2) and define the pilot data-handling procedure; complete 10+ partner conversations; secure 1 partner LOI</td>
+<td>Email or chat record from the organiser; team roster; passing tests for the token fix; written pilot procedure; conversation log; signed non-binding LOI</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td><strong>Next 60 days</strong> (by 25 February 2027)</td>
+<td>Run 2–3 real pilot shipments (free, anonymised or controlled); record baseline manual audit minutes and Boxbridge minutes; catch at least 1 real discrepancy or document a clean, faster audit; produce 1 case study</td>
+<td>Shipments in the app; completed rows in <code>docs/plan/pilot-metrics.csv</code>; partner quote; case study</td>
+<td>Not started. Aligns with competition Stage 2 (January–February 2027) if eligible</td>
+</tr>
+<tr>
+<td><strong>Next 90 days</strong> (by 27 March 2027)</td>
+<td>Convert to a paid pilot or obtain written willingness to pay; broker-verify the first rules through <code>rule_admin.py</code>; benchmark OCR and extraction on 10–20 real documents; finalise plan and deck updates and a 3-minute demo video</td>
+<td>Invoice or written confirmation; <code>rule_verifications</code> audit rows; real-document benchmark report; demo video</td>
+<td>Not started. Aligns with Stage 3 (March 2027)</td>
+</tr>
+<tr>
+<td><strong>Months 4–6</strong> (April–June 2027)</td>
+<td>Complete authentication, roles, authorisation and hosted deployment; establish a broker-verified rule set for the cosmetics/skincare niche; recruit 2+ active broker partners; start paid shipments and compare actual support time with the model</td>
+<td>Security test coverage; rule provenance sheet; signed partners; paid invoices; support-time log</td>
+<td>Not started. Stage 4 final is April 2027 per the event notes</td>
+</tr>
+<tr>
+<td><strong>Year 1</strong> (to December 2027)</td>
+<td>Base target: 3 active partners, 288 audited shipments, $57,600 revenue; conservative fallback: 1 partner, 48 shipments; validate gross margin, support load and acquisition cost against the model</td>
+<td>Pilot metrics, revenue records and a monthly review against <code>model.json</code></td>
+<td>Not started</td>
+</tr>
+</tbody></table>
+<p><strong>Sequencing rule.</strong> Do not advance to paid scale, payroll growth or a larger fundraise until the 60-day pilot criteria are met. The single most important milestone is not a feature: it is the first real shipment whose documents were uploaded by a factory and whose audit caught a discrepancy a broker confirms as useful.</p>
+<h2 id="sec-11">11. Team and Organisation</h2>
+<p><strong>Team roster is not populated in this version.</strong> The entries below are visible placeholders and must be replaced with real names, roles and backgrounds before submission. No person, advisor, broker or partner is named anywhere in this plan.</p>
+<table>
+<thead><tr>
+<th>Role</th>
+<th>Placeholder</th>
+<th>Responsibilities</th>
+<th>Status</th>
+</tr></thead><tbody>
+<tr>
+<td>Founder / Product and Pilot Lead</td>
+<td><code>[Founder — name, role, background]</code></td>
+<td>Customer discovery, pilot delivery, product decisions, competition submission</td>
+<td>Placeholder</td>
+</tr>
+<tr>
+<td>Co-founder / Compliance Research and Broker Relations</td>
+<td><code>[Co-founder — name, role, background]</code></td>
+<td>Rule provenance, broker/PPJK relationships, regulatory updates, rule verification workflow</td>
+<td>Placeholder</td>
+</tr>
+<tr>
+<td>Engineering Lead</td>
+<td><code>[Engineering — name, role, background]</code></td>
+<td>Audit engine, OCR extraction, security, deployment, tests</td>
+<td>Placeholder</td>
+</tr>
+<tr>
+<td>Growth / Pilot Operations (optional)</td>
+<td><code>[Growth — name, role, background]</code></td>
+<td>Outreach pipeline, pilot scheduling, case-study production</td>
+<td>Placeholder</td>
+</tr>
+<tr>
+<td>Advisor / Broker Partner</td>
+<td><code>[Advisor — name, firm, background]</code></td>
+<td>Rule validation, broker review workflow, industry feedback</td>
+<td>Placeholder; no LOI yet</td>
+</tr>
+</tbody></table>
+<p><strong>Required international-student note.</strong> According to the organiser site as recorded in <code>docs/competition/site-verification-2026-12-27.md</code>, the competition targets international students studying in China at universities nationwide (including recent graduates within the past 10 years), and <strong>each team must include international students</strong> (nationality unrestricted) and is encouraged to include Chinese students. One source of the site says teams may have 1–10 members; press sources cited in the internal notes say 3–10. <strong>The roster for this plan does not yet demonstrate compliance with this requirement.</strong> The founder must confirm eligibility and team size with the organiser and add qualifying members before submission. If the team cannot meet the requirement, the competition path is at risk regardless of product quality.</p>
+<p><strong>Why the team can win (as far as it can be said today).</strong> The project has a working prototype built before any pilot, a defined China → Indonesia corridor wedge, trilingual product copy, a broker-partner model rather than a broker-displacement model, and access to the Hangzhou cross-border e-commerce ecosystem if the team qualifies. These are starting advantages, not verified credentials or a track record. The plan does not claim prior exits, industry employment or signed partners.</p>
+<p><strong>Open roles.</strong> Product/engineering, compliance research and pilot operations are the three priority profiles. Recruiting should prioritise (1) a qualifying international student in China if required, (2) a Mandarin- and Indonesian-capable operator for the pilot, and (3) a broker advisor with LARTAS and cosmetics experience.</p>
+<h2 id="sec-12">12. Risk Analysis and Mitigations</h2>
+<table>
+<thead><tr>
+<th>Risk</th>
+<th>Severity</th>
+<th>Why it matters</th>
+<th>Mitigation</th>
+<th>Early warning</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Rule or regulatory error</strong></td>
+<td>High</td>
+<td>A wrong permit or HS requirement could cause a rejected filing or a held shipment; all 12 rules are unverified examples today</td>
+<td>Label every rule <code>unverified</code> until broker-verified; verify via <code>rule_admin.py</code> with named broker and source; keep human review; do not sell as legal advice; periodic re-verification</td>
+<td>Broker disagrees with a rule in the first review round; a rule change is published</td>
+</tr>
+<tr>
+<td><strong>Privacy, authorisation and security</strong></td>
+<td>High</td>
+<td>Real invoices and permits contain sensitive commercial data; the MVP has no login or roles, and the report API still exposes the upload token (S-1/S-2)</td>
+<td>Do not process real client documents in the public/demo setup; fix token exposure; add authentication, roles, per-shipment authorisation, TLS, encryption, upload validation and retention before paid use; use anonymised pilot files</td>
+<td>Any real document stored without controls; security review finding</td>
+</tr>
+<tr>
+<td><strong>OCR and extraction accuracy on real documents unproven</strong></td>
+<td>High</td>
+<td>The 97.1% benchmark is on 6 clean synthetic samples; real scans have stamps, tables, skew, photos and mixed languages. A missed field can create false confidence</td>
+<td>Keep deterministic checks and show unreadable documents as "perlu OCR", never guess; benchmark 10–20 real broker documents; parser hardening; allow human review and broker override</td>
+<td>Field error rate on real documents; false positives above 1 in 10 shipments</td>
+</tr>
+<tr>
+<td><strong>Competition eligibility and team requirement</strong></td>
+<td>High</td>
+<td>The event targets international students in China; the team must include international students and the team-size rule is conflicting. No roster exists in this plan</td>
+<td>Confirm with the organiser immediately; recruit qualifying members; prepare a compliant roster and evidence; keep the business plan valid independent of competition outcome</td>
+<td>No organiser reply; roster still incomplete at submission</td>
+</tr>
+<tr>
+<td><strong>Long sales cycle and low willingness to pay</strong></td>
+<td>High</td>
+<td>Brokers and importers are conservative, trust takes time, and the fee range is untested</td>
+<td>Free 2–3 shipment pilot with defined success criteria and short interview; flat fee; broker referral; stop after 20 qualified conversations if conversion is below one partner or stated WTP below $100</td>
+<td>Few interview replies; WTP below $100; pilot dragged beyond two weeks</td>
+</tr>
+<tr>
+<td><strong>Incumbent expansion (JARVIS, Fr8co or others)</strong></td>
+<td>Medium</td>
+<td>Incumbents have customers, deeper customs functionality and can add a buyer-side link</td>
+<td>Focus on buyer-side niche depth, broker partnerships and evidence; avoid accuracy-claim competition; move fast on pilot data</td>
+<td>Incumbent announces a buyer-facing pre-check</td>
+</tr>
+<tr>
+<td><strong>Regulatory change and rule maintenance</strong></td>
+<td>Medium</td>
+<td>LARTAS, halal, BPOM and tariff rules change; unseen changes erode rule accuracy</td>
+<td>Record source and version per rule; assign owner; periodic review; treat <code>unverified</code> as the default for new rules</td>
+<td>New Permendag or ministry circular; broker reports changed requirements</td>
+</tr>
+<tr>
+<td><strong>Single corridor and niche concentration</strong></td>
+<td>Medium</td>
+<td>The plan depends on China → Indonesia cosmetics/skincare; a collapse in that niche stalls growth</td>
+<td>Prove the beachhead first; the rule engine and audit can extend to adjacent regulated categories and corridors after validation</td>
+<td>Pilot demand concentrated in one partner or one SKU</td>
+</tr>
+<tr>
+<td><strong>Key-person and student-team continuity</strong></td>
+<td>Medium</td>
+<td>A student team may face exams, visas and turnover; the founder currently holds most context</td>
+<td>Document SOPs (<code>docs/plan/workflow.md</code>), keep the stack simple, recruit at least three roles, record decisions in the repository</td>
+<td>Unanswered leads; missed pilot dates; single person on all workstreams</td>
+</tr>
+<tr>
+<td><strong>Claims and liability perception</strong></td>
+<td>Medium</td>
+<td>Being mistaken for a customs broker, legal adviser or "AI accuracy" vendor creates legal and trust risk</td>
+<td>Clear disclaimers in the report and plan; no filing, no custody; human final review; partner with licensed PPJK; no unverified accuracy numbers</td>
+<td>Partner asks whether Boxbridge files or advises; regulator/legal query</td>
+</tr>
+<tr>
+<td><strong>Deployment and hosting not yet verified</strong></td>
+<td>Medium</td>
+<td>Docker/PaaS configs exist but were not built or run; the app is local-only</td>
+<td>Verify container and hosted deployment before pilots; treat untested configs as drafts</td>
+<td>Deployment failure during pilot setup</td>
+</tr>
+</tbody></table>
+<p><strong>Go / no-go gates.</strong> Proceed to paid scale only if: (1) at least 2 real shipments are processed and at least 1 real discrepancy is confirmed useful by a partner; (2) at least one partner states willingness to pay at or above $100 per shipment; (3) the first rule set is broker-verified through the audited workflow; and (4) the security prerequisites in Section 8.3 are met. If any gate fails, revise the niche, pricing or workflow before spending on growth.</p>
+<h2 id="app-a" class="appendix">Appendix A — Financial Model Output</h2>
+<p>Generated by <code>docs/plan/model.py</code> → <code>docs/plan/model.json</code> on 27 December 2026. All figures are planning assumptions, not results or commitments. The model's check (<code>python -X utf8 docs/plan/model.py --check</code>) passed with exit code 0 and confirmed that the headline figures appear in this plan.</p>
+<h3 id="a-1-conservative-scenario-150-fee">A.1 Conservative scenario ($150 fee)</h3>
+<p><strong>Volume, revenue and cost of revenue</strong></p>
+<table class="wide">
+<thead><tr>
+<th class="num">Year</th>
+<th class="num">Partners</th>
+<th class="num">Shipments / partner / month</th>
+<th class="num">Shipments</th>
+<th class="num">Fee ($)</th>
+<th class="num">Revenue ($)</th>
+<th class="num">Cost of revenue ($)</th>
+<th class="num">Gross margin</th>
+</tr></thead><tbody>
+<tr>
+<td class="num">1</td>
+<td class="num">1</td>
+<td class="num">4</td>
+<td class="num">48</td>
+<td class="num">150</td>
+<td class="num">7,200</td>
+<td class="num">1,464</td>
+<td class="num">79.7%</td>
+</tr>
+<tr>
+<td class="num">2</td>
+<td class="num">4</td>
+<td class="num">6</td>
+<td class="num">288</td>
+<td class="num">150</td>
+<td class="num">43,200</td>
+<td class="num">8,784</td>
+<td class="num">79.7%</td>
+</tr>
+<tr>
+<td class="num">3</td>
+<td class="num">10</td>
+<td class="num">8</td>
+<td class="num">960</td>
+<td class="num">150</td>
+<td class="num">144,000</td>
+<td class="num">29,280</td>
+<td class="num">79.7%</td>
+</tr>
+</tbody></table>
+<p><strong>Operating expense and EBITDA</strong></p>
+<table>
+<thead><tr>
+<th class="num">Year</th>
+<th class="num">Payroll ($)</th>
+<th class="num">GTM ($)</th>
+<th class="num">Tools ($)</th>
+<th class="num">G&amp;A ($)</th>
+<th class="num">Opex ($)</th>
+<th class="num">EBITDA ($)</th>
+</tr></thead><tbody>
+<tr>
+<td class="num">1</td>
+<td class="num">12,000</td>
+<td class="num">2,000</td>
+<td class="num">1,000</td>
+<td class="num">1,000</td>
+<td class="num">16,000</td>
+<td class="num">-10,264</td>
+</tr>
+<tr>
+<td class="num">2</td>
+<td class="num">24,000</td>
+<td class="num">5,000</td>
+<td class="num">2,000</td>
+<td class="num">2,000</td>
+<td class="num">33,000</td>
+<td class="num">1,416</td>
+</tr>
+<tr>
+<td class="num">3</td>
+<td class="num">48,000</td>
+<td class="num">10,000</td>
+<td class="num">3,000</td>
+<td class="num">3,000</td>
+<td class="num">64,000</td>
+<td class="num">50,720</td>
+</tr>
+</tbody></table>
+<h3 id="a-2-base-scenario-200-fee">A.2 Base scenario ($200 fee)</h3>
+<p><strong>Volume, revenue and cost of revenue</strong></p>
+<table class="wide">
+<thead><tr>
+<th class="num">Year</th>
+<th class="num">Partners</th>
+<th class="num">Shipments / partner / month</th>
+<th class="num">Shipments</th>
+<th class="num">Fee ($)</th>
+<th class="num">Revenue ($)</th>
+<th class="num">Cost of revenue ($)</th>
+<th class="num">Gross margin</th>
+</tr></thead><tbody>
+<tr>
+<td class="num">1</td>
+<td class="num">3</td>
+<td class="num">8</td>
+<td class="num">288</td>
+<td class="num">200</td>
+<td class="num">57,600</td>
+<td class="num">10,944</td>
+<td class="num">81.0%</td>
+</tr>
+<tr>
+<td class="num">2</td>
+<td class="num">12</td>
+<td class="num">12</td>
+<td class="num">1,728</td>
+<td class="num">200</td>
+<td class="num">345,600</td>
+<td class="num">65,664</td>
+<td class="num">81.0%</td>
+</tr>
+<tr>
+<td class="num">3</td>
+<td class="num">30</td>
+<td class="num">18</td>
+<td class="num">6,480</td>
+<td class="num">200</td>
+<td class="num">1,296,000</td>
+<td class="num">246,240</td>
+<td class="num">81.0%</td>
+</tr>
+</tbody></table>
+<p><strong>Operating expense and EBITDA</strong></p>
+<table>
+<thead><tr>
+<th class="num">Year</th>
+<th class="num">Payroll ($)</th>
+<th class="num">GTM ($)</th>
+<th class="num">Tools ($)</th>
+<th class="num">G&amp;A ($)</th>
+<th class="num">Opex ($)</th>
+<th class="num">EBITDA ($)</th>
+</tr></thead><tbody>
+<tr>
+<td class="num">1</td>
+<td class="num">30,000</td>
+<td class="num">6,000</td>
+<td class="num">3,000</td>
+<td class="num">5,000</td>
+<td class="num">44,000</td>
+<td class="num">2,656</td>
+</tr>
+<tr>
+<td class="num">2</td>
+<td class="num">96,000</td>
+<td class="num">25,000</td>
+<td class="num">6,000</td>
+<td class="num">12,000</td>
+<td class="num">139,000</td>
+<td class="num">140,936</td>
+</tr>
+<tr>
+<td class="num">3</td>
+<td class="num">240,000</td>
+<td class="num">70,000</td>
+<td class="num">15,000</td>
+<td class="num">30,000</td>
+<td class="num">355,000</td>
+<td class="num">694,760</td>
+</tr>
+</tbody></table>
+<h3 id="a-3-stretch-scenario-250-fee">A.3 Stretch scenario ($250 fee)</h3>
+<p><strong>Volume, revenue and cost of revenue</strong></p>
+<table class="wide">
+<thead><tr>
+<th class="num">Year</th>
+<th class="num">Partners</th>
+<th class="num">Shipments / partner / month</th>
+<th class="num">Shipments</th>
+<th class="num">Fee ($)</th>
+<th class="num">Revenue ($)</th>
+<th class="num">Cost of revenue ($)</th>
+<th class="num">Gross margin</th>
+</tr></thead><tbody>
+<tr>
+<td class="num">1</td>
+<td class="num">5</td>
+<td class="num">10</td>
+<td class="num">600</td>
+<td class="num">250</td>
+<td class="num">150,000</td>
+<td class="num">27,300</td>
+<td class="num">81.8%</td>
+</tr>
+<tr>
+<td class="num">2</td>
+<td class="num">25</td>
+<td class="num">18</td>
+<td class="num">5,400</td>
+<td class="num">250</td>
+<td class="num">1,350,000</td>
+<td class="num">245,700</td>
+<td class="num">81.8%</td>
+</tr>
+<tr>
+<td class="num">3</td>
+<td class="num">60</td>
+<td class="num">24</td>
+<td class="num">17,280</td>
+<td class="num">250</td>
+<td class="num">4,320,000</td>
+<td class="num">786,240</td>
+<td class="num">81.8%</td>
+</tr>
+</tbody></table>
+<p><strong>Operating expense and EBITDA</strong></p>
+<table>
+<thead><tr>
+<th class="num">Year</th>
+<th class="num">Payroll ($)</th>
+<th class="num">GTM ($)</th>
+<th class="num">Tools ($)</th>
+<th class="num">G&amp;A ($)</th>
+<th class="num">Opex ($)</th>
+<th class="num">EBITDA ($)</th>
+</tr></thead><tbody>
+<tr>
+<td class="num">1</td>
+<td class="num">40,000</td>
+<td class="num">12,000</td>
+<td class="num">4,000</td>
+<td class="num">6,000</td>
+<td class="num">62,000</td>
+<td class="num">60,700</td>
+</tr>
+<tr>
+<td class="num">2</td>
+<td class="num">180,000</td>
+<td class="num">60,000</td>
+<td class="num">12,000</td>
+<td class="num">20,000</td>
+<td class="num">272,000</td>
+<td class="num">832,300</td>
+</tr>
+<tr>
+<td class="num">3</td>
+<td class="num">420,000</td>
+<td class="num">160,000</td>
+<td class="num">25,000</td>
+<td class="num">45,000</td>
+<td class="num">650,000</td>
+<td class="num">2,883,760</td>
+</tr>
+</tbody></table>
+<h3 id="a-4-funding-ask-and-use-of-funds">A.4 Funding ask and use of funds</h3>
+<table>
+<thead><tr>
+<th>Item</th>
+<th class="num">Amount</th>
+<th class="num">Share</th>
+</tr></thead><tbody>
+<tr>
+<td>Product, security and OCR</td>
+<td class="num">$17,500</td>
+<td class="num">35%</td>
+</tr>
+<tr>
+<td>Pilot operations and data</td>
+<td class="num">$10,000</td>
+<td class="num">20%</td>
+</tr>
+<tr>
+<td>Go-to-market</td>
+<td class="num">$10,000</td>
+<td class="num">20%</td>
+</tr>
+<tr>
+<td>Compliance, legal and broker advisory</td>
+<td class="num">$7,500</td>
+<td class="num">15%</td>
+</tr>
+<tr>
+<td>Reserve</td>
+<td class="num">$5,000</td>
+<td class="num">10%</td>
+</tr>
+<tr>
+<td><strong>Total ask</strong></td>
+<td class="num"><strong>$50,000</strong></td>
+<td class="num"><strong>100%</strong></td>
+</tr>
+</tbody></table>
+<p>Status in <code>model.json</code>: "indicative post-competition pre-seed; not raised, not a commitment".</p>
+<h3 id="a-5-model-method-and-exclusions">A.5 Model method and exclusions</h3>
+<ul><li>Shipments = partners × shipments per partner per month × 12.</li><li>Revenue = shipments × fee.</li><li>Cost of revenue = 15% partner revenue share × revenue + $8 × shipments.</li><li>Opex = payroll + GTM + tools + G&amp;A.</li><li>EBITDA = revenue − cost of revenue − opex.</li><li>Excluded: taxes, depreciation, amortisation, working capital, cash timing, customer acquisition cost, churn, payment collection, headcount plan, financing costs and valuation.</li><li>Model assertions: three years per scenario, non-negative revenue, use of funds sums to the ask, and the business plan contains all headline scenario figures.</li></ul>
+<h2 id="app-b" class="appendix">Appendix B — Data Provenance, Unverified Claims and Open Questions</h2>
+<h3 id="b-1-evidence-tiers-used-in-this-plan">B.1 Evidence tiers used in this plan</h3>
+<table>
+<thead><tr>
+<th>Tier</th>
+<th>What was done for version 0.2 (27 December 2026)</th>
+<th>Where it is used</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Verified in the repository during preparation</strong></td>
+<td>Inspected <code>app/</code>, <code>docs/</code>, <code>README.md</code>; ran <code>python -X utf8 app/test_smoke.py</code> (exit 0), <code>python -X utf8 app/test_rules.py</code> (exit 0) and <code>python -X utf8 docs/plan/model.py --check</code> (exit 0, <code>PLAN FIGURES OK</code>); confirmed <code>Boxbridge-Pitch-Deck-v2.pdf</code> is 14 pages, the ROI calculator file exists, and eight screenshots exist</td>
+<td>Sections 1, 3, 4, 9, Appendix A</td>
+</tr>
+<tr>
+<td><strong>Documented in internal notes, not independently re-verified for this version</strong></td>
+<td>Competitor capabilities and vendor claims (<code>docs/research/competitors.md</code>, compiled 26 December 2026); Indonesian import compliance notes (<code>docs/research/indonesia-import-compliance.md</code>, 26 December 2026); competition site quotes and rubric (<code>docs/competition/</code>, 26–27 December 2026); OCR benchmark (<code>docs/research/ocr-benchmark-2026-12-27.md</code>)</td>
+<td>Sections 2, 3.3, 6, 10, 11, 12</td>
+</tr>
+<tr>
+<td><strong>Planning assumption</strong></td>
+<td>Fee, partner counts, shipments per partner, payroll, GTM, tools, G&amp;A, partner share, $8 infrastructure cost, $50,000 ask and its allocation; the "18 months of runway" description inherited from v0.1; ROI calculator defaults</td>
+<td>Sections 5, 9, Appendix A</td>
+</tr>
+<tr>
+<td><strong>Not measured / open</strong></td>
+<td>Real pilot shipments and audit minutes; real-document OCR accuracy; broker verification of rules; willingness to pay; partner LOIs; team roster and competition eligibility; deployment on Docker/Render</td>
+<td>Sections 4, 7, 8, 10, 11, 12, B.4</td>
+</tr>
+</tbody></table>
+<h3 id="b-2-claims-deliberately-excluded">B.2 Claims deliberately excluded</h3>
+<p>The original pitch deck contains the following figures. Their primary sources are not in this repository and they were not verified for this plan, so <strong>they are not used</strong> in the text, model or scenarios:</p>
+<ul><li>"74%" of businesses affected by supply-chain compliance rules (attributed in the deck to Thomson Reuters Institute, 2024 Global Trade Report).</li><li>"$6.5B" annual digital bill-of-lading savings (attributed in the deck to McKinsey &amp; Company, 2022).</li><li>"$2,478" peak 14-day port demurrage fine (attributed in the deck to Container xChange, 2023).</li><li>"17.4%" trade-cost reduction for lower-middle-income countries (attributed in the deck to OECD Trade Facilitation Indicators).</li></ul>
+<p>Vendor claims in the competitor notes (for example, "99.4% accuracy", "30+ forwarders", "10,000+ documents/month", "3 staff handle 1,200 filings/month") are the vendors' own claims, not audited. Vendor claims about HS data coverage (11,545 codes from API Indonesia; 11,702 rows from EximPedia) are also not independently verified. The competition-site quotes and the 5 MB file limit were extracted from the site's public front-end code, not from written organiser documentation.</p>
+<h3 id="b-3-reconciliation-notes-figures-that-must-not-be-confused">B.3 Reconciliation notes — figures that must not be confused</h3>
+<table>
+<thead><tr>
+<th>Figure</th>
+<th>Where it appears</th>
+<th>Correct interpretation</th>
+</tr></thead><tbody>
+<tr>
+<td>97.1% OCR field accuracy</td>
+<td>Synthetic benchmark, Section 3.3</td>
+<td>33/34 fields on 6 generated clean documents; <strong>not</strong> a real-document accuracy claim</td>
+</tr>
+<tr>
+<td>"45 → 12 minutes", WTP $200, "PPJK Contoh (demo)"</td>
+<td>Demo seed in the app</td>
+<td>Synthetic demo fixture; the dashboard totals include demo rows. <strong>Not traction</strong></td>
+</tr>
+<tr>
+<td>"45 hr → 12 hr, $192/month net benefit"</td>
+<td>ROI calculator defaults</td>
+<td>Illustrative calculator defaults, not measured values. The default unit is hours; switch to minutes for realistic planning</td>
+</tr>
+<tr>
+<td>288 shipments / $57,600 / $2,656</td>
+<td>Base scenario Year 1</td>
+<td>Planning assumption, not a forecast or target commitment</td>
+</tr>
+<tr>
+<td>11,545 or 11,702 HS codes</td>
+<td>Competitor/data research</td>
+<td>Vendor claims; neither dataset is integrated. Application contains 12 unverified example rules</td>
+</tr>
+<tr>
+<td>"Read-only report"</td>
+<td>Product description</td>
+<td>True in the UI; at the API level the report response still exposes the upload token (S-1) and upload responses include tokens (S-2)</td>
+</tr>
+<tr>
+<td>"18 months of runway"</td>
+<td>Draft v0.1 text</td>
+<td>Not produced by <code>model.py</code>; no cash-flow model exists</td>
+</tr>
+<tr>
+<td>"7/7 documents" clean demo shipment</td>
+<td>Demo seed and screenshot</td>
+<td>Synthetic demo data; no real shipment has been processed</td>
+</tr>
+<tr>
+<td>14-page pitch deck v2</td>
+<td><code>docs/submission/Boxbridge-Pitch-Deck-v2.pdf</code></td>
+<td>A submission asset exists; it is not evidence of traction</td>
+</tr>
+</tbody></table>
+<h3 id="b-4-open-questions-for-the-founder">B.4 Open questions for the founder</h3>
+<ol><li><strong>Eligibility, team rule and deadline.</strong> What did the organiser confirm in writing about eligibility, team size (1–10 vs 3–10), the required international student and the real submission deadline (early January 2027 vs 15 December 2026)?</li><li><strong>Roster.</strong> Who are the actual team members, roles and backgrounds, and does the roster include a qualifying international student?</li><li><strong>First 10 targets.</strong> Which specific brokers/importers will be contacted in the next seven days, and who owns follow-up? Contacts stay outside the public repository.</li><li><strong>Baseline.</strong> What is the real manual audit time for one shipment? It must be measured in the pilot and recorded with its source in <code>pilot-metrics.csv</code>.</li><li><strong>Willingness to pay.</strong> Does any partner state at least $100 per shipment, and where inside the $150–$400 range does it land?</li><li><strong>Rule validation.</strong> Which broker will verify the first rule set, starting with HS <code>3304.99.00</code> for skincare, and what corrections do they make?</li><li><strong>Real-document benchmark.</strong> Which 10–20 real broker documents (anonymised, with permission) will be used to measure field accuracy and OCR speed?</li><li><strong>Data handling.</strong> Before any real document is uploaded, what is the agreed retention, anonymisation and access procedure, and who is responsible?</li><li><strong>Deployment.</strong> Which host will run the first pilot outside a local machine, and can Docker/Render configuration be verified there?</li><li><strong>Market sizing.</strong> Should a bottom-up estimate be produced from cited import statistics (HS chapter 33 and related), or is the current evidence-first approach preferred for the next submission?</li><li><strong>ROI calculator defaults.</strong> Should the default time unit be changed from hours to minutes, and which default values are defensible to show judges?</li><li><strong>Ask.</strong> Is the $50,000 pre-seed being raised now, or is it carried as an indicative plan until pilot data exists?</li></ol>
+<h2 id="app-c" class="appendix">Appendix C — Sources, Reference Index and Glossary</h2>
+<h3 id="c-1-internal-sources">C.1 Internal sources</h3>
+<table>
+<thead><tr>
+<th>Source in repository</th>
+<th>What it supports in this plan</th>
+</tr></thead><tbody>
+<tr>
+<td><code>docs/plan/business-plan.md</code></td>
+<td>This document (master version 0.2); supersedes draft v0.1</td>
+</tr>
+<tr>
+<td><code>docs/plan/model.py</code>, <code>docs/plan/model.json</code></td>
+<td>All financial scenario tables, unit economics assumptions, funding ask and use of funds</td>
+</tr>
+<tr>
+<td><code>README.md</code>, <code>app/README.md</code></td>
+<td>Product capabilities, endpoints, CLIs, tests, limitations</td>
+</tr>
+<tr>
+<td><code>docs/plan/architecture.md</code></td>
+<td>Current MVP design, audit v2, review flow, rule verification, demo seed, target architecture</td>
+</tr>
+<tr>
+<td><code>docs/plan/api-reference.md</code>, <code>docs/plan/security.md</code>, <code>docs/plan/deployment.md</code></td>
+<td>Endpoint behaviour, security gaps S-1/S-2, untested deployment assets</td>
+</tr>
+<tr>
+<td><code>docs/plan/roadmap.md</code>, <code>docs/plan/workflow.md</code></td>
+<td>Status, decisions, operating workflow, open risks</td>
+</tr>
+<tr>
+<td><code>docs/plan/pilot-offer.md</code>, <code>docs/plan/pilot-kit/</code></td>
+<td>Pilot offer, seven-day flow, broker interview, outreach messages, LOI template, lead tracker, evidence map</td>
+</tr>
+<tr>
+<td><code>docs/plan/pilot-metrics.csv</code></td>
+<td>Pilot metric schema; currently contains one example row only</td>
+</tr>
+<tr>
+<td><code>docs/research/competitors.md</code></td>
+<td>Competitor descriptions and positioning (compiled 26 December 2026)</td>
+</tr>
+<tr>
+<td><code>docs/research/indonesia-import-compliance.md</code></td>
+<td>Import process, permits, regulatory sources and open questions (26 December 2026)</td>
+</tr>
+<tr>
+<td><code>docs/research/ocr-benchmark-2026-12-27.md</code></td>
+<td>Synthetic OCR benchmark method, results and limitations</td>
+</tr>
+<tr>
+<td><code>docs/research/tools-and-stack.md</code></td>
+<td>Tooling and stack options considered</td>
+</tr>
+<tr>
+<td><code>docs/competition/overview.md</code>, <code>track-3.md</code>, <code>rubric-and-schedule.md</code>, <code>deck-extract.md</code></td>
+<td>Competition format, Track 3 scope, 100-point rubric, stage dates, pitch deck content</td>
+</tr>
+<tr>
+<td><code>docs/competition/site-verification-2026-12-27.md</code></td>
+<td>Organiser-site quotes, team rules, deadline contradiction, 5 MB file limit</td>
+</tr>
+<tr>
+<td><code>docs/submission/roi-calculator.html</code>, <code>docs/submission/assets/</code></td>
+<td>ROI calculator and eight UI screenshots</td>
+</tr>
+<tr>
+<td><code>docs/submission/Boxbridge-Pitch-Deck-v2.pdf</code></td>
+<td>Pitch deck v2 (14 pages), a separate submission asset</td>
+</tr>
+<tr>
+<td><code>app/seed_assets/invoice_scan_demo.pdf</code>, <code>app/make_seed_assets.py</code></td>
+<td>Image-only scanned invoice used by the demo seed</td>
+</tr>
+</tbody></table>
+<h3 id="c-2-external-sources-recorded-in-internal-notes">C.2 External sources recorded in internal notes</h3>
+<p>The following were recorded in the internal research and competition notes on 26–27 December 2026. They were <strong>not re-fetched</strong> for this version; vendor claims are the vendors' own and regulatory notes require broker verification before use.</p>
+<ul><li>Jarvis: <code>https://jar-vis.com/en</code> (competitor notes).</li><li>Fr8co: <code>https://fr8co.ai</code> (competitor notes).</li><li>DeltaSoft: <code>https://deltasoft.id/solusi/ppjk-customs-broker</code>; bzone: <code>https://bzone.id/en/bzone-engine</code> (competitor notes).</li><li>Trademo: <code>https://trademo.com/global-trade-management</code>; API Indonesia: <code>https://apiindonesia.id/en/produk/hs</code>; EximPedia: <code>https://eximpedia.pro/en</code> (competitor notes).</li><li>Indonesia import compliance context: <code>https://www.trade.gov/country-commercial-guides/indonesia-prohibited-and-restricted-imports</code>, <code>https://insw.go.id/</code>, <code>https://beacukai.go.id/btki-dan-tarif</code> (compliance notes).</li><li>Competition: <code>https://hiyepsupabase.netlify.app/#/competition</code>, <code>https://www.hiyep.cn/#/competition</code>; contact <code>cnhiyep@163.com</code> and <code>+86 17816890686</code> (competition notes).</li><li>Pitch-deck citations (not used in this plan until verified): Thomson Reuters Institute 2024 Global Trade Report; McKinsey &amp; Company 2022; Container xChange 2023 Demurrage &amp; Detention Report; OECD Trade Facilitation Indicators; Hummels &amp; Schaur 2013.</li></ul>
+<h3 id="c-3-glossary">C.3 Glossary</h3>
+<table>
+<thead><tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr></thead><tbody>
+<tr>
+<td>AHTN / BTKI</td>
+<td>ASEAN Harmonised Tariff Nomenclature / Indonesian Customs Tariff Book (BTKI 2022 is the referenced edition)</td>
+</tr>
+<tr>
+<td>API-U / API-P</td>
+<td>Importer Identification Number for general importers (API-U) or own-use importers (API-P)</td>
+</tr>
+<tr>
+<td>BPOM-NA / BPOM-ML</td>
+<td>BPOM notification (cosmetics) / BPOM distribution permit (processed food)</td>
+</tr>
+<tr>
+<td>CEISA 4.0</td>
+<td>Indonesian customs IT system used for declarations such as PIB/PEB</td>
+</tr>
+<tr>
+<td>Clean Dispatch</td>
+<td>Boxbridge gate: all required documents received and no error-level audit finding before dispatch is allowed</td>
+</tr>
+<tr>
+<td>GB18030</td>
+<td>Chinese character encoding handled when decoding Mandarin text files</td>
+</tr>
+<tr>
+<td>HS code</td>
+<td>Harmonised System product classification code (8 digits in Indonesia)</td>
+</tr>
+<tr>
+<td>INSW</td>
+<td>Indonesia National Single Window</td>
+</tr>
+<tr>
+<td>LARTAS</td>
+<td>Prohibited and restricted goods list requiring import approval</td>
+</tr>
+<tr>
+<td>LOI</td>
+<td>Letter of Intent; in this plan, a non-binding pilot collaboration letter</td>
+</tr>
+<tr>
+<td>Magic link</td>
+<td>Login-free upload URL sent to the factory for a specific shipment</td>
+</tr>
+<tr>
+<td>OCR</td>
+<td>Optical character recognition; here local RapidOCR on scanned PDFs and images</td>
+</tr>
+<tr>
+<td>PIB / PEB</td>
+<td>Customs import declaration / export declaration</td>
+</tr>
+<tr>
+<td>PPJK</td>
+<td>Licensed Indonesian customs broker / customs clearance service provider</td>
+</tr>
+<tr>
+<td>SKU</td>
+<td>Stock-keeping unit; BPOM notification is per SKU for cosmetics</td>
+</tr>
+<tr>
+<td>WTP</td>
+<td>Willingness to pay, recorded in USD per shipment during the pilot</td>
+</tr>
+</tbody></table>
+<hr>
+<p><em>Boxbridge Business Plan v0.2 — 27 December 2026. Prepared from repository evidence; contains placeholders and planning assumptions. No customer data, credentials or personal data. This document is not legal, tax or customs advice.</em></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxbridge — Pitch Deck v2 — HIYEP 2026 Track 3</title>
+<style>
+:root{
+  --bg:#0b1410; --bg-2:#0e1a14; --panel:#101e17; --panel-2:#14261c;
+  --line:rgba(232,240,236,.14); --line-strong:rgba(232,240,236,.26);
+  --ink:#f2f7f3; --soft:#d6e2da; --muted:#a9b9ae; --faint:#7f9487;
+  --green:#22c55e; --green-2:#4ade80; --green-deep:#103a22;
+  --warm:#f5b84b; --warm-soft:#fde4b3; --red:#fb7185;
+  --sans:"Segoe UI","Microsoft YaHei",Arial,sans-serif;
+  --mono:Consolas,"Cascadia Mono","Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#050a07;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.deck{display:flex;flex-direction:column;align-items:center;gap:24px;padding:24px 0 42px}
+.slide{position:relative;width:13.333in;height:7.5in;flex:0 0 auto;overflow:hidden;background:
+  radial-gradient(circle at 88% -8%,rgba(34,197,94,.17),transparent 34%),
+  radial-gradient(circle at 4% 106%,rgba(245,184,75,.075),transparent 26%),
+  linear-gradient(135deg,#0b1410 0%,#0d1913 55%,#09110d 100%);
+  box-shadow:0 22px 55px rgba(0,0,0,.42);isolation:isolate}
+.slide::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.42;background-image:
+  linear-gradient(rgba(232,240,236,.04) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(232,240,236,.04) 1px,transparent 1px);
+  background-size:64px 64px;
+  -webkit-mask-image:linear-gradient(110deg,rgba(0,0,0,.85),transparent 62%);
+  mask-image:linear-gradient(110deg,rgba(0,0,0,.85),transparent 62%)}
+.slide::after{content:"";position:absolute;right:-150px;bottom:-210px;width:560px;height:560px;border-radius:50%;border:1px solid rgba(34,197,94,.12);z-index:0;pointer-events:none}
+.slide-inner{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;padding:0 56px}
+.topbar{height:58px;flex:0 0 58px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.brand-small{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.brand-small svg{width:29px;height:29px;display:block}
+.brand-small b,.cover h1 span{color:var(--green)}
+.section-label{font-size:13px;line-height:1;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.content{flex:1;min-height:0;padding:20px 0 10px;display:flex;flex-direction:column}
+.footer{height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);font-size:13px;color:var(--muted);letter-spacing:.015em}
+.slide-num{font-family:var(--mono);font-size:14px;color:var(--soft);letter-spacing:.08em}
+.kicker{font-size:14px;line-height:1.2;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--green-2)}
+.eyebrow{font-size:14px;line-height:1.2;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--warm)}
+h1,h2,h3{font-weight:750;letter-spacing:-.035em}
+.page-title{font-size:46px;line-height:1.04;letter-spacing:-.04em;max-width:1140px;margin-top:7px}
+.page-head{margin-bottom:14px}
+.sub{font-size:22px;line-height:1.32;color:var(--muted);margin-top:9px;max-width:1080px}
+.source{margin-top:auto;padding-top:8px;font-size:12.5px;line-height:1.35;color:rgba(214,226,218,.58);letter-spacing:.01em}
+.source a{color:inherit}
+.tag{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;border:1px solid var(--line-strong);background:rgba(255,255,255,.035);font-size:15px;line-height:1.1;font-weight:650;color:var(--soft);white-space:nowrap}
+.tag.green{border-color:rgba(34,197,94,.42);background:rgba(34,197,94,.11);color:#bff5cf}
+.tag.warm{border-color:rgba(245,184,75,.42);background:rgba(245,184,75,.1);color:var(--warm-soft)}
+.tag.red{border-color:rgba(251,113,133,.4);background:rgba(251,113,133,.1);color:#ffc4ce}
+.tag-row{display:flex;flex-wrap:wrap;gap:10px}
+.panel{background:linear-gradient(160deg,rgba(20,38,28,.94),rgba(14,26,20,.94));border:1px solid var(--line);border-radius:18px}
+.warm-callout{border:1px solid rgba(245,184,75,.35);background:linear-gradient(90deg,rgba(245,184,75,.11),rgba(245,184,75,.045));border-radius:14px;padding:14px 18px;font-size:19px;line-height:1.35;color:var(--warm-soft)}
+.warm-callout b{color:#fff4da}
+
+/* 01 cover */
+.cover-content{flex:1;display:grid;grid-template-columns:1.36fr .78fr;align-items:center;gap:22px;padding:12px 0 6px}
+.cover-copy .kicker{margin-bottom:18px}
+.cover h1{font-size:112px;line-height:.9;letter-spacing:-.065em;margin-left:-6px}
+.cover-tag{font-size:35px;line-height:1.14;letter-spacing:-.025em;font-weight:650;margin-top:20px;max-width:720px;color:var(--ink)}
+.cover-corridor{font-size:24px;margin-top:18px;color:var(--soft);font-weight:600}
+.cover-corridor span{color:var(--warm-soft);font-weight:500}
+.cover .tag-row{margin-top:28px}
+.cover-visual{position:relative;height:470px;display:flex;align-items:center;justify-content:center}
+.cover-orbit{position:absolute;width:402px;height:402px;border-radius:50%;border:1px solid rgba(34,197,94,.28);background:radial-gradient(circle,rgba(34,197,94,.13) 0%,rgba(34,197,94,.035) 46%,transparent 70%)}
+.cover-orbit::before,.cover-orbit::after{content:"";position:absolute;border-radius:50%;border:1px dashed rgba(232,240,236,.13)}
+.cover-orbit::before{inset:35px}
+.cover-orbit::after{inset:82px;border-style:solid;border-color:rgba(232,240,236,.08)}
+.cover-logo{position:relative;z-index:2;width:230px;height:230px;display:flex;align-items:center;justify-content:center;border-radius:44px;background:linear-gradient(145deg,rgba(20,43,30,.94),rgba(8,19,13,.94));border:1px solid rgba(34,197,94,.32);box-shadow:0 26px 70px rgba(0,0,0,.42);transform:rotate(-2deg)}
+.cover-logo svg{width:180px;height:180px}
+.route-label{position:absolute;left:0;right:0;display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+.route-label::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 5px rgba(34,197,94,.14)}
+.route-label.top{top:0;justify-content:flex-start;padding-left:16px}
+.route-label.bottom{bottom:0;justify-content:flex-end;padding-right:16px}
+.route-label.bottom::before{background:var(--warm);box-shadow:0 0 0 5px rgba(245,184,75,.14)}
+.route-line{position:absolute;top:26px;bottom:26px;right:35px;width:1px;background:linear-gradient(var(--green),rgba(245,184,75,.8))}
+.cover-note{position:absolute;left:16px;bottom:74px;font-size:12px;color:var(--faint);letter-spacing:.04em}
+
+/* 02 problem */
+.problem-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:6px}
+.problem-card{padding:20px 20px 18px;min-height:272px;display:flex;flex-direction:column}
+.problem-card .num{font-family:var(--mono);font-size:13px;letter-spacing:.12em;color:var(--warm);margin-bottom:14px}
+.problem-card h3{font-size:26px;line-height:1.08;margin-bottom:10px}
+.problem-card p{font-size:21.5px;line-height:1.32;color:var(--soft)}
+.problem-card .mini-icon{margin-top:auto;padding-top:16px;color:rgba(34,197,94,.7);font-family:var(--mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.problem-bottom{margin-top:16px}
+.problem-bottom .warm-callout{font-size:18.5px}
+
+/* 03 positioning */
+.pos-grid{display:grid;grid-template-columns:1fr 72px 1fr;align-items:stretch;gap:0;margin-top:4px}
+.pos-card{padding:22px 24px;min-height:292px;display:flex;flex-direction:column}
+.pos-card.buyer{border-color:rgba(34,197,94,.44);background:linear-gradient(155deg,rgba(22,52,34,.96),rgba(12,27,19,.96));box-shadow:0 0 0 1px rgba(34,197,94,.08) inset}
+.pos-card h3{font-size:27px;line-height:1.08;margin:9px 0 12px}
+.pos-card p{font-size:20.5px;line-height:1.34;color:var(--soft)}
+.pos-card .tag-row{margin-top:auto;padding-top:16px}
+.pos-mid{display:flex;align-items:center;justify-content:center;position:relative}
+.pos-mid span{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bg);border:1px solid var(--line-strong);font-family:var(--mono);font-size:13px;letter-spacing:.06em;color:var(--green-2);z-index:2}
+.pos-mid::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,rgba(232,240,236,.2),rgba(34,197,94,.55),rgba(232,240,236,.2))}
+.pos-note{display:flex;align-items:center;gap:12px;margin-top:14px;padding:13px 17px;border-radius:13px;border:1px solid var(--line);background:rgba(255,255,255,.025);font-size:19px;line-height:1.32;color:var(--soft)}
+.pos-note b{color:var(--ink)}
+.pos-note .dot{width:9px;height:9px;border-radius:50%;background:var(--warm);flex:0 0 auto}
+
+/* shared */
+code{font-family:var(--mono);font-size:.86em;color:var(--soft);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.hl{color:var(--green-2)}
+.warm{color:var(--warm)}
+.dim{color:var(--muted)}
+
+/* 04 workflow */
+.flow-stack{display:flex;flex-direction:column;gap:11px;margin-top:2px}
+.flow-row{display:flex;gap:11px}
+.flow-card{flex:1;min-height:187px;padding:14px 16px 13px;display:flex;flex-direction:column}
+.step-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.step-num{font-family:var(--mono);font-size:13px;line-height:1;letter-spacing:.08em;color:var(--green-2)}
+.step-chip{font-family:var(--mono);font-size:10.5px;line-height:1;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 6px}
+.flow-card h3{font-size:22px;line-height:1.06;letter-spacing:-.025em;margin-bottom:6px}
+.flow-card p{font-size:19px;line-height:1.27;color:var(--soft)}
+.flow-card .cn{display:block;font-family:var(--sans);font-size:14.5px;line-height:1.25;color:var(--warm-soft);margin-top:4px;letter-spacing:.01em}
+
+/* 05 proof */
+.proof-grid{display:grid;grid-template-columns:repeat(3,376px);gap:20px;margin-top:2px}
+.proof-card{width:376px;padding:10px 10px 13px;display:flex;flex-direction:column}
+.shot{width:354px;height:231px;border-radius:11px;overflow:hidden;position:relative;border:1px solid var(--line-strong);background:#08100c;flex:0 0 auto}
+.shot img{position:absolute;max-width:none;height:auto;display:block}
+.shot-ocr img{width:354px;left:0;top:-122.9px}
+.shot-review img{width:354px;left:0;top:0}
+.shot-report img{width:455.2px;left:-50.6px;top:-41.1px}
+.proof-meta{padding:10px 4px 0;display:flex;flex-direction:column;gap:5px;flex:1}
+.proof-k{font-family:var(--mono);font-size:11.5px;line-height:1.1;letter-spacing:.1em;text-transform:uppercase;color:var(--green-2)}
+.proof-meta h3{font-size:21px;line-height:1.08;letter-spacing:-.02em}
+.proof-meta p{font-size:17.5px;line-height:1.28;color:var(--muted)}
+.proof-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;font-size:15px;line-height:1.25;color:var(--muted)}
+.proof-foot b{color:var(--warm-soft);font-weight:600}
+
+/* 06 tech */
+.tech-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:14px;margin-top:0}
+.stack{display:flex;flex-direction:column;gap:10px}
+.tech-card{padding:12px 17px;border-radius:14px}
+.tech-card h3{font-size:21px;line-height:1.05;letter-spacing:-.02em;margin-bottom:5px;display:flex;align-items:center;gap:8px}
+.tech-card h3 .idx{font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.07em;color:var(--green-2)}
+.tech-card p{font-size:18.5px;line-height:1.26;color:var(--soft)}
+.tech-card p + p{margin-top:4px}
+.checks-line{font-size:17.5px;line-height:1.34;color:var(--soft)}
+.checks-line b{color:var(--ink);font-weight:650}
+.bench{padding:15px 18px 14px;border-color:rgba(34,197,94,.36);background:linear-gradient(160deg,rgba(23,54,35,.95),rgba(11,25,17,.95));border-radius:16px}
+.bench-k{font-family:var(--mono);font-size:11px;line-height:1.2;letter-spacing:.1em;text-transform:uppercase;color:var(--green-2)}
+.bench-top{display:flex;align-items:flex-end;gap:14px;margin-top:8px}
+.big-num{font-size:63px;line-height:.82;letter-spacing:-.065em;font-weight:800;color:var(--green-2)}
+.bench-label{font-size:15.5px;line-height:1.23;color:var(--soft);padding-bottom:2px;max-width:190px}
+.bench-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}
+.stat{padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:rgba(0,0,0,.14)}
+.stat b{display:block;font-size:20px;line-height:1.1;color:var(--ink);letter-spacing:-.02em}
+.stat span{display:block;font-size:11.5px;color:var(--muted);line-height:1.2;margin-top:3px}
+.caveat{font-size:13.5px;line-height:1.3;color:var(--warm-soft);margin-top:9px}
+.ci-card{padding:12px 16px;border-radius:14px}
+.ci-card h3{font-size:20px;line-height:1.05;margin-bottom:5px}
+.ci-card p{font-size:17px;line-height:1.27;color:var(--soft)}
+.tech-strip{display:flex;gap:9px;margin-top:9px}
+.strip-item{flex:1;border:1px solid var(--line);border-radius:11px;padding:8px 11px;font-size:14.5px;line-height:1.25;color:var(--muted);background:rgba(255,255,255,.02)}
+.strip-item b{color:var(--soft);font-weight:650}
+
+/* 07 defensibility */
+.moat-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:2px}
+.moat-card{padding:16px 19px;min-height:146px;display:flex;gap:14px;align-items:flex-start}
+.moat-num{font-family:var(--mono);font-size:13px;line-height:1;color:var(--green-2);border:1px solid rgba(34,197,94,.34);border-radius:8px;padding:6px 7px;flex:0 0 auto;background:rgba(34,197,94,.07)}
+.moat-card h3{font-size:23.5px;line-height:1.06;letter-spacing:-.025em;margin-bottom:6px}
+.moat-card p{font-size:19px;line-height:1.29;color:var(--soft)}
+.moat-status{margin-top:11px;padding:13px 17px;border-radius:13px;border:1px solid rgba(245,184,75,.36);background:linear-gradient(90deg,rgba(245,184,75,.11),rgba(245,184,75,.04));display:flex;gap:11px;align-items:center;font-size:18px;line-height:1.3;color:var(--warm-soft)}
+.moat-status b{color:#fff3d9;font-weight:650}
+.moat-status .dot{width:9px;height:9px;border-radius:50%;background:var(--warm);flex:0 0 auto}
+
+/* 08 business model */
+.model-grid{display:grid;grid-template-columns:.89fr 1.11fr;gap:14px;margin-top:2px}
+.price-card{padding:20px 23px 17px;display:flex;flex-direction:column;border-color:rgba(34,197,94,.4);background:linear-gradient(155deg,rgba(22,52,34,.96),rgba(12,27,19,.96))}
+.price-k{font-family:var(--mono);font-size:12px;line-height:1.1;letter-spacing:.1em;text-transform:uppercase;color:var(--green-2)}
+.price-big{font-size:70px;line-height:.9;letter-spacing:-.06em;font-weight:800;color:var(--green-2);margin-top:8px}
+.price-big span{font-size:23px;letter-spacing:-.02em;color:var(--muted);font-weight:600}
+.price-sub{font-size:19px;line-height:1.28;color:var(--soft);margin-top:8px}
+.price-list{display:flex;flex-direction:column;gap:7px;margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
+.price-list .row{display:flex;justify-content:space-between;gap:12px;font-size:16.5px;line-height:1.22;color:var(--muted)}
+.price-list b{color:var(--ink);font-weight:650;text-align:right}
+.model-points{display:flex;flex-direction:column;gap:9px}
+.model-point{padding:11px 15px;display:flex;gap:11px;align-items:flex-start;flex:1}
+.model-point .num{font-family:var(--mono);font-size:13px;line-height:1.2;color:var(--warm);margin-top:2px;flex:0 0 auto}
+.model-point h3{font-size:20.5px;line-height:1.06;letter-spacing:-.02em;margin-bottom:4px}
+.model-point p{font-size:17.5px;line-height:1.26;color:var(--soft)}
+.pilot-banner{margin-top:11px;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:13px;border:1px solid rgba(245,184,75,.36);background:linear-gradient(90deg,rgba(245,184,75,.11),rgba(245,184,75,.04));font-size:18px;line-height:1.3;color:var(--warm-soft)}
+.pilot-banner b{color:#fff3d9;font-weight:650}
+.pilot-banner .tag{flex:0 0 auto}
+
+/* 09 go-to-market */
+.gtm-flow{display:grid;grid-template-columns:1fr 34px 1fr 34px 1fr 34px 1fr;align-items:stretch;margin-top:2px}
+.gtm-card{padding:15px 15px 13px;min-height:187px;display:flex;flex-direction:column}
+.gtm-k{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--green-2);margin-bottom:8px}
+.gtm-card h3{font-size:22.5px;line-height:1.05;margin-bottom:6px}
+.gtm-card p{font-size:17px;line-height:1.27;color:var(--soft)}
+.gtm-card p + p{margin-top:5px}
+.gtm-arrow{display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:22px;color:var(--green-2)}
+.kit-strip{display:grid;grid-template-columns:1.06fr .94fr;gap:13px;margin-top:11px}
+.kit-card,.plan-card{padding:12px 16px;border-radius:14px}
+.kit-card h3,.plan-card h3{font-size:19.5px;line-height:1.05;margin-bottom:6px}
+.kit-card p{font-size:16.5px;line-height:1.26;color:var(--soft)}
+.kit-card .tag-row{margin-top:7px;gap:6px}
+.kit-card .tag{font-size:12px;padding:5px 8px;font-weight:600}
+.plan-lines{display:flex;flex-direction:column;gap:5px}
+.plan-line{display:grid;grid-template-columns:60px 1fr;gap:8px;font-size:15.5px;line-height:1.25;color:var(--soft)}
+.plan-line b{font-family:var(--mono);font-size:11.5px;letter-spacing:.05em;color:var(--green-2);padding-top:2px}
+
+/* 10 traction */
+.trac-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:2px}
+.zero-panel{padding:15px 19px 14px;border-color:rgba(251,113,133,.36);background:linear-gradient(155deg,rgba(54,24,29,.64),rgba(16,27,20,.94));display:flex;flex-direction:column}
+.zero-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.zero-k{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#ffc4ce}
+.zeros{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.zero-stat b{display:block;font-size:54px;line-height:.85;font-weight:800;letter-spacing:-.055em;color:#ffd6dc}
+.zero-stat span{display:block;font-size:15px;line-height:1.2;color:var(--soft);margin-top:6px}
+.zero-note{font-size:16.5px;line-height:1.28;color:var(--soft);margin-top:11px}
+.built-panel{padding:14px 18px 13px;display:flex;flex-direction:column}
+.built-panel h3{font-size:20px;line-height:1.05;margin-bottom:7px}
+.tick-list{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px 11px}
+.tick-list li{font-size:14.5px;line-height:1.23;color:var(--soft);padding-left:17px;position:relative}
+.tick-list li::before{content:"";position:absolute;left:0;top:5px;width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(34,197,94,.12)}
+.built-note{margin-top:auto;padding-top:8px;font-size:13px;line-height:1.25;color:var(--muted)}
+.next-panel{margin-top:11px;padding:11px 16px 12px;border-radius:14px;border:1px solid rgba(245,184,75,.36);background:linear-gradient(90deg,rgba(245,184,75,.11),rgba(245,184,75,.04))}
+.next-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.next-head h3{font-size:19px;line-height:1.05;color:#fff3d9}
+.next-head span{font-size:13px;color:var(--warm)}
+.next-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.next-item{border-left:2px solid rgba(245,184,75,.62);padding-left:8px;font-size:14px;line-height:1.23;color:var(--warm-soft)}
+.next-item b{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;color:var(--warm);margin-bottom:2px}
+
+/* 11 financial scenarios */
+.fin-table{width:100%;border-collapse:separate;border-spacing:0 6px;margin-top:0}
+.fin-table th{font-size:12px;font-weight:700;letter-spacing:.075em;text-transform:uppercase;color:var(--muted);padding:0 9px 3px;text-align:right;white-space:nowrap}
+.fin-table th:first-child{text-align:left}
+.fin-table td{padding:10px 9px;background:rgba(16,30,23,.92);font-size:18.5px;line-height:1.14;text-align:right;color:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fin-table td:first-child{text-align:left;border-left:1px solid var(--line);border-radius:11px 0 0 11px;padding-left:13px;color:var(--ink);font-weight:650}
+.fin-table td:last-child{border-right:1px solid var(--line);border-radius:0 11px 11px 0;padding-right:13px}
+.fin-table tr.base td{background:rgba(22,52,34,.95);border-color:rgba(34,197,94,.38)}
+.scn-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--muted)}
+tr.base .scn-dot{background:var(--green)}
+tr.stretch .scn-dot{background:var(--warm)}
+.neg{color:#ffb3be!important}.pos{color:var(--green-2)!important}
+.fin-notes{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-top:7px}
+.fin-note{padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}
+.fin-note .lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--green-2);margin-bottom:4px}
+.fin-note p{font-size:15.5px;line-height:1.27;color:var(--soft)}
+.fin-assume{margin-top:8px;font-size:14px;line-height:1.28;color:var(--muted)}
+.fin-assume b{color:var(--warm-soft);font-weight:600}
+
+/* 12 roadmap */
+.road-top{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:2px}
+.road-card{padding:13px 16px 12px;min-height:211px;display:flex;flex-direction:column}
+.road-when{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.road-days{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--green-2);text-transform:uppercase}
+.road-num{font-family:var(--mono);font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 7px}
+.road-card h3{font-size:22px;line-height:1.05;margin-bottom:6px}
+.road-card p{font-size:16.5px;line-height:1.27;color:var(--soft)}
+.road-card .evidence{margin-top:auto;padding-top:8px;border-top:1px dashed var(--line);font-size:12.5px;line-height:1.26;color:var(--muted)}
+.road-card .evidence b{color:var(--warm-soft);font-weight:600}
+.road-bottom{display:grid;grid-template-columns:1.14fr .86fr;gap:12px;margin-top:11px}
+.road-wide{padding:12px 16px;border-radius:14px;display:flex;gap:14px;align-items:flex-start}
+.road-wide .when{font-family:var(--mono);font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--warm);min-width:82px;padding-top:3px}
+.road-wide h3{font-size:20px;line-height:1.05;margin-bottom:4px}
+.road-wide p{font-size:15.5px;line-height:1.26;color:var(--soft)}
+.road-wide .evidence{margin-top:5px;font-size:12px;line-height:1.2;color:var(--muted)}
+.road-wide .evidence b{color:var(--warm-soft);font-weight:600}
+
+/* 13 team */
+.team-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:13px;margin-top:1px}
+.roster{padding:11px 13px;display:flex;flex-direction:column;gap:6px}
+.role{display:flex;gap:11px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.02)}
+.role .slot{font-family:var(--mono);font-size:11px;color:var(--warm);border:1px solid rgba(245,184,75,.35);background:rgba(245,184,75,.07);border-radius:7px;padding:5px 6px;line-height:1;flex:0 0 auto}
+.role h3{font-size:16.5px;line-height:1.14;letter-spacing:-.01em;margin-bottom:2px;font-weight:650;color:var(--ink);font-family:var(--mono)}
+.role p{font-size:14px;line-height:1.24;color:var(--muted)}
+.right-stack{display:flex;flex-direction:column;gap:10px}
+.res-card{padding:12px 15px;border-radius:14px;flex:1}
+.res-card h3{font-size:19px;line-height:1.05;margin-bottom:6px}
+.res-list{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:4px 11px}
+.res-list li{font-size:14.5px;line-height:1.23;color:var(--soft);padding-left:15px;position:relative}
+.res-list li::before{content:"";position:absolute;left:0;top:5px;width:7px;height:7px;border-radius:50%;background:var(--green)}
+.res-card.missing{border-color:rgba(245,184,75,.3)}
+.res-card.missing li::before{background:var(--warm)}
+.team-rule{margin-top:9px;padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.025);font-size:15px;line-height:1.27;color:var(--soft)}
+.team-rule b{color:var(--warm-soft)}
+
+/* 14 ask */
+.ask-grid{display:grid;grid-template-columns:1.02fr .98fr;gap:13px;margin-top:1px}
+.ask-card{padding:15px 18px;border-radius:15px;display:flex;flex-direction:column}
+.ask-card h3{font-size:22px;line-height:1.05;margin:5px 0 7px}
+.ask-card p,.ask-card li{font-size:16px;line-height:1.28;color:var(--soft)}
+.ask-list{list-style:none;display:flex;flex-direction:column;gap:5px;margin-top:3px}
+.ask-list li{padding-left:15px;position:relative;font-size:15.5px}
+.ask-list li::before{content:"";position:absolute;left:0;top:6px;width:7px;height:7px;border-radius:50%;background:var(--green)}
+.fund-bar{display:flex;height:20px;border-radius:7px;overflow:hidden;border:1px solid var(--line-strong);margin:2px 0 10px}
+.fund-bar span{display:block;height:100%}
+.seg1{width:35%;background:#22c55e}.seg2{width:20%;background:#86efac}.seg3{width:20%;background:#f5b84b}.seg4{width:15%;background:#fbbf24}.seg5{width:10%;background:#9fb2a5}
+.fund-list{display:grid;grid-template-columns:1fr 1fr;gap:5px 13px}
+.fund-item{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding-bottom:4px;font-size:14px;line-height:1.2;color:var(--soft)}
+.fund-item b{font-family:var(--mono);font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap}
+.fund-item.full{grid-column:1/-1}
+.ask-note{font-size:12.5px;line-height:1.26;color:var(--muted);margin-top:8px}
+.closing{margin-top:10px;padding-top:11px;border-top:1px solid var(--line);display:flex;align-items:flex-end;justify-content:space-between;gap:18px}
+.closing-line{font-size:36px;line-height:1.03;letter-spacing:-.04em;font-weight:750;max-width:890px}
+.closing-line span{color:var(--green-2)}
+.closing-cn{text-align:right;font-size:14px;line-height:1.45;color:var(--warm-soft);white-space:nowrap}
+
+@page{size:13.333in 7.5in;margin:0}
+@media print{
+  html,body{width:13.333in;background:var(--bg)}
+  .deck{display:block;padding:0;gap:0}
+  .slide{box-shadow:none;margin:0;break-after:page;page-break-after:always}
+  .slide:last-child{break-after:auto;page-break-after:auto}
+}
+</style>
+</head>
+<body>
+<div class="deck">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="bb-logo" viewBox="0 0 64 64">
+  <path d="M10 26c4-10 14-16 22-16s18 6 22 16" fill="none" stroke="#e8f0ec" stroke-width="3"/>
+  <path d="M10 26v6M54 26v6M22 18v14M42 18v14M32 12v20" stroke="#e8f0ec" stroke-width="2.5" fill="none"/>
+  <path d="M30 12l2 20 2-20" fill="none" stroke="#22c55e" stroke-width="3"/>
+  <path d="M14 36l18-7 18 7-18 7z" fill="#22c55e" stroke="#e8f0ec" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M14 36v9l18 7 18-7v-9" fill="none" stroke="#e8f0ec" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M32 43v9" stroke="#e8f0ec" stroke-width="2.5"/>
+</symbol></svg>
+
+<!-- 01 COVER -->
+<section class="slide cover" id="slide-1">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">HIYEP 2026 · Track 3</span>
+    </header>
+    <div class="content cover-content">
+      <div class="cover-copy">
+        <div class="kicker">Pre-shipment compliance · China → Indonesia</div>
+        <h1>Box<span>bridge</span></h1>
+        <p class="cover-tag">Pre-shipment compliance audit for regulated imports.</p>
+        <p class="cover-corridor">China → Indonesia <span>· 中国 → 印度尼西亚</span></p>
+        <div class="tag-row">
+          <span class="tag green">Buyer-side audit</span>
+          <span class="tag">Broker-partnered</span>
+          <span class="tag warm">Zero custody</span>
+        </div>
+      </div>
+      <div class="cover-visual">
+        <div class="cover-orbit"></div>
+        <div class="route-line"></div>
+        <div class="route-label top">Factory floor · 工厂</div>
+        <div class="cover-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg></div>
+        <div class="route-label bottom">Warehouse door · 仓库</div>
+        <div class="cover-note">Working local MVP · EN / ID / 中文</div>
+      </div>
+    </div>
+    <footer class="footer"><span>Sail From Hangzhou 2026 · Track 3 — Cross-border Innovation Main Track</span><span class="slide-num">01 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 02 PROBLEM -->
+<section class="slide" id="slide-2">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">02 · Problem</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">The pre-shipment gap</div>
+        <h2 class="page-title">Regulated imports break on paperwork before cargo moves.</h2>
+        <p class="sub">Cosmetics and skincare first: BPOM notification per SKU, halal, API-U and shipping documents must agree before filing.</p>
+      </div>
+      <div class="problem-grid">
+        <article class="problem-card panel">
+          <div class="num">01 / THE HANDOFF</div>
+          <h3>Chat-thread documents</h3>
+          <p>Factory sends invoices, packing lists and scans over chat or email — in English, Mandarin or Bahasa Indonesia.</p>
+          <div class="mini-icon">PDF · SCAN · CHAT</div>
+        </article>
+        <article class="problem-card panel">
+          <div class="num">02 / THE CHECK</div>
+          <h3>Manual cross-check</h3>
+          <p>Buyer reconciles HS code, consignee, quantity, weight, invoice total and the permit checklist across files by hand.</p>
+          <div class="mini-icon">HUMAN EYES + SPREADSHEET</div>
+        </article>
+        <article class="problem-card panel">
+          <div class="num">03 / THE SURPRISE</div>
+          <h3>Errors surface late</h3>
+          <p>Mistakes appear at the broker or customs — after production, before release, when rework delays the shipment.</p>
+          <div class="mini-icon">BROKER / CUSTOMS</div>
+        </article>
+      </div>
+      <div class="problem-bottom">
+        <div class="warm-callout"><b>No unverified market numbers.</b> We are validating the problem and willingness to pay through pilot conversations before citing any market size or error rate.</div>
+      </div>
+      <div class="source">Sources: Boxbridge research — Indonesian import compliance (26 Dec 2026); business plan draft (27 Dec 2026).</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">02 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 03 POSITIONING -->
+<section class="slide" id="slide-3">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">03 · Positioning</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">Where Boxbridge sits</div>
+        <h2 class="page-title">Broker tools file. Boxbridge cleans the file first.</h2>
+        <p class="sub">A buyer-side pre-shipment audit layer that complements PPJK brokers instead of replacing them.</p>
+      </div>
+      <div class="pos-grid">
+        <article class="pos-card panel">
+          <div class="kicker" style="color:var(--muted)">Broker-side tools · examples</div>
+          <h3>JARVIS · Fr8co · DeltaSoft / bzone</h3>
+          <p>Built for PPJK firms and forwarders: document drafting, OCR/LLM extraction, HS/LARTAS validation, CEISA/INSW connectivity and filing.</p>
+          <div class="tag-row">
+            <span class="tag">Broker-side workflow</span>
+            <span class="tag">Filing + connectivity</span>
+          </div>
+        </article>
+        <div class="pos-mid"><span>PLUS</span></div>
+        <article class="pos-card panel buyer">
+          <div class="eyebrow">Buyer-side pre-shipment</div>
+          <h3>Boxbridge fits upstream</h3>
+          <p>Works before the broker is engaged: HS pre-check, permit checklist, factory magic link, document discrepancies and a Clean Dispatch gate.</p>
+          <div class="tag-row">
+            <span class="tag green">Zero custody</span>
+            <span class="tag green">Broker review token</span>
+            <span class="tag warm">Cosmetics / skincare wedge</span>
+          </div>
+        </article>
+      </div>
+      <div class="pos-note">
+        <span class="dot"></span>
+        <span><b>Pair, don’t replace.</b> The broker files; Boxbridge makes the file clean before it reaches them. Start with audit-mandatory cosmetics and skincare on the China → Indonesia corridor.</span>
+      </div>
+      <div class="source">Sources: competitor public vendor sites, 26 Dec 2026 (vendor claims not independently audited); business plan draft, 27 Dec 2026.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">03 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 04 PRODUCT WORKFLOW -->
+<section class="slide" id="slide-4">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">04 · Product workflow</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">How the MVP works</div>
+        <h2 class="page-title">Seven steps from HS code to broker-ready file.</h2>
+        <p class="sub">One light workflow for buyer, factory and PPJK — no factory login and no filing by Boxbridge.</p>
+      </div>
+      <div class="flow-stack">
+        <div class="flow-row">
+          <article class="flow-card panel">
+            <div class="step-top"><span class="step-num">01</span><span class="step-chip">HS</span></div>
+            <h3>Pre-check HS</h3>
+            <p>HS code maps to permit types and a required-document checklist. Unknown codes are flagged, never guessed.</p>
+          </article>
+          <article class="flow-card panel">
+            <div class="step-top"><span class="step-num">02</span><span class="step-chip">Link</span></div>
+            <h3>Magic link factory</h3>
+            <p>Supplier uploads without an account; the buyer dashboard updates.</p>
+            <span class="cn">Magic link pabrik · 工厂免登录上传</span>
+          </article>
+          <article class="flow-card panel">
+            <div class="step-top"><span class="step-num">03</span><span class="step-chip">OCR / text</span></div>
+            <h3>Automated audit</h3>
+            <p>Digital PDF text, local OCR for scans/images, EN/ID/ZH labels and cross-document consistency checks.</p>
+          </article>
+          <article class="flow-card panel">
+            <div class="step-top"><span class="step-num">04</span><span class="step-chip">PPJK</span></div>
+            <h3>Broker review token</h3>
+            <p>PPJK confirms, dismisses or overrides each finding with a named reviewer and audit trail.</p>
+          </article>
+        </div>
+        <div class="flow-row">
+          <article class="flow-card panel">
+            <div class="step-top"><span class="step-num">05</span><span class="step-chip">Gate</span></div>
+            <h3>Clean Dispatch gate</h3>
+            <p>Blocks dispatch while required documents are missing or any error-level finding remains.</p>
+          </article>
+          <article class="flow-card panel">
+            <div class="step-top"><span class="step-num">06</span><span class="step-chip">Track</span></div>
+            <h3>Six-stage tracker</h3>
+            <p>Pre-Check → Documents Verified → Permits Filed → In Transit → Customs &amp; Duties → Released.</p>
+          </article>
+          <article class="flow-card panel">
+            <div class="step-top"><span class="step-num">07</span><span class="step-chip">Report</span></div>
+            <h3>Read-only audit report</h3>
+            <p>Separate share token; print/PDF and WhatsApp share, with no upload control.</p>
+            <span class="cn">Laporan audit · 只读报告</span>
+          </article>
+        </div>
+      </div>
+      <div class="source">Source: Boxbridge MVP README, architecture and workflow notes (27 Dec 2026). Local-demo MVP; production authentication and security hardening are roadmap items.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">04 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 05 PRODUCT PROOF -->
+<section class="slide" id="slide-5">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">05 · Product proof</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">Actual MVP screens</div>
+        <h2 class="page-title">Working product, shown honestly.</h2>
+        <p class="sub">Screens from the local MVP using the synthetic demo seed. These are not customer records; pilot fields are placeholders.</p>
+      </div>
+      <div class="proof-grid">
+        <article class="proof-card panel">
+          <div class="shot shot-ocr"><img src="assets/03-shipment-ocr-findings.png" alt="Boxbridge shipment detail showing OCR badge, missing document checklist and automated quantity discrepancy findings"></div>
+          <div class="proof-meta">
+            <div class="proof-k">OCR findings</div>
+            <h3>Scanned invoice. Real audit finding.</h3>
+            <p>Local OCR reads a scanned cosmetics invoice; audit flags 1,800 pcs on invoice vs 2,000 on packing list and shipment. <b>OCR lokal</b> marks the path used — not an accuracy guarantee.</p>
+          </div>
+        </article>
+        <article class="proof-card panel">
+          <div class="shot shot-review"><img src="assets/05-broker-review.png" alt="Broker review page with separate token and confirm, dismiss or override controls for each finding"></div>
+          <div class="proof-meta">
+            <div class="proof-k">Broker review</div>
+            <h3>Separate review token.</h3>
+            <p>PPJK confirms, dismisses or overrides each finding. Reviewer name is required; decisions enter the audit trail. No upload or dispatch controls.</p>
+          </div>
+        </article>
+        <article class="proof-card panel">
+          <div class="shot shot-report"><img src="assets/06-audit-report.png" alt="Printable clean shipment audit report with 7 of 7 documents and zero findings; demo pilot proof field"></div>
+          <div class="proof-meta">
+            <div class="proof-k">Audit report</div>
+            <h3>Read-only report view.</h3>
+            <p>Demo-seeded clean shipment: 7/7 documents, 0 findings. The “Bukti Pilot” row visible here is demo placeholder data — not a customer result.</p>
+          </div>
+        </article>
+      </div>
+      <div class="proof-foot">
+        <span>Detail crops of full screenshots · synthetic demo seed · sample names are fictitious</span>
+        <span><b>No customer logos, testimonials or paid-pilot claims.</b></span>
+      </div>
+      <div class="source">Source: Boxbridge MVP demo seed and verification screenshots, 27 Dec 2026. The pilot proof panel is a measurement form, not traction.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">05 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 06 TECHNOLOGY -->
+<section class="slide" id="slide-6">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">06 · Technology &amp; R&amp;D</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">What is built today</div>
+        <h2 class="page-title">Deterministic rules + local OCR. No black box.</h2>
+        <p class="sub">A rules-and-parser MVP with human review. OCR is local; an LLM is not in the extraction path yet.</p>
+      </div>
+      <div class="tech-grid">
+        <div class="stack">
+          <article class="tech-card panel">
+            <h3><span class="idx">01</span> Rule layer</h3>
+            <p>12 reference HS rules map to <b>BPOM-NA, BPOM-ML, Kemenkes, SNI, Halal, Karantina and LARTAS</b>. Each carries <code>source</code> and a verification status; all 12 start <code>unverified</code> until a broker signs off. Unknown HS codes are flagged, never guessed.</p>
+          </article>
+          <article class="tech-card panel">
+            <h3><span class="idx">02</span> Extraction layer</h3>
+            <p>PyMuPDF text layer with <code>pypdf</code> fallback; local <b>RapidOCR 1.2.3</b> for scanned PDFs and images (max 3 pages, 160 dpi); UTF-8 then GB18030 for Mandarin; deterministic regex parser. No LLM yet.</p>
+          </article>
+          <article class="tech-card panel">
+            <h3><span class="idx">03</span> Cross-document checks</h3>
+            <p class="checks-line"><b>Error:</b> HS mismatch. <b>Warnings:</b> total vs qty × unit value; qty invoice ↔ packing list ↔ shipment; consignee; PL ↔ B/L weight; port mismatch; shipper mismatch; duplicate invoice. <b>Unreadable:</b> flagged, never guessed.</p>
+          </article>
+        </div>
+        <div class="stack">
+          <article class="bench">
+            <div class="bench-k">Synthetic OCR benchmark · 27 Dec 2026</div>
+            <div class="bench-top">
+              <div class="big-num">97.1%</div>
+              <div class="bench-label">exact-field score on 6 clean synthetic documents</div>
+            </div>
+            <div class="bench-stats">
+              <div class="stat"><b>33 / 34</b><span>fields exact</span></div>
+              <div class="stat"><b>5 / 6</b><span>full-field match</span></div>
+              <div class="stat"><b>2.91 s</b><span>warm mean / sample</span></div>
+            </div>
+            <div class="caveat">Synthetic EN + Mandarin docs at 150/110 dpi. Not real customer scans, not a population estimate and not an accuracy guarantee.</div>
+          </article>
+          <article class="ci-card panel">
+            <h3>Tests + CI</h3>
+            <p><code>test_smoke.py</code> covers HTTP, OCR, Mandarin, review flow and migration; <code>test_rules.py</code> covers rule provenance and CSV import. GitHub Actions runs both.</p>
+          </article>
+        </div>
+      </div>
+      <div class="tech-strip">
+        <div class="strip-item"><b>Human in the loop:</b> findings are review aids; broker/PPJK makes the final filing decision.</div>
+        <div class="strip-item"><b>Local by default:</b> RapidOCR runs on-device; no external OCR API; UTF-8/GB18030 file support.</div>
+      </div>
+      <div class="source">Source: Boxbridge OCR benchmark report (27 Dec 2026), MVP README and CI workflow. Benchmark is 6 generated samples / 34 fields; timings vary by machine.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">06 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 07 DEFENSIBILITY -->
+<section class="slide" id="slide-7">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">07 · Defensibility</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">Where advantage can compound</div>
+        <h2 class="page-title">The moat is in the workflow — and it is still being built.</h2>
+        <p class="sub">Defensibility has to be earned through provenance, broker review and pilot data — not claimed from a UI.</p>
+      </div>
+      <div class="moat-grid">
+        <article class="moat-card panel">
+          <div class="moat-num">01</div>
+          <div>
+            <h3>Corridor &amp; niche playbooks</h3>
+            <p>China → Indonesia rules for cosmetics/skincare first. Each rule carries source, status and verifier; 12 reference HS rules are examples until a broker signs off.</p>
+          </div>
+        </article>
+        <article class="moat-card panel">
+          <div class="moat-num">02</div>
+          <div>
+            <h3>Broker-review audit trail</h3>
+            <p>Finding-level confirm, dismiss or override with reviewer name and note. Rule verification is append-only, so decisions keep provenance.</p>
+          </div>
+        </article>
+        <article class="moat-card panel">
+          <div class="moat-num">03</div>
+          <div>
+            <h3>Workflow lock-in</h3>
+            <p>Checklist, factory magic link, broker review token and report become one shared pre-shipment record for each shipment.</p>
+          </div>
+        </article>
+        <article class="moat-card panel">
+          <div class="moat-num">04</div>
+          <div>
+            <h3>Magic-link distribution</h3>
+            <p>The factory uploads without creating an account, pulling supplier documents into the audit loop earlier than broker-side filing tools we reviewed.</p>
+          </div>
+        </article>
+      </div>
+      <div class="moat-status">
+        <span class="dot"></span>
+        <span><b>Moat status: in progress.</b> No proprietary dataset at scale, no broker-verified rule set and no live partner network yet. Those are pilot milestones, not present claims.</span>
+      </div>
+      <div class="source">Sources: business plan draft (27 Dec 2026) and MVP README — rule provenance CLI and broker review flow. Incumbent threat acknowledged in business plan §11.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">07 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 08 BUSINESS MODEL -->
+<section class="slide" id="slide-8">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">08 · Business model</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">Pricing hypothesis</div>
+        <h2 class="page-title">Flat fee per audited shipment. Zero custody.</h2>
+        <p class="sub">Buyer pays for a clean file; the broker still files. Pricing is a test hypothesis until pilots respond.</p>
+      </div>
+      <div class="model-grid">
+        <article class="price-card panel">
+          <div class="price-k">Target fee · per audited shipment</div>
+          <div class="price-big">$150–$400</div>
+          <div class="price-sub">Base-case planning assumption: <b>$200</b> average fee per audited shipment.</div>
+          <div class="price-list">
+            <div class="row"><span>Who pays</span><b>Importer / brand</b></div>
+            <div class="row"><span>Custody</span><b>None — no goods, funds or escrow</b></div>
+            <div class="row"><span>Filing</span><b>Broker / PPJK submits</b></div>
+            <div class="row"><span>Variable cost</span><b>15% partner share + $8 infra</b></div>
+            <div class="row"><span>Gross margin at $200</span><b>81.0% · planning assumption</b></div>
+          </div>
+        </article>
+        <div class="model-points">
+          <article class="model-point panel">
+            <div class="num">01</div>
+            <div><h3>Flat, simple unit</h3><p>One clear fee per shipment, aligned to avoided delay and rework. No percentage of goods value; no payment custody.</p></div>
+          </article>
+          <article class="model-point panel">
+            <div class="num">02</div>
+            <div><h3>Broker channel</h3><p>Broker partners refer importers and receive a modeled 15% revenue share. Boxbridge does not compete for the filing relationship.</p></div>
+          </article>
+          <article class="model-point panel">
+            <div class="num">03</div>
+            <div><h3>Zero custody</h3><p>No goods, no funds, no customs filing. Lower compliance surface and easier trust with PPJK partners.</p></div>
+          </article>
+          <article class="model-point panel">
+            <div class="num">04</div>
+            <div><h3>Expand after proof</h3><p>Start with cosmetics/skincare; add adjacent regulated categories only after pilot evidence.</p></div>
+          </article>
+        </div>
+      </div>
+      <div class="pilot-banner">
+        <span class="tag warm">Pilot offer</span>
+        <span><b>Free audit for the first 2–3 shipments</b> in exchange for baseline audit minutes, discrepancy feedback and written willingness-to-pay.</span>
+      </div>
+      <div class="source">Source: Boxbridge business plan draft and three-scenario model (27 Dec 2026). All pricing, cost and margin figures are planning assumptions — not validated pricing or historical results.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">08 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 09 GO-TO-MARKET -->
+<section class="slide" id="slide-9">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">09 · Go-to-market</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">Founder-led path to first revenue</div>
+        <h2 class="page-title">Ten conversations to the first paid pilot.</h2>
+        <p class="sub">Outreach to PPJK brokers and cosmetics/skincare importers; broker referrals carry the channel.</p>
+      </div>
+      <div class="gtm-flow">
+        <article class="gtm-card panel">
+          <div class="gtm-k">01 / Listen</div>
+          <h3>10+ targeted conversations</h3>
+          <p>Brokers and importers only. Log workflow, objections and baseline audit time.</p>
+        </article>
+        <div class="gtm-arrow">→</div>
+        <article class="gtm-card panel">
+          <div class="gtm-k">02 / Test</div>
+          <h3>2–3 pilot shipments</h3>
+          <p>Free audit on real shipments. Capture manual vs Boxbridge minutes and every discrepancy.</p>
+        </article>
+        <div class="gtm-arrow">→</div>
+        <article class="gtm-card panel">
+          <div class="gtm-k">03 / Commit</div>
+          <h3>LOI / broker partner</h3>
+          <p>One partner willing to vouch for the workflow or sign a letter of intent.</p>
+        </article>
+        <div class="gtm-arrow">→</div>
+        <article class="gtm-card panel">
+          <div class="gtm-k">04 / Charge</div>
+          <h3>Paid repeat</h3>
+          <p>Convert at $150–$400 per shipment; broker referral share opens the channel.</p>
+        </article>
+      </div>
+      <div class="kit-strip">
+        <article class="kit-card panel">
+          <h3>Pilot kit exists</h3>
+          <p>Ready to run outreach now:</p>
+          <div class="tag-row">
+            <span class="tag">1-page offer</span>
+            <span class="tag">Outreach messages</span>
+            <span class="tag">Broker interview</span>
+            <span class="tag">LOI template</span>
+            <span class="tag">Lead tracker</span>
+            <span class="tag">Evidence map</span>
+          </div>
+        </article>
+        <article class="plan-card panel">
+          <h3>30 / 60 / 90-day plan</h3>
+          <div class="plan-lines">
+            <div class="plan-line"><b>DAY 30</b><span>10+ conversations; form team; 1 LOI.</span></div>
+            <div class="plan-line"><b>DAY 60</b><span>2–3 pilot shipments; baseline time; 1 case study.</span></div>
+            <div class="plan-line"><b>DAY 90</b><span>Paid pilot or written WTP; 3-minute demo video.</span></div>
+          </div>
+        </article>
+      </div>
+      <div class="source">Source: Boxbridge business plan draft §6–7 and pilot kit (outreach, interview guide, LOI template, lead tracker, evidence map). These are targets, not completed results.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">09 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 10 TRACTION -->
+<section class="slide" id="slide-10">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">10 · Traction</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">Evidence, not theatre</div>
+        <h2 class="page-title">Working MVP. Zero paying customers — yet.</h2>
+        <p class="sub">As of 27 Dec 2026: no paid customer, no signed LOI and no completed pilot. Demo output is not presented as traction.</p>
+      </div>
+      <div class="trac-grid">
+        <article class="zero-panel panel">
+          <div class="zero-top">
+            <span class="zero-k">Traction ledger · 27 Dec 2026</span>
+            <span class="tag red">Honest baseline</span>
+          </div>
+          <div class="zeros">
+            <div class="zero-stat"><b>0</b><span>paid customers</span></div>
+            <div class="zero-stat"><b>0</b><span>LOIs signed</span></div>
+            <div class="zero-stat"><b>0</b><span>pilots run</span></div>
+          </div>
+          <p class="zero-note">Zero is the baseline. The next job is to replace it with measured pilot data — not to dress demo seeds up as demand.</p>
+        </article>
+        <article class="built-panel panel">
+          <h3>Built &amp; verified</h3>
+          <ul class="tick-list">
+            <li>Working local MVP</li>
+            <li>Pre-check + Clean Dispatch</li>
+            <li>Local OCR + Mandarin text</li>
+            <li>Broker review token</li>
+            <li>6-stage tracker + report</li>
+            <li>Trilingual ID / EN / 中文</li>
+            <li>Rule provenance CLIs</li>
+            <li>Smoke + rule tests in CI</li>
+            <li>8 product screenshots</li>
+            <li>3-scenario financial model</li>
+            <li>Pilot kit + evidence map</li>
+            <li>Competitor + compliance research</li>
+          </ul>
+          <div class="built-note">No revenue, customer logos, testimonials or real-document accuracy rate claimed.</div>
+        </article>
+      </div>
+      <div class="next-panel">
+        <div class="next-head">
+          <h3>Next evidence needed — rubric: Actual Data &amp; Results (30 pts)</h3>
+          <span>Collect in the first pilot</span>
+        </div>
+        <div class="next-grid">
+          <div class="next-item"><b>01 · SHIPMENTS</b>2–3 real pilot shipments</div>
+          <div class="next-item"><b>02 · PARTNER</b>≥1 broker LOI or written chat</div>
+          <div class="next-item"><b>03 · FINDING</b>≥1 real discrepancy caught</div>
+          <div class="next-item"><b>04 · TIME</b>Manual baseline vs Boxbridge minutes</div>
+          <div class="next-item"><b>05 · WTP</b>Written willingness-to-pay</div>
+        </div>
+      </div>
+      <div class="source">Source: Boxbridge repository status, MVP tests and rubric evidence map (27 Dec 2026). No traction number is forecast or simulated.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">10 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 11 FINANCIAL SCENARIOS -->
+<section class="slide" id="slide-11">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">11 · Financial scenarios</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">Planning model · not a forecast</div>
+        <h2 class="page-title">Three planning scenarios, not a forecast.</h2>
+        <p class="sub">Same cost assumptions; different partner count, shipments per partner and fee. All figures are targets in USD.</p>
+      </div>
+      <table class="fin-table" aria-label="Three-scenario financial planning model">
+        <thead>
+          <tr>
+            <th>Scenario</th><th>Fee</th><th>Partners Y1→Y3</th><th>Y1 shipments</th><th>Y1 revenue</th><th>Y1 EBITDA</th><th>Y3 shipments</th><th>Y3 revenue</th><th>Y3 EBITDA</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="scn-dot"></span>Conservative</td><td>$150</td><td>1 → 10</td><td>48</td><td>$7,200</td><td class="neg">−$10,264</td><td>960</td><td>$144,000</td><td class="pos">$50,720</td>
+          </tr>
+          <tr class="base">
+            <td><span class="scn-dot"></span>Base</td><td>$200</td><td>3 → 30</td><td>288</td><td>$57,600</td><td class="pos">$2,656</td><td>6,480</td><td>$1,296,000</td><td class="pos">$694,760</td>
+          </tr>
+          <tr class="stretch">
+            <td><span class="scn-dot"></span>Stretch</td><td>$250</td><td>5 → 60</td><td>600</td><td>$150,000</td><td class="pos">$60,700</td><td>17,280</td><td>$4,320,000</td><td class="pos">$2,883,760</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="fin-notes">
+        <div class="fin-note">
+          <div class="lab">Base case · Year 1</div>
+          <p>3 partners × 8 shipments/month × $200 = 288 shipments; $57,600 revenue; 81.0% gross margin.</p>
+        </div>
+        <div class="fin-note">
+          <div class="lab">Breakeven read</div>
+          <p>Base is slightly EBITDA-positive in Year 1. Conservative loses $10,264 in Year 1 and turns positive in Year 2 ($1,416).</p>
+        </div>
+        <div class="fin-note">
+          <div class="lab">Cost assumptions</div>
+          <p>15% partner revenue share + $8 variable infrastructure per shipment; payroll, GTM, tools and G&amp;A sit in opex.</p>
+        </div>
+      </div>
+      <div class="fin-assume"><b>Planning assumptions only.</b> Partner paths: 1→4→10 (conservative), 3→12→30 (base), 5→25→60 (stretch). No historical results, commitments or market-size claims.</div>
+      <div class="source">Source: Boxbridge three-scenario financial model (27 Dec 2026). All figures are targets generated from labelled assumptions, not forecasts or historical performance.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">11 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 12 ROADMAP -->
+<section class="slide" id="slide-12">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">12 · Roadmap</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">30 / 60 / 90 days + beyond</div>
+        <h2 class="page-title">From first pilot to repeatable base case.</h2>
+        <p class="sub">Dated execution targets. Only the MVP, research, model and pilot kit exist today.</p>
+      </div>
+      <div class="road-top">
+        <article class="road-card panel">
+          <div class="road-when"><span class="road-days">Next 30 days</span><span class="road-num">01</span></div>
+          <h3>Form the team + 1 LOI</h3>
+          <p>Confirm eligibility and deadline; complete the roster with an international student; hold 10+ partner conversations; secure 1 broker LOI.</p>
+          <div class="evidence"><b>Evidence:</b> conversation log, team roster, LOI, chat/email record.</div>
+        </article>
+        <article class="road-card panel">
+          <div class="road-when"><span class="road-days">Next 60 days</span><span class="road-num">02</span></div>
+          <h3>2–3 real pilot shipments</h3>
+          <p>Run real shipments through the MVP; capture baseline audit time vs Boxbridge; turn one into an anonymised case study.</p>
+          <div class="evidence"><b>Evidence:</b> filled pilot metrics, discrepancy record, partner quote.</div>
+        </article>
+        <article class="road-card panel">
+          <div class="road-when"><span class="road-days">Next 90 days</span><span class="road-num">03</span></div>
+          <h3>Paid pilot or written WTP</h3>
+          <p>Secure a paid pilot or written willingness-to-pay; publish a 3-minute demo video; finish deck v2 and business plan.</p>
+          <div class="evidence"><b>Evidence:</b> invoice/WhatsApp confirmation, demo video, final deck PDF.</div>
+        </article>
+      </div>
+      <div class="road-bottom">
+        <article class="road-wide panel">
+          <div class="when">Months 4–6</div>
+          <div>
+            <h3>Harden for real documents</h3>
+            <p>Add authentication and security for real documents; benchmark OCR on 10–20 real documents; broker-verify the first niche rule set; reach 2 broker partners.</p>
+            <div class="evidence"><b>Evidence:</b> tests, real-document benchmark report, rule provenance sheet, partner agreements.</div>
+          </div>
+        </article>
+        <article class="road-wide panel">
+          <div class="when">Year 1</div>
+          <div>
+            <h3>3 active partners · 288 audited shipments</h3>
+            <p>Base-case operating target: 3 active partners, 288 audited shipments and $57,600 revenue.</p>
+            <div class="evidence"><b>Evidence:</b> pilot metrics, revenue records, partner renewals.</div>
+          </div>
+        </article>
+      </div>
+      <div class="source">Source: Boxbridge business plan draft §10 and roadmap notes (27 Dec 2026). Base-case Year 1 is a planning target, not an achieved result.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">12 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 13 TEAM -->
+<section class="slide" id="slide-13">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">13 · Team &amp; resources</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">Team slots · placeholders</div>
+        <h2 class="page-title">Team slots are open. The work is not.</h2>
+        <p class="sub">Competition rules require an international student on the roster; the target team is five roles across product, compliance, engineering and the China–Indonesia bridge.</p>
+      </div>
+      <div class="team-grid">
+        <div class="roster panel">
+          <div class="role">
+            <span class="slot">01</span>
+            <div><h3>[Founder — name, role]</h3><p>Product &amp; pilot lead: customer discovery, pilot delivery, product decisions.</p></div>
+          </div>
+          <div class="role">
+            <span class="slot">02</span>
+            <div><h3>[Compliance/broker relations — name]</h3><p>Rule provenance, PPJK partner, regulatory updates.</p></div>
+          </div>
+          <div class="role">
+            <span class="slot">03</span>
+            <div><h3>[Engineering — name]</h3><p>Audit engine, OCR/AI extraction, security, deployment.</p></div>
+          </div>
+          <div class="role">
+            <span class="slot">04</span>
+            <div><h3>[International student / China–Indonesia bridge — name]</h3><p>Chinese-language user research, supplier and importer outreach, cultural translation — jembatan budaya · 文化桥梁.</p></div>
+          </div>
+          <div class="role">
+            <span class="slot">05</span>
+            <div><h3>[Advisor / broker partner — name]</h3><p>Validate HS rules and pilot workflow; broker/PPJK perspective.</p></div>
+          </div>
+        </div>
+        <div class="right-stack">
+          <article class="res-card panel">
+            <h3>Built resources</h3>
+            <ul class="res-list">
+              <li>Working local MVP</li>
+              <li>Automated tests + CI</li>
+              <li>Trilingual UI: ID · EN · 中文</li>
+              <li>Rule provenance CLIs</li>
+              <li>Competitor + compliance research</li>
+              <li>3-scenario model + pilot kit</li>
+              <li>8 verified screenshots</li>
+              <li>China → Indonesia corridor focus</li>
+            </ul>
+          </article>
+          <article class="res-card missing panel">
+            <h3>Still to add</h3>
+            <ul class="res-list">
+              <li>Named roster + CVs</li>
+              <li>International student confirmation</li>
+              <li>Advisor / broker commitment</li>
+              <li>Real pilot shipments + LOI</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+      <div class="team-rule"><b>Roster requirement:</b> HIYEP teams are 1–10 members and must include international student(s). Names, CVs and advisor commitments must be completed before submission; these brackets are deliberate placeholders.</div>
+      <div class="source">Source: competition site verification (27 Dec 2026) and business plan draft §12. No team member names are invented.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">13 / 14</span></footer>
+  </div>
+</section>
+
+<!-- 14 ASK & IMPACT -->
+<section class="slide" id="slide-14">
+  <div class="slide-inner">
+    <header class="topbar">
+      <div class="brand-small"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#bb-logo"/></svg><span>Box<b>bridge</b></span></div>
+      <span class="section-label">14 · Ask &amp; impact</span>
+    </header>
+    <div class="content">
+      <div class="page-head">
+        <div class="kicker">What we need next</div>
+        <h2 class="page-title">Fund the first clean shipments.</h2>
+        <p class="sub">Use competition incubation or prize support for pilot evidence first; an optional pre-seed is justified only if those pilots work.</p>
+      </div>
+      <div class="ask-grid">
+        <article class="ask-card panel">
+          <div class="kicker">Competition incubation / prize</div>
+          <h3>Prove the wedge in real shipments.</h3>
+          <ul class="ask-list">
+            <li>Run 2–3 real pilot shipments through the MVP.</li>
+            <li>Complete the five-role team, including an international student.</li>
+            <li>Broker-verify the first cosmetics/skincare rule set.</li>
+            <li>Turn pilot metrics into Stage 2–4 evidence.</li>
+            <li>Stay lean; no unnecessary headcount before demand is measured.</li>
+          </ul>
+        </article>
+        <article class="ask-card panel">
+          <div class="eyebrow">Optional pre-seed · indicative</div>
+          <h3>$50,000 — not raised, not committed</h3>
+          <div class="fund-bar" aria-label="Use of funds allocation">
+            <span class="seg1"></span><span class="seg2"></span><span class="seg3"></span><span class="seg4"></span><span class="seg5"></span>
+          </div>
+          <div class="fund-list">
+            <div class="fund-item"><span>Product / security / OCR</span><b>$17,500 · 35%</b></div>
+            <div class="fund-item"><span>Pilot operations &amp; data</span><b>$10,000 · 20%</b></div>
+            <div class="fund-item"><span>Go-to-market</span><b>$10,000 · 20%</b></div>
+            <div class="fund-item"><span>Compliance / legal / broker advisory</span><b>$7,500 · 15%</b></div>
+            <div class="fund-item full"><span>Reserve</span><b>$5,000 · 10%</b></div>
+          </div>
+          <div class="ask-note">Indicative 18-month runway allocation from the business plan. No award, investment or commitment is implied.</div>
+        </article>
+      </div>
+      <div class="closing">
+        <div class="closing-line">Zero port surprises. <span>From factory floor to warehouse door.</span></div>
+        <div class="closing-cn">零港口意外。<br>Nol kejutan di pelabuhan.</div>
+      </div>
+      <div class="source">Source: Boxbridge business plan draft §9 and funding model (27 Dec 2026). Prize/incubation use is an intended plan; the $50,000 pre-seed is optional and indicative.</div>
+    </div>
+    <footer class="footer"><span>Boxbridge · Pre-shipment compliance · China → Indonesia</span><span class="slide-num">14 / 14</span></footer>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

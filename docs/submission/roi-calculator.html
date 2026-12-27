@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Boxbridge pre-shipment document audit ROI and payback calculator. Bilingual English / Indonesian, runs entirely in your browser.">
+<title>Boxbridge — ROI &amp; Payback Calculator</title>
+<style>
+:root{
+  --bg:#0a0e0d; --bg-2:#0c1311; --panel:#111816; --panel-2:#17211e; --panel-3:#1c2823;
+  --line:#23302b; --line-2:#30423a; --text:#e8f0ec; --muted:#93a79e; --muted-2:#b7c8c0;
+  --green:#22c55e; --green-2:#16a34a; --green-ink:#04130a; --green-soft:rgba(34,197,94,.12);
+  --amber:#f59e0b; --amber-soft:rgba(245,158,11,.12); --red:#f87171; --red-soft:rgba(248,113,113,.12);
+  --radius:14px; --radius-sm:10px; --max:1180px;
+  --sans:"Segoe UI",Inter,system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
+  --mono:"Cascadia Code",Consolas,"SFMono-Regular",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+::selection{background:rgba(34,197,94,.3)}
+a{color:inherit}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px;border-radius:6px}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.print-only{display:none}
+.skip-link{position:absolute;left:12px;top:-60px;z-index:100;background:var(--green);color:var(--green-ink);padding:9px 14px;border-radius:8px;font-weight:700;text-decoration:none}
+.skip-link:focus{top:12px}
+
+/* Header */
+.site-header{position:sticky;top:0;z-index:30;background:rgba(10,14,13,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.header-row{max-width:var(--max);margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;min-height:40px}
+.brand svg{width:36px;height:36px;flex:0 0 auto}
+.brand-name{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.brand-name b{color:var(--green);font-weight:800}
+.brand-divider{width:1px;height:20px;background:var(--line-2);margin:0 2px}
+.brand-sub{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lang-switch{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--bg-2)}
+.lang-btn{border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.04em;padding:6px 12px;border-radius:999px;min-height:30px;line-height:1.2}
+.lang-btn:hover{color:var(--text)}
+.lang-btn[aria-pressed="true"]{background:var(--green-soft);color:var(--green)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:13px;font-weight:700;text-decoration:none;transition:border-color .15s,background .15s,transform .15s}
+.btn:hover{border-color:var(--line-2);background:var(--panel-3)}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:15px;height:15px;flex:0 0 auto}
+.btn-green{background:var(--green);border-color:var(--green);color:var(--green-ink)}
+.btn-green:hover{background:#3dd06f;border-color:#3dd06f}
+.btn-quiet{background:transparent;color:var(--muted-2);border-color:var(--line)}
+.btn-quiet:hover{color:var(--text);background:var(--panel)}
+.local-note{border-top:1px solid rgba(35,48,43,.65);background:rgba(17,24,22,.65)}
+.local-note-inner{max-width:var(--max);margin:0 auto;padding:6px 24px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;line-height:1.4}
+.local-note svg{width:13px;height:13px;flex:0 0 auto;color:var(--green)}
+.local-note strong{color:var(--muted-2);font-weight:700}
+
+/* Page shell */
+.page{max-width:var(--max);margin:0 auto;padding:34px 24px 56px}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(250px,.5fr);gap:32px;align-items:end;margin-bottom:26px}
+.eyebrow{margin:0 0 10px;color:var(--green);font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+h1{margin:0;font-size:clamp(30px,3.5vw,44px);line-height:1.08;letter-spacing:-.035em;font-weight:800;max-width:15ch}
+.lede{margin:14px 0 0;max-width:62ch;color:var(--muted-2);font-size:16px;line-height:1.55}
+.hero-aside{border-left:2px solid var(--green);padding:2px 0 2px 16px;color:var(--muted);font-size:13px;line-height:1.55}
+.hero-aside p{margin:0}
+.hero-aside strong{display:block;color:var(--text);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+
+/* Work area */
+.work-grid{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:18px;align-items:start;scroll-margin-top:112px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.section-kicker{margin:0 0 4px;color:var(--green);font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+h2{margin:0;font-size:21px;line-height:1.2;letter-spacing:-.02em}
+h3{margin:0;font-size:15px;line-height:1.3;letter-spacing:-.01em}
+fieldset{border:0;margin:0;padding:16px 0;border-top:1px solid var(--line);min-width:0}
+fieldset:first-of-type{border-top:0;padding-top:2px}
+legend{padding:0;margin-bottom:10px;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted-2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.opt-pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;border:1px solid rgba(245,158,11,.35);background:var(--amber-soft);color:var(--amber);font-size:10px;font-weight:800;letter-spacing:.05em}
+.group-note{margin:-3px 0 12px;color:var(--muted);font-size:12px;line-height:1.45}
+.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 14px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label,.field .label{font-size:12.5px;font-weight:700;color:var(--muted-2);line-height:1.35}
+.req{color:var(--green);margin-left:2px}
+.input-wrap{position:relative;display:flex;align-items:stretch}
+.input-wrap input,.input-wrap select{width:100%;min-height:44px;background:var(--bg-2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:10px 12px;font-size:15px;font-weight:600;line-height:1.3;transition:border-color .15s,box-shadow .15s}
+.input-wrap input:hover,.input-wrap select:hover{border-color:var(--line-2)}
+.input-wrap input:focus,.input-wrap select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(34,197,94,.16)}
+.input-wrap.has-addon input{padding-right:58px}
+.input-wrap select{appearance:none;padding-right:36px;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+.input-wrap input[aria-invalid="true"]{border-color:var(--red);box-shadow:0 0 0 3px rgba(248,113,113,.12)}
+.unit-addon{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:11.5px;font-weight:700;letter-spacing:.02em;pointer-events:none;border-left:1px solid var(--line);padding-left:8px}
+.hint{margin:0;color:var(--muted);font-size:11.5px;line-height:1.4}
+.field-error{margin:0;color:var(--red);font-size:11.5px;font-weight:700;line-height:1.4}
+.field-error[hidden]{display:none}
+.form-foot{margin-top:4px;padding-top:12px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.privacy-inline{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:11.5px}
+.privacy-inline svg{width:13px;height:13px;color:var(--green);flex:0 0 auto}
+
+/* Results */
+.results-panel{position:sticky;top:108px;background:radial-gradient(520px 240px at 88% -8%,rgba(34,197,94,.12),transparent 68%),var(--panel);overflow:hidden}
+.results-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.scenario-pill{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 10px;border:1px solid var(--line-2);border-radius:999px;background:var(--bg-2);color:var(--muted-2);font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scenario-pill i{width:6px;height:6px;border-radius:50%;background:var(--green);flex:0 0 auto}
+.net-hero{background:var(--bg-2);border:1px solid var(--line);border-left:3px solid var(--green);border-radius:12px;padding:16px 18px 15px;margin-bottom:12px}
+.net-label{margin:0 0 2px;color:var(--muted);font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+.net-value{margin:0;font-size:clamp(40px,5vw,52px);line-height:1.05;letter-spacing:-.04em;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}
+.net-hero.is-negative{border-left-color:var(--red)}
+.net-hero.is-negative .net-value{color:var(--red)}
+.net-sub{margin:8px 0 0;color:var(--muted);font-size:12.5px;line-height:1.5}
+.net-sub strong{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+.dot-sep{margin:0 5px;color:var(--line-2)}
+.kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{background:var(--panel-2);border:1px solid var(--line);border-radius:11px;padding:12px 13px;min-width:0}
+.kpi-label{display:flex;align-items:center;gap:6px;margin:0 0 5px;color:var(--muted);font-size:11.5px;font-weight:700;line-height:1.3}
+.kpi-label svg{width:13px;height:13px;color:var(--green);flex:0 0 auto}
+.kpi-value{margin:0;display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;font-size:23px;line-height:1.15;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--text)}
+.kpi-value output{font:inherit;color:inherit}
+.kpi-unit{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:0}
+.kpi-sub{margin:5px 0 0;color:var(--muted);font-size:11.5px;line-height:1.4;font-variant-numeric:tabular-nums}
+.kpi-sub strong{color:var(--muted-2);font-weight:700}
+.kpi.is-negative .kpi-value{color:var(--red)}
+.split-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.mini-card{background:var(--panel-2);border:1px solid var(--line);border-radius:11px;padding:12px 13px;min-width:0}
+.mini-label{margin:0 0 4px;color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.mini-value{margin:0;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
+.mini-value small{font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:0}
+.mini-note{margin:5px 0 0;color:var(--muted);font-size:11.5px;line-height:1.4}
+.flow-card{margin-top:10px;background:var(--panel-2);border:1px solid var(--line);border-radius:11px;padding:13px}
+.flow-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:9px}
+.flow-head h3{font-size:12.5px}
+.flow-caption{color:var(--muted);font-size:11px}
+.flow-row{display:grid;grid-template-columns:112px minmax(40px,1fr) 74px;align-items:center;gap:9px;padding:4px 0;font-size:11.5px}
+.flow-row[hidden]{display:none}
+.flow-name{color:var(--muted-2);font-weight:600;line-height:1.25}
+.flow-track{height:8px;border-radius:99px;background:#0c1311;border:1px solid var(--line);overflow:hidden}
+.flow-fill{display:block;height:100%;width:0;border-radius:99px;background:var(--green);transition:width .28s ease}
+.flow-fill.fees{background:var(--amber)}
+.flow-fill.net{background:#4ade80}
+.flow-fill.is-negative{background:var(--red)}
+.flow-row strong{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+.flow-row strong.is-negative{color:var(--red)}
+.flow-row strong.is-positive{color:var(--green)}
+.flow-scale{display:flex;justify-content:space-between;color:var(--muted);font-size:10.5px;margin-top:6px;border-top:1px dashed var(--line);padding-top:6px}
+
+/* Formulas */
+.formulas-section{margin-top:34px;scroll-margin-top:112px}
+.section-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.8fr);gap:8px 32px;align-items:end;margin-bottom:14px}
+.section-head .section-kicker{grid-column:1/-1;margin-bottom:0}
+.section-head h2{font-size:24px}
+.section-head p:last-child{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.formula-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.formula-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.formula-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.formula-num{font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--green);letter-spacing:.08em}
+.formula-tag{font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 7px}
+.formula-code{display:block;margin:9px 0;padding:9px 10px;background:var(--bg-2);border:1px solid var(--line);border-radius:8px;color:#d7eadf;font-family:var(--mono);font-size:11.5px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap}
+.formula-code .fx{color:var(--green)}
+.formula-work{margin:0 0 8px;padding-left:9px;border-left:2px solid var(--green);color:var(--text);font-size:12.5px;font-weight:700;line-height:1.45;font-variant-numeric:tabular-nums}
+.formula-note{margin:0;color:var(--muted);font-size:11.5px;line-height:1.5}
+
+/* Notes & footer */
+.notice{margin-top:22px;scroll-margin-top:112px;background:linear-gradient(180deg,rgba(245,158,11,.07),rgba(245,158,11,.025));border:1px solid rgba(245,158,11,.32);border-radius:13px;padding:17px 18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:13px;align-items:start}
+.notice-mark{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--amber-soft);border:1px solid rgba(245,158,11,.45);color:var(--amber);font-weight:800;font-size:14px;flex:0 0 auto}
+.notice h2{font-size:15px;margin-bottom:7px}
+.notice-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.notice-list li{position:relative;padding-left:14px;color:var(--muted-2);font-size:12.5px;line-height:1.5}
+.notice-list li::before{content:"";position:absolute;left:0;top:.55em;width:5px;height:5px;border-radius:50%;background:var(--amber)}
+.notice-list li strong{color:var(--text);font-weight:700}
+.site-footer{border-top:1px solid var(--line);margin-top:28px;padding-top:15px;display:flex;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;color:var(--muted);font-size:11.5px;line-height:1.5}
+.site-footer p{margin:0}
+.site-footer strong{color:var(--muted-2);font-weight:700}
+.legal-strip{font-size:11px;color:var(--muted)}
+
+/* Responsive */
+@media (max-width:1040px){
+  .work-grid{grid-template-columns:1fr}
+  .results-panel{position:static}
+  .hero{grid-template-columns:1fr;gap:16px;align-items:start}
+  .hero-aside{max-width:580px}
+  .formula-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:720px){
+  .page{padding:24px 16px 40px}
+  .header-row{padding:10px 16px;gap:8px}
+  .local-note-inner{padding:6px 16px;align-items:flex-start}
+  .brand-sub,.brand-divider{display:none}
+  .header-actions{gap:7px}
+  .btn{padding:8px 11px;font-size:12.5px}
+  .panel{padding:17px 15px}
+  .field-grid{grid-template-columns:1fr}
+  .section-head{grid-template-columns:1fr}
+  .kpi-grid,.split-grid{grid-template-columns:1fr 1fr}
+  .formula-grid{grid-template-columns:1fr}
+  .flow-row{grid-template-columns:96px minmax(30px,1fr) 70px}
+}
+@media (max-width:430px){
+  .kpi-grid,.split-grid{grid-template-columns:1fr}
+  .brand-name{font-size:19px}
+  .lang-btn{padding:6px 9px}
+  .net-hero{padding:14px}
+  .notice{grid-template-columns:1fr;gap:8px}
+  .notice-mark{width:24px;height:24px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+
+/* Print: clean A4, light ink, brand green retained */
+@page{size:A4;margin:11mm 11mm 12mm}
+@media print{
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  html{scroll-behavior:auto}
+  body{background:#fff!important;color:#111827!important;font-size:9.5pt;line-height:1.38}
+  .no-print,.site-header,.hero,.input-panel,.skip-link,.flow-card{display:none!important}
+  .print-only{display:block!important}
+  .page{max-width:none;margin:0;padding:0}
+  .print-header{display:flex!important;align-items:flex-end;justify-content:space-between;gap:16px;border-bottom:2.5px solid #16a34a;padding-bottom:5px;margin-bottom:7px}
+  .print-brand{display:flex;align-items:center;gap:8px}
+  .print-brand svg{width:27px;height:27px}
+  .print-brand strong{font-size:17pt;letter-spacing:-.02em;color:#0a0e0d}
+  .print-brand strong b{color:#16a34a}
+  .print-title{text-align:right}
+  .print-title h1{font-size:13pt;color:#0a0e0d;letter-spacing:-.02em;max-width:none;margin:0}
+  .print-title p{margin:1px 0 0;color:#4b5563;font-size:7.5pt}
+  .work-grid{display:grid!important;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)!important;gap:9px!important;align-items:stretch!important}
+  .panel{background:#fff!important;border:1px solid #d6e0da!important;border-radius:7px!important;padding:10px 11px!important;box-shadow:none!important;overflow:visible!important}
+  .print-inputs{display:block!important;break-inside:avoid}
+  .print-inputs h2{font-size:10.5pt;color:#0a0e0d;margin:0 0 6px;padding-bottom:5px;border-bottom:1px solid #e5ebe7}
+  .print-inputs dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 10px}
+  .print-inputs dt{color:#4b5563;font-size:8.2pt;line-height:1.3;margin:0}
+  .print-inputs dd{margin:0;text-align:right;color:#0a0e0d;font-weight:700;font-size:8.2pt;line-height:1.3;font-variant-numeric:tabular-nums}
+  .print-inputs .print-opt-head{grid-column:1/-1;margin-top:4px;padding-top:4px;border-top:1px dashed #d6e0da;color:#15803d;font-size:7.4pt;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+  .results-panel{position:static!important;background:#fff!important;border-color:#b9d8c6!important;padding:10px 11px!important;break-inside:avoid}
+  .section-kicker{color:#15803d!important;font-size:7.2pt!important;margin-bottom:1px!important}
+  h2{color:#0a0e0d!important;font-size:11pt!important}
+  .results-head{margin-bottom:7px!important}
+  .scenario-pill{background:#f0fdf4!important;border-color:#bbf7d0!important;color:#166534!important;font-size:7.6pt!important;padding:3px 7px!important}
+  .net-hero{background:#f0fdf4!important;border:1px solid #bbf7d0!important;border-left:3px solid #16a34a!important;padding:8px 10px!important;margin-bottom:6px!important;border-radius:6px!important}
+  .net-label{color:#166534!important;font-size:7pt!important;margin-bottom:0!important}
+  .net-value{font-size:24pt!important;color:#15803d!important;line-height:1!important}
+  .net-hero.is-negative .net-value{color:#b91c1c!important}
+  .net-sub{color:#4b5563!important;font-size:8pt!important;margin-top:3px!important}
+  .net-sub strong{color:#0a0e0d!important}
+  .kpi-grid{gap:5px!important}
+  .kpi{background:#f8faf9!important;border:1px solid #dbe5df!important;padding:6px 7px!important;border-radius:6px!important}
+  .kpi-label{color:#4b5563!important;font-size:7pt!important;margin-bottom:2px!important}
+  .kpi-label svg{display:none}
+  .kpi-value{font-size:12.5pt!important;color:#0a0e0d!important;gap:2px!important}
+  .kpi-unit,.kpi-sub{color:#4b5563!important;font-size:7pt!important}
+  .kpi-sub{margin-top:1px!important}
+  .kpi-sub strong{color:#374151!important}
+  .kpi.is-negative .kpi-value{color:#b91c1c!important}
+  .split-grid{gap:5px!important;margin-top:5px!important}
+  .mini-card{background:#f8faf9!important;border:1px solid #dbe5df!important;padding:6px 7px!important;border-radius:6px!important}
+  .mini-label{color:#4b5563!important;font-size:6.8pt!important;margin-bottom:1px!important}
+  .mini-value{color:#0a0e0d!important;font-size:11.5pt!important}
+  .mini-value small,.mini-note{color:#4b5563!important;font-size:7pt!important}
+  .mini-note{margin-top:1px!important}
+  .formulas-section{margin-top:7px!important}
+  .section-head{display:block!important;margin-bottom:4px!important}
+  .section-head h2{font-size:11pt!important;margin-bottom:1px}
+  .section-head p:last-child{display:none!important}
+  .formula-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important}
+  .formula-card{background:#f8faf9!important;border:1px solid #dbe5df!important;border-radius:6px!important;padding:4px 6px!important;break-inside:avoid}
+  .formula-top{margin-bottom:1px!important}
+  .formula-num{color:#15803d!important;font-size:7pt!important}
+  .formula-tag{color:#4b5563!important;border-color:#d1d5db!important;font-size:6.5pt!important;padding:1px 5px!important}
+  .formula-card h3{color:#0a0e0d!important;font-size:8.2pt!important}
+  .formula-code{background:#fff!important;border:1px solid #e5e7eb!important;color:#1f2937!important;font-size:6.7pt!important;padding:3px 5px!important;margin:2px 0!important;line-height:1.32!important}
+  .formula-code .fx{color:#15803d!important}
+  .formula-work{color:#0a0e0d!important;font-size:7.2pt!important;line-height:1.3!important;margin-bottom:2px!important;padding-left:5px!important;border-left-color:#16a34a!important}
+  .formula-note{color:#4b5563!important;font-size:6.7pt!important;line-height:1.33!important}
+  .notice{margin-top:6px!important;background:#fffbeb!important;border:1px solid #f5d48b!important;border-radius:6px!important;padding:5px 8px!important;grid-template-columns:auto minmax(0,1fr)!important;gap:6px!important;break-inside:avoid}
+  .notice-mark{width:16px!important;height:16px!important;font-size:8pt!important;background:#fef3c7!important;border-color:#f5d48b!important;color:#92400e!important}
+  .notice h2{font-size:8.3pt!important;margin-bottom:1px!important;color:#78350f!important}
+  .notice-list{gap:1px!important}
+  .notice-list li{color:#4b5563!important;font-size:6.8pt!important;line-height:1.33!important;padding-left:10px!important}
+  .notice-list li::before{background:#b45309!important;width:3px!important;height:3px!important}
+  .notice-list li strong{color:#111827!important}
+  .site-footer{margin-top:5px!important;padding-top:4px!important;border-top:1px solid #d1d5db!important;color:#6b7280!important;font-size:6.4pt!important}
+  .site-footer strong{color:#374151!important}
+  .print-footer-note{display:block!important}
+  a{text-decoration:none!important;color:inherit!important}
+}
+</style>
+</head>
+<body>
+<a class="skip-link no-print" href="#calculator" data-i18n="skip">Skip to calculator</a>
+
+<header class="site-header no-print">
+  <div class="header-row">
+    <a class="brand" href="#top" aria-label="Boxbridge ROI and payback calculator">
+      <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="1.5" y="1.5" width="37" height="37" rx="10" fill="#111816" stroke="#30423a"/>
+        <path d="M8 28h24" stroke="#22c55e" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M11 28V18M20 28V14M29 28V18" stroke="#22c55e" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M8.5 18.5c4-4.5 7.8-4.5 11.5 0s7.5 4.5 11.5 0" fill="none" stroke="#e8f0ec" stroke-width="2" stroke-linecap="round"/>
+        <rect x="17" y="21" width="6" height="6" rx="1.4" fill="#22c55e"/>
+      </svg>
+      <span class="brand-name">Box<b>bridge</b></span>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-sub" data-i18n="brandSub">ROI &amp; Payback</span>
+    </a>
+    <div class="header-actions">
+      <div class="lang-switch" role="group" aria-label="Language / Bahasa">
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" class="lang-btn" data-lang="id" aria-pressed="false" lang="id">ID</button>
+      </div>
+      <button type="button" class="btn btn-green" id="printBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+        <span data-i18n="printBtn">Print / Save PDF</span>
+      </button>
+    </div>
+  </div>
+  <div class="local-note">
+    <div class="local-note-inner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+      <span><strong data-i18n="localStrong">Local file.</strong> <span data-i18n="localNote">Double-click this HTML file to open it in any modern browser — no server, install, account, or connection needed.</span></span>
+    </div>
+  </div>
+</header>
+
+<main class="page" id="top">
+  <div class="print-only print-header">
+    <div class="print-brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="1.5" y="1.5" width="37" height="37" rx="10" fill="#111816" stroke="#30423a"/>
+        <path d="M8 28h24" stroke="#22c55e" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M11 28V18M20 28V14M29 28V18" stroke="#22c55e" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M8.5 18.5c4-4.5 7.8-4.5 11.5 0s7.5 4.5 11.5 0" fill="none" stroke="#e8f0ec" stroke-width="2" stroke-linecap="round"/>
+        <rect x="17" y="21" width="6" height="6" rx="1.4" fill="#22c55e"/>
+      </svg>
+      <strong>Box<b>bridge</b></strong>
+    </div>
+    <div class="print-title">
+      <h1 data-i18n="printTitle">ROI &amp; Payback Calculator — scenario summary</h1>
+      <p data-i18n="printSubtitle">Pre-shipment document audit · Generated locally from user-entered assumptions</p>
+    </div>
+  </div>
+
+  <section class="hero no-print" aria-labelledby="pageTitle">
+    <div>
+      <p class="eyebrow" data-i18n="eyebrow">Pre-shipment document audit · ROI calculator</p>
+      <h1 id="pageTitle" data-i18n="h1">What a cleaner pre-shipment file is worth to your team.</h1>
+      <p class="lede" data-i18n="lede">Put your own volume, audit time, staff cost, and fee on the table. See the monthly value, yearly value, payback, and break-even fee update as you type — nothing leaves this page.</p>
+    </div>
+    <aside class="hero-aside" aria-label="About this calculator">
+      <p><strong data-i18n="asideTitle">Built for your assumptions</strong><span data-i18n="asideBody">No testimonials, no market projections, no hidden benchmarks. Just the arithmetic on the numbers you enter, with every formula shown below.</span></p>
+    </aside>
+  </section>
+
+  <div class="work-grid" id="calculator">
+    <section class="panel input-panel no-print" aria-labelledby="inputsTitle">
+      <div class="panel-head">
+        <div>
+          <p class="section-kicker" data-i18n="inputsKicker">Your inputs</p>
+          <h2 id="inputsTitle" data-i18n="inputsTitle">Set the scenario</h2>
+        </div>
+        <button type="button" class="btn btn-quiet" id="resetBtn" data-i18n="resetBtn">Reset defaults</button>
+      </div>
+      <form id="calcForm" novalidate autocomplete="off">
+        <fieldset>
+          <legend data-i18n="groupTime">Volume &amp; audit time</legend>
+          <div class="field-grid">
+            <div class="field">
+              <label for="shipmentsPerMonth" data-i18n="shipmentsLabel">Shipments audited per month</label>
+              <div class="input-wrap">
+                <input id="shipmentsPerMonth" name="shipmentsPerMonth" type="number" inputmode="decimal" min="0" step="1" value="3" aria-describedby="shipmentsPerMonth-hint shipmentsPerMonth-error" required>
+              </div>
+              <p class="hint" id="shipmentsPerMonth-hint" data-i18n="shipmentsHint">Default: 3 shipments per month.</p>
+              <p class="field-error" id="shipmentsPerMonth-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="timeUnit" data-i18n="timeUnitLabel">Time basis for both audit times</label>
+              <div class="input-wrap">
+                <select id="timeUnit" name="timeUnit" aria-describedby="timeUnit-hint timeUnit-error">
+                  <option value="hours" data-i18n="unitHoursOption">Hours per shipment</option>
+                  <option value="minutes" data-i18n="unitMinutesOption">Minutes per shipment</option>
+                </select>
+              </div>
+              <p class="hint" id="timeUnit-hint" data-i18n="timeUnitHint">Default is Hours so 45 → 12 at 3 shipments/month equals 99 hours saved. Switch to Minutes for shorter audit cycles.</p>
+              <p class="field-error" id="timeUnit-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="manualAuditTime" data-i18n="manualLabel">Manual audit time per shipment</label>
+              <div class="input-wrap has-addon">
+                <input id="manualAuditTime" name="manualAuditTime" type="number" inputmode="decimal" min="0" step="any" value="45" aria-describedby="manualAuditTime-hint manualAuditTime-error" required>
+                <span class="unit-addon" id="manualUnit" aria-hidden="true">hr</span>
+              </div>
+              <p class="hint" id="manualAuditTime-hint" data-i18n="manualHint">Default: 45 hr (2,700 min) per shipment. Your baseline, not a Boxbridge claim.</p>
+              <p class="field-error" id="manualAuditTime-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="boxbridgeAuditTime" data-i18n="boxbridgeLabel">Boxbridge audit time per shipment</label>
+              <div class="input-wrap has-addon">
+                <input id="boxbridgeAuditTime" name="boxbridgeAuditTime" type="number" inputmode="decimal" min="0" step="any" value="12" aria-describedby="boxbridgeAuditTime-hint boxbridgeAuditTime-error" required>
+                <span class="unit-addon" id="boxbridgeUnit" aria-hidden="true">hr</span>
+              </div>
+              <p class="hint" id="boxbridgeAuditTime-hint" data-i18n="boxbridgeHint">Default: 12 hr (720 min) per shipment. Use your own observed or expected time.</p>
+              <p class="field-error" id="boxbridgeAuditTime-error" hidden></p>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend data-i18n="groupCost">Staff cost &amp; fee</legend>
+          <div class="field-grid">
+            <div class="field">
+              <label for="staffCostPerHour" data-i18n="staffCostLabel">Loaded staff cost per hour (USD)</label>
+              <div class="input-wrap">
+                <input id="staffCostPerHour" name="staffCostPerHour" type="number" inputmode="decimal" min="0" step="any" value="8" aria-describedby="staffCostPerHour-hint staffCostPerHour-error" required>
+              </div>
+              <p class="hint" id="staffCostPerHour-hint" data-i18n="staffCostHint">Default: $8/hr. Include salary and overhead if you have them.</p>
+              <p class="field-error" id="staffCostPerHour-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="feePerShipment" data-i18n="feeLabel">Boxbridge fee per audited shipment (USD)</label>
+              <div class="input-wrap">
+                <input id="feePerShipment" name="feePerShipment" type="number" inputmode="decimal" min="0" step="any" value="200" aria-describedby="feePerShipment-hint feePerShipment-error" required>
+              </div>
+              <p class="hint" id="feePerShipment-hint" data-i18n="feeHint">Default: $200 per audited shipment. Edit it to test any quoted fee.</p>
+              <p class="field-error" id="feePerShipment-error" hidden></p>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend><span data-i18n="groupOptional">Optional · your assumptions</span> <span class="opt-pill" data-i18n="optPill">DEFAULTS 0</span></legend>
+          <p class="group-note" data-i18n="optionalNote">Leave these at 0 unless you have a defensible estimate. They are not Boxbridge claims.</p>
+          <div class="field-grid">
+            <div class="field">
+              <label for="avoidedDelayCost" data-i18n="delayCostLabel">Avoided-delay cost per caught issue (USD)</label>
+              <div class="input-wrap">
+                <input id="avoidedDelayCost" name="avoidedDelayCost" type="number" inputmode="decimal" min="0" step="any" value="0" aria-describedby="avoidedDelayCost-hint avoidedDelayCost-error">
+              </div>
+              <p class="hint" id="avoidedDelayCost-hint" data-i18n="delayCostHint">Default: $0. Your own estimate per issue caught before shipment.</p>
+              <p class="field-error" id="avoidedDelayCost-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="caughtIssueRate" data-i18n="caughtRateLabel">Shipments with a caught issue (%)</label>
+              <div class="input-wrap has-addon">
+                <input id="caughtIssueRate" name="caughtIssueRate" type="number" inputmode="decimal" min="0" max="100" step="any" value="0" aria-describedby="caughtIssueRate-hint caughtIssueRate-error">
+                <span class="unit-addon" aria-hidden="true">%</span>
+              </div>
+              <p class="hint" id="caughtIssueRate-hint" data-i18n="caughtRateHint">Default: 0%. Share of shipments where at least one issue is caught.</p>
+              <p class="field-error" id="caughtIssueRate-error" hidden></p>
+            </div>
+            <div class="field full">
+              <label for="setupCost" data-i18n="setupLabel">One-time setup / onboarding cost (USD)</label>
+              <div class="input-wrap">
+                <input id="setupCost" name="setupCost" type="number" inputmode="decimal" min="0" step="any" value="0" aria-describedby="setupCost-hint setupCost-error">
+              </div>
+              <p class="hint" id="setupCost-hint" data-i18n="setupHint">Default: $0. Used only to calculate payback months.</p>
+              <p class="field-error" id="setupCost-error" hidden></p>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="form-foot">
+          <span class="privacy-inline">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <span data-i18n="privacyInline">Runs offline in this tab. No data is sent or saved.</span>
+          </span>
+          <span class="hint" data-i18n="updateHint">Results update automatically.</span>
+        </div>
+      </form>
+    </section>
+
+    <section class="print-only print-inputs" aria-labelledby="printInputsTitle">
+      <h2 id="printInputsTitle" data-i18n="printInputsTitle">Scenario inputs</h2>
+      <dl id="printInputsList"></dl>
+    </section>
+    <section class="panel results-panel" aria-labelledby="resultsTitle">
+      <div class="results-head">
+        <div>
+          <p class="section-kicker" data-i18n="resultsKicker">Your result</p>
+          <h2 id="resultsTitle" data-i18n="resultsTitle">Monthly picture</h2>
+        </div>
+        <span class="scenario-pill"><i aria-hidden="true"></i><span id="scenarioPillText">3 shipments / month</span></span>
+      </div>
+
+      <div class="net-hero" id="netHero">
+        <p class="net-label" data-i18n="netLabel">Net monthly benefit</p>
+        <p class="net-value"><output id="netBenefitMonth">+$192</output></p>
+        <p class="net-sub"><span data-i18n="yearlyLabel">Yearly</span> <strong id="netBenefitYear">+$2,304</strong><span class="dot-sep">·</span><span data-i18n="perShipmentLabel">Per shipment</span> <strong id="netBenefitPerShipment">+$64</strong></p>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi" id="hoursKpi">
+          <p class="kpi-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span data-i18n="hoursMonthLabel">Hours saved / month</span>
+          </p>
+          <p class="kpi-value"><output id="hoursSavedMonth">99</output><span class="kpi-unit" data-i18n="unitHr">hr</span></p>
+          <p class="kpi-sub"><strong id="hoursSavedYear">1,188</strong> <span data-i18n="unitHrYear">hr / year</span></p>
+        </div>
+        <div class="kpi" id="staffKpi">
+          <p class="kpi-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M7 12h.01M17 12h.01"/></svg>
+            <span data-i18n="staffMonthLabel">Staff cost saved / month</span>
+          </p>
+          <p class="kpi-value"><output id="staffSavingsMonth">$792</output></p>
+          <p class="kpi-sub"><span data-i18n="yearlyLabel">Yearly</span> <strong id="staffSavingsYear">$9,504</strong></p>
+        </div>
+        <div class="kpi">
+          <p class="kpi-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+            <span data-i18n="feesMonthLabel">Boxbridge fees / month</span>
+          </p>
+          <p class="kpi-value"><output id="feesMonth">$600</output></p>
+          <p class="kpi-sub"><strong id="feesYear">$7,200</strong> <span data-i18n="perYear">/ year</span><span class="dot-sep">·</span><span id="feesBreakdown">3 × $200</span></p>
+        </div>
+        <div class="kpi" id="avoidedKpi">
+          <p class="kpi-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.4 3.4 7.7 8 9 4.6-1.3 8-4.6 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span data-i18n="avoidedMonthLabel">Avoided-delay value / month</span>
+          </p>
+          <p class="kpi-value"><output id="avoidedDelayValueMonth">$0</output></p>
+          <p class="kpi-sub"><span data-i18n="optionalUpside">Optional upside</span> <span class="dot-sep">·</span> <span data-i18n="yearlyLabel">Yearly</span> <strong id="avoidedDelayValueYear">$0</strong></p>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="mini-card">
+          <p class="mini-label" data-i18n="breakEvenLabel">Break-even fee / shipment</p>
+          <p class="mini-value" id="breakEvenFee">$264</p>
+          <p class="mini-note" id="breakEvenNote">Current $200 fee sits $64 below break-even.</p>
+        </div>
+        <div class="mini-card">
+          <p class="mini-label" data-i18n="paybackLabel">Payback</p>
+          <p class="mini-value" id="paybackValue">0 months</p>
+          <p class="mini-note" id="paybackNote">Immediate — no setup cost entered.</p>
+        </div>
+      </div>
+
+      <div class="flow-card">
+        <div class="flow-head">
+          <h3 data-i18n="flowTitle">Monthly value flow</h3>
+          <span class="flow-caption" data-i18n="flowCaption">Value vs. fees</span>
+        </div>
+        <div class="flow-row">
+          <span class="flow-name" data-i18n="flowStaff">Staff value</span>
+          <span class="flow-track" aria-hidden="true"><span class="flow-fill" id="flowStaffBar"></span></span>
+          <strong id="flowStaffVal">$792</strong>
+        </div>
+        <div class="flow-row" id="flowOptionalRow" hidden>
+          <span class="flow-name" data-i18n="flowOptional">Avoided delay</span>
+          <span class="flow-track" aria-hidden="true"><span class="flow-fill" id="flowOptionalBar"></span></span>
+          <strong id="flowOptionalVal">$0</strong>
+        </div>
+        <div class="flow-row">
+          <span class="flow-name" data-i18n="flowFees">Boxbridge fees</span>
+          <span class="flow-track" aria-hidden="true"><span class="flow-fill fees" id="flowFeesBar"></span></span>
+          <strong id="flowFeesVal">$600</strong>
+        </div>
+        <div class="flow-row">
+          <span class="flow-name" data-i18n="flowNet">Net benefit</span>
+          <span class="flow-track" aria-hidden="true"><span class="flow-fill net" id="flowNetBar"></span></span>
+          <strong id="flowNetVal">+$192</strong>
+        </div>
+        <div class="flow-scale"><span id="flowScaleZero" data-i18n="flowScaleZero">$0</span><span id="flowScaleMax">Peak value $792</span></div>
+      </div>
+    </section>
+  </div>
+
+  <p class="sr-only" id="liveStatus" role="status" aria-live="polite"></p>
+  <section class="formulas-section" aria-labelledby="formulasTitle">
+    <div class="section-head">
+      <p class="section-kicker" data-i18n="formulasKicker">Methodology</p>
+      <h2 id="formulasTitle" data-i18n="formulasTitle">Formulas, visible and live</h2>
+      <p data-i18n="formulasIntro">Every result comes from these lines. The worked examples update with your inputs. Rounding appears only at display.</p>
+    </div>
+    <div class="formula-grid">
+      <article class="formula-card">
+        <div class="formula-top"><span class="formula-num">01</span><span class="formula-tag" data-i18n="tagTime">Time</span></div>
+        <h3 data-i18n="f1Title">Hours saved</h3>
+        <code class="formula-code"><span class="fx">hours_saved/mo</span> = (manual_time − boxbridge_time) × shipments × unit_factor
+<span class="fx">unit_factor</span> = 1 for hours, 1/60 for minutes</code>
+        <p class="formula-work" id="work01">(45 − 12) hr × 3 × 1 = 99 hr / month</p>
+        <p class="formula-note" data-i18n="f1Note">Yearly hours = monthly hours × 12. Negative values mean Boxbridge time exceeds manual time at these inputs.</p>
+      </article>
+      <article class="formula-card">
+        <div class="formula-top"><span class="formula-num">02</span><span class="formula-tag" data-i18n="tagStaff">Staff</span></div>
+        <h3 data-i18n="f2Title">Staff cost saved</h3>
+        <code class="formula-code"><span class="fx">staff_saved/mo</span> = hours_saved/mo × staff_cost_per_hour
+<span class="fx">staff_saved/yr</span> = staff_saved/mo × 12</code>
+        <p class="formula-work" id="work02">99 hr × $8/hr = $792 / month</p>
+        <p class="formula-note" data-i18n="f2Note">Values freed staff capacity at your loaded hourly rate. It is not automatically a cash reduction.</p>
+      </article>
+      <article class="formula-card">
+        <div class="formula-top"><span class="formula-num">03</span><span class="formula-tag" data-i18n="tagFees">Fees &amp; upside</span></div>
+        <h3 data-i18n="f3Title">Fees &amp; optional avoided delay</h3>
+        <code class="formula-code"><span class="fx">fees/mo</span> = shipments × fee_per_shipment
+<span class="fx">optional_value/mo</span> = shipments × (caught_rate ÷ 100) × avoided_cost</code>
+        <p class="formula-work" id="work03">fees = 3 × $200 = $600; optional value = 3 × 0% × $0 = $0</p>
+        <p class="formula-note" data-i18n="f3Note">The optional line counts one caught issue per affected shipment. Leave either optional field at 0 to exclude it.</p>
+      </article>
+      <article class="formula-card">
+        <div class="formula-top"><span class="formula-num">04</span><span class="formula-tag" data-i18n="tagNet">Net</span></div>
+        <h3 data-i18n="f4Title">Net benefit</h3>
+        <code class="formula-code"><span class="fx">net/mo</span> = staff_saved/mo + optional_value/mo − fees/mo
+<span class="fx">net/yr</span> = net/mo × 12</code>
+        <p class="formula-work" id="work04">net = $792 + $0 − $600 = +$192 / month</p>
+        <p class="formula-note" data-i18n="f4Note">Net can be negative when fees exceed the value of time saved. The same formula still applies.</p>
+      </article>
+      <article class="formula-card">
+        <div class="formula-top"><span class="formula-num">05</span><span class="formula-tag" data-i18n="tagPayback">Payback</span></div>
+        <h3 data-i18n="f5Title">Break-even fee &amp; payback</h3>
+        <code class="formula-code"><span class="fx">break_even_fee</span> = (staff_saved/mo + optional_value/mo) ÷ shipments
+<span class="fx">payback_months</span> = setup_cost ÷ net/mo</code>
+        <p class="formula-work" id="work05">break-even = $792 ÷ 3 = $264 / shipment; payback = $0 ÷ $192 = 0 months (immediate)</p>
+        <p class="formula-note" data-i18n="f5Note">Break-even is the fee per shipment where monthly value equals monthly fees. Payback requires positive net benefit; with $0 setup and positive net benefit it is immediate.</p>
+      </article>
+      <article class="formula-card">
+        <div class="formula-top"><span class="formula-num">06</span><span class="formula-tag" data-i18n="tagScope">Scope</span></div>
+        <h3 data-i18n="f6Title">What this model leaves out</h3>
+        <code class="formula-code"><span class="fx">not_modelled</span> = taxes, working-capital timing, internal rollout hours, recovered margin beyond the optional field</code>
+        <p class="formula-note" data-i18n="f6Note">Audit scope, document quality, and shipment mix change real times and outcomes. Use ranges from your own workflow where possible, and review findings with a licensed broker/PPJK.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="notice" aria-labelledby="noticeTitle">
+    <span class="notice-mark" aria-hidden="true">!</span>
+    <div>
+      <h2 id="noticeTitle" data-i18n="noticeTitle">Read before using these numbers</h2>
+      <ul class="notice-list">
+        <li data-i18n="noticeUser"><strong>Assumptions entered by you, not Boxbridge claims</strong></li>
+        <li data-i18n="noticeIllustrative"><strong>Illustrative calculator; results vary by shipment mix and broker review; no guaranteed outcomes</strong></li>
+        <li data-i18n="noticeDelay">Avoided-delay value is off by default ($0) and applies only when you enter both optional fields. Count it only if you can defend the estimate.</li>
+        <li data-i18n="noticeUnit">Time basis: the default scenario reads 45 and 12 as hours per shipment, so 3 × (45 − 12) = 99 hours saved per month. Switched to minutes, the same 45 and 12 mean 99 minutes saved (1.65 hours).</li>
+        <li data-i18n="noticePrivacy">No network requests, analytics, cookies, or uploads. Inputs stay in this browser tab and clear when you close or refresh the page.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <p><strong>Boxbridge</strong> · <span data-i18n="footerTag">Pre-shipment compliance audit</span></p>
+    <p data-i18n="footerNote">Illustrative planning tool. Verify rules, findings, and documents with a licensed broker/PPJK.</p>
+  </footer>
+</main>
+
+<script id="roi-core">
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module && module.exports) { module.exports = api; }
+  else { root.BoxbridgeROI = api; }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var DEFAULTS = Object.freeze({
+    timeUnit: 'hours',
+    shipmentsPerMonth: 3,
+    manualAuditTime: 45,
+    boxbridgeAuditTime: 12,
+    staffCostPerHour: 8,
+    feePerShipment: 200,
+    avoidedDelayCost: 0,
+    caughtIssueRate: 0,
+    setupCost: 0
+  });
+
+  function clean(value) {
+    if (!Number.isFinite(value)) { return 0; }
+    var rounded = Math.round((value + (value < 0 ? -1 : 1) * Number.EPSILON) * 1e6) / 1e6;
+    return rounded === 0 ? 0 : rounded;
+  }
+
+  function num(value, fallback) {
+    if (value === '' || value === null || value === undefined) { return fallback; }
+    var n = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function calculate(raw) {
+    var input = raw || {};
+    var unit = input.timeUnit === 'minutes' ? 'minutes' : 'hours';
+    var unitFactor = unit === 'minutes' ? 1 / 60 : 1;
+
+    var shipments = Math.max(0, num(input.shipmentsPerMonth, DEFAULTS.shipmentsPerMonth));
+    var manual = Math.max(0, num(input.manualAuditTime, DEFAULTS.manualAuditTime));
+    var boxbridge = Math.max(0, num(input.boxbridgeAuditTime, DEFAULTS.boxbridgeAuditTime));
+    var staffRate = Math.max(0, num(input.staffCostPerHour, DEFAULTS.staffCostPerHour));
+    var fee = Math.max(0, num(input.feePerShipment, DEFAULTS.feePerShipment));
+    var avoidedCost = Math.max(0, num(input.avoidedDelayCost, DEFAULTS.avoidedDelayCost));
+    var caughtRate = Math.min(100, Math.max(0, num(input.caughtIssueRate, DEFAULTS.caughtIssueRate)));
+    var setup = Math.max(0, num(input.setupCost, DEFAULTS.setupCost));
+
+    var hoursPerShipmentSaved = (manual - boxbridge) * unitFactor;
+    var hoursSavedMonth = hoursPerShipmentSaved * shipments;
+    var hoursSavedYear = hoursSavedMonth * 12;
+    var staffSavingsMonth = hoursSavedMonth * staffRate;
+    var staffSavingsYear = staffSavingsMonth * 12;
+    var feesMonth = shipments * fee;
+    var feesYear = feesMonth * 12;
+    var caughtIssuesMonth = shipments * (caughtRate / 100);
+    var avoidedDelayValueMonth = caughtIssuesMonth * avoidedCost;
+    var avoidedDelayValueYear = avoidedDelayValueMonth * 12;
+    var totalValueMonth = staffSavingsMonth + avoidedDelayValueMonth;
+    var netBenefitMonth = totalValueMonth - feesMonth;
+    var netBenefitYear = netBenefitMonth * 12;
+    var breakEvenFeePerShipment = shipments > 0 ? totalValueMonth / shipments : null;
+    var feeHeadroomPerShipment = shipments > 0 ? breakEvenFeePerShipment - fee : null;
+    var netBenefitPerShipment = shipments > 0 ? netBenefitMonth / shipments : null;
+
+    var paybackMonths = null;
+    var paybackStatus = 'not-recovered';
+    if (netBenefitMonth > 0) {
+      paybackMonths = setup / netBenefitMonth;
+      paybackStatus = setup > 0 ? 'months' : 'immediate';
+    }
+
+    return {
+      timeUnit: unit,
+      unitFactor: unitFactor,
+      shipmentsPerMonth: shipments,
+      manualAuditTime: manual,
+      boxbridgeAuditTime: boxbridge,
+      staffCostPerHour: staffRate,
+      feePerShipment: fee,
+      avoidedDelayCost: avoidedCost,
+      caughtIssueRate: caughtRate,
+      setupCost: setup,
+      hoursPerShipmentSaved: clean(hoursPerShipmentSaved),
+      hoursSavedMonth: clean(hoursSavedMonth),
+      hoursSavedYear: clean(hoursSavedYear),
+      staffSavingsMonth: clean(staffSavingsMonth),
+      staffSavingsYear: clean(staffSavingsYear),
+      feesMonth: clean(feesMonth),
+      feesYear: clean(feesYear),
+      caughtIssuesMonth: clean(caughtIssuesMonth),
+      avoidedDelayValueMonth: clean(avoidedDelayValueMonth),
+      avoidedDelayValueYear: clean(avoidedDelayValueYear),
+      totalValueMonth: clean(totalValueMonth),
+      netBenefitMonth: clean(netBenefitMonth),
+      netBenefitYear: clean(netBenefitYear),
+      breakEvenFeePerShipment: breakEvenFeePerShipment === null ? null : clean(breakEvenFeePerShipment),
+      feeHeadroomPerShipment: feeHeadroomPerShipment === null ? null : clean(feeHeadroomPerShipment),
+      netBenefitPerShipment: netBenefitPerShipment === null ? null : clean(netBenefitPerShipment),
+      paybackMonths: paybackMonths === null ? null : clean(paybackMonths),
+      paybackStatus: paybackStatus
+    };
+  }
+
+  return { DEFAULTS: DEFAULTS, calculate: calculate, clean: clean };
+});
+</script>
+<script id="roi-ui">
+(function () {
+  'use strict';
+
+  var EN = {
+    skip: 'Skip to calculator',
+    docTitle: 'Boxbridge — ROI & Payback Calculator',
+    brandSub: 'ROI & Payback',
+    printBtn: 'Print / Save PDF',
+    localStrong: 'Local file.',
+    localNote: 'Double-click this HTML file to open it in any modern browser — no server, install, account, or connection needed.',
+    printTitle: 'ROI & Payback Calculator — scenario summary',
+    printSubtitle: 'Pre-shipment document audit · Generated locally from user-entered assumptions',
+    printInputsTitle: 'Scenario inputs',
+    eyebrow: 'Pre-shipment document audit · ROI calculator',
+    h1: 'What a cleaner pre-shipment file is worth to your team.',
+    lede: 'Put your own volume, audit time, staff cost, and fee on the table. See the monthly value, yearly value, payback, and break-even fee update as you type — nothing leaves this page.',
+    asideTitle: 'Built for your assumptions',
+    asideBody: 'No testimonials, no market projections, no hidden benchmarks. Just the arithmetic on the numbers you enter, with every formula shown below.',
+    inputsKicker: 'Your inputs',
+    inputsTitle: 'Set the scenario',
+    resetBtn: 'Reset defaults',
+    groupTime: 'Volume & audit time',
+    shipmentsLabel: 'Shipments audited per month',
+    shipmentsHint: 'Default: 3 shipments per month.',
+    timeUnitLabel: 'Time basis for both audit times',
+    unitHoursOption: 'Hours per shipment',
+    unitMinutesOption: 'Minutes per shipment',
+    timeUnitHint: 'Default is Hours so 45 → 12 at 3 shipments/month equals 99 hours saved. Switch to Minutes for shorter audit cycles.',
+    manualLabel: 'Manual audit time per shipment',
+    manualHint: 'Default: 45 hr (2,700 min) per shipment. Your baseline, not a Boxbridge claim.',
+    boxbridgeLabel: 'Boxbridge audit time per shipment',
+    boxbridgeHint: 'Default: 12 hr (720 min) per shipment. Use your own observed or expected time.',
+    groupCost: 'Staff cost & fee',
+    staffCostLabel: 'Loaded staff cost per hour (USD)',
+    staffCostHint: 'Default: $8/hr. Include salary and overhead if you have them.',
+    feeLabel: 'Boxbridge fee per audited shipment (USD)',
+    feeHint: 'Default: $200 per audited shipment. Edit it to test any quoted fee.',
+    groupOptional: 'Optional · your assumptions',
+    optPill: 'DEFAULTS 0',
+    optionalNote: 'Leave these at 0 unless you have a defensible estimate. They are not Boxbridge claims.',
+    delayCostLabel: 'Avoided-delay cost per caught issue (USD)',
+    delayCostHint: 'Default: $0. Your own estimate per issue caught before shipment.',
+    caughtRateLabel: 'Shipments with a caught issue (%)',
+    caughtRateHint: 'Default: 0%. Share of shipments where at least one issue is caught.',
+    setupLabel: 'One-time setup / onboarding cost (USD)',
+    setupHint: 'Default: $0. Used only to calculate payback months.',
+    privacyInline: 'Runs offline in this tab. No data is sent or saved.',
+    updateHint: 'Results update automatically.',
+    resultsKicker: 'Your result',
+    resultsTitle: 'Monthly picture',
+    netLabel: 'Net monthly benefit',
+    yearlyLabel: 'Yearly',
+    perShipmentLabel: 'Per shipment',
+    hoursMonthLabel: 'Hours saved / month',
+    unitHr: 'hr',
+    unitHrYear: 'hr / year',
+    staffMonthLabel: 'Staff cost saved / month',
+    feesMonthLabel: 'Boxbridge fees / month',
+    perYear: '/ year',
+    avoidedMonthLabel: 'Avoided-delay value / month',
+    optionalUpside: 'Optional upside',
+    breakEvenLabel: 'Break-even fee / shipment',
+    paybackLabel: 'Payback',
+    flowTitle: 'Monthly value flow',
+    flowCaption: 'Value vs. fees',
+    flowStaff: 'Staff value',
+    flowOptional: 'Avoided delay',
+    flowFees: 'Boxbridge fees',
+    flowNet: 'Net benefit',
+    flowScaleZero: '$0',
+    flowScaleMax: 'Peak value {value}',
+    formulasKicker: 'Methodology',
+    formulasTitle: 'Formulas, visible and live',
+    formulasIntro: 'Every result comes from these lines. The worked examples update with your inputs. Rounding appears only at display.',
+    tagTime: 'Time', tagStaff: 'Staff', tagFees: 'Fees & upside', tagNet: 'Net', tagPayback: 'Payback', tagScope: 'Scope',
+    f1Title: 'Hours saved',
+    f1Note: 'Yearly hours = monthly hours × 12. Negative values mean Boxbridge time exceeds manual time at these inputs.',
+    f2Title: 'Staff cost saved',
+    f2Note: 'Values freed staff capacity at your loaded hourly rate. It is not automatically a cash reduction.',
+    f3Title: 'Fees & optional avoided delay',
+    f3Note: 'The optional line counts one caught issue per affected shipment. Leave either optional field at 0 to exclude it.',
+    f4Title: 'Net benefit',
+    f4Note: 'Net can be negative when fees exceed the value of time saved. The same formula still applies.',
+    f5Title: 'Break-even fee & payback',
+    f5Note: 'Break-even is the fee per shipment where monthly value equals monthly fees. Payback requires positive net benefit; with $0 setup and positive net benefit it is immediate.',
+    f6Title: 'What this model leaves out',
+    f6Note: 'Audit scope, document quality, and shipment mix change real times and outcomes. Use ranges from your own workflow where possible, and review findings with a licensed broker/PPJK.',
+    noticeTitle: 'Read before using these numbers',
+    noticeUser: 'Assumptions entered by you, not Boxbridge claims',
+    noticeIllustrative: 'Illustrative calculator; results vary by shipment mix and broker review; no guaranteed outcomes',
+    noticeDelay: 'Avoided-delay value is off by default ($0) and applies only when you enter both optional fields. Count it only if you can defend the estimate.',
+    noticeUnit: 'Time basis: the default scenario reads 45 and 12 as hours per shipment, so 3 × (45 − 12) = 99 hours saved per month. Switched to minutes, the same 45 and 12 mean 99 minutes saved (1.65 hours).',
+    noticePrivacy: 'No network requests, analytics, cookies, or uploads. Inputs stay in this browser tab and clear when you close or refresh the page.',
+    footerTag: 'Pre-shipment compliance audit',
+    footerNote: 'Illustrative planning tool. Verify rules, findings, and documents with a licensed broker/PPJK.',
+    errRequired: 'Enter a number.',
+    errNumber: 'Use a valid number.',
+    errNegative: 'Use 0 or a positive number.',
+    errMax100: 'Use a value from 0 to 100.',
+    unitShipmentsPerMonth: 'shipments / month',
+    unitHourAddon: 'hr',
+    unitMinuteAddon: 'min',
+    unitMonths: 'months',
+    perMonthSuffix: '/ month',
+    perShipmentSuffix: '/ shipment',
+    immediateTag: '(immediate)',
+    workFeesWord: 'fees',
+    workOptionalWord: 'optional value',
+    breakEvenBelow: 'Current {fee} fee sits {amount} below break-even per shipment.',
+    breakEvenAbove: 'Current {fee} fee sits {amount} above break-even per shipment.',
+    breakEvenAt: 'Current {fee} fee matches break-even per shipment.',
+    breakEvenNoShipments: 'Add at least one shipment to calculate break-even.',
+    paybackImmediateNote: 'Immediate — no setup cost entered.',
+    paybackMonthsNote: 'Setup {setup} ÷ net {net} per month.',
+    paybackNever: 'Not recovered',
+    paybackNeverNote: 'Net monthly benefit is not positive at these inputs.',
+    notAvailable: 'n/a',
+    resetDone: 'Defaults restored.',
+    printInputs: {
+      shipments: 'Shipments / month',
+      timeUnit: 'Time basis',
+      manual: 'Manual audit time / shipment',
+      boxbridge: 'Boxbridge audit time / shipment',
+      staff: 'Loaded staff cost / hour',
+      fee: 'Fee / audited shipment',
+      optionalHead: 'Optional · your assumptions',
+      delay: 'Avoided-delay cost / caught issue',
+      rate: 'Shipments with a caught issue',
+      setup: 'One-time setup cost'
+    },
+    liveSummary: 'Net monthly benefit {net}. Hours saved per month: {hours}. Payback: {payback}.'
+  };
+  var ID = {
+    skip: 'Lewati ke kalkulator',
+    docTitle: 'Boxbridge — Kalkulator ROI & Balik Modal',
+    brandSub: 'ROI & Balik Modal',
+    printBtn: 'Cetak / Simpan PDF',
+    localStrong: 'File lokal.',
+    localNote: 'Klik dua kali file HTML ini untuk membukanya di browser modern — tanpa server, instalasi, akun, atau koneksi.',
+    printTitle: 'Kalkulator ROI & Balik Modal — ringkasan skenario',
+    printSubtitle: 'Audit dokumen pra-pengiriman · Dibuat lokal dari asumsi yang Anda masukkan',
+    printInputsTitle: 'Input skenario',
+    eyebrow: 'Audit dokumen pra-pengiriman · Kalkulator ROI',
+    h1: 'Berapa nilai berkas pra-pengiriman yang lebih bersih bagi tim Anda?',
+    lede: 'Masukkan volume, waktu audit, biaya staf, dan fee versi Anda sendiri. Lihat nilai bulanan, nilai tahunan, balik modal, dan fee impas berubah saat Anda mengetik — tidak ada data yang keluar dari halaman ini.',
+    asideTitle: 'Dibangun dari asumsi Anda',
+    asideBody: 'Tanpa testimoni, proyeksi pasar, atau tolok ukur tersembunyi. Hanya aritmetika dari angka yang Anda masukkan, dengan setiap rumus ditampilkan di bawah.',
+    inputsKicker: 'Input Anda',
+    inputsTitle: 'Atur skenario',
+    resetBtn: 'Kembalikan default',
+    groupTime: 'Volume & waktu audit',
+    shipmentsLabel: 'Pengiriman yang diaudit per bulan',
+    shipmentsHint: 'Default: 3 pengiriman per bulan.',
+    timeUnitLabel: 'Satuan waktu untuk kedua waktu audit',
+    unitHoursOption: 'Jam per pengiriman',
+    unitMinutesOption: 'Menit per pengiriman',
+    timeUnitHint: 'Default Jam, sehingga 45 → 12 pada 3 pengiriman/bulan = 99 jam hemat. Pilih Menit untuk siklus audit yang lebih singkat.',
+    manualLabel: 'Waktu audit manual per pengiriman',
+    manualHint: 'Default: 45 jam (2.700 menit) per pengiriman. Baseline Anda, bukan klaim Boxbridge.',
+    boxbridgeLabel: 'Waktu audit Boxbridge per pengiriman',
+    boxbridgeHint: 'Default: 12 jam (720 menit) per pengiriman. Gunakan waktu yang Anda amati atau perkirakan.',
+    groupCost: 'Biaya staf & fee',
+    staffCostLabel: 'Biaya staf per jam (USD, termasuk beban)',
+    staffCostHint: 'Default: $8/jam. Sertakan gaji dan overhead bila tersedia.',
+    feeLabel: 'Fee Boxbridge per pengiriman yang diaudit (USD)',
+    feeHint: 'Default: $200 per pengiriman yang diaudit. Ubah untuk menguji penawaran fee apa pun.',
+    groupOptional: 'Opsional · asumsi Anda',
+    optPill: 'DEFAULT 0',
+    optionalNote: 'Biarkan 0 kecuali Anda punya perkiraan yang bisa dipertanggungjawabkan. Ini bukan klaim Boxbridge.',
+    delayCostLabel: 'Biaya keterlambatan yang dihindari per temuan (USD)',
+    delayCostHint: 'Default: $0. Perkiraan Anda sendiri per temuan yang tertangkap sebelum kirim.',
+    caughtRateLabel: 'Pengiriman dengan temuan tertangkap (%)',
+    caughtRateHint: 'Default: 0%. Porsi pengiriman yang setidaknya punya satu temuan tertangkap.',
+    setupLabel: 'Biaya setup / onboarding sekali bayar (USD)',
+    setupHint: 'Default: $0. Hanya dipakai untuk menghitung bulan balik modal.',
+    privacyInline: 'Berjalan offline di tab ini. Tidak ada data yang dikirim atau disimpan.',
+    updateHint: 'Hasil diperbarui otomatis.',
+    resultsKicker: 'Hasil Anda',
+    resultsTitle: 'Gambaran bulanan',
+    netLabel: 'Manfaat bersih bulanan',
+    yearlyLabel: 'Tahunan',
+    perShipmentLabel: 'Per pengiriman',
+    hoursMonthLabel: 'Jam hemat / bulan',
+    unitHr: 'jam',
+    unitHrYear: 'jam / tahun',
+    staffMonthLabel: 'Penghematan biaya staf / bulan',
+    feesMonthLabel: 'Fee Boxbridge / bulan',
+    perYear: '/ tahun',
+    avoidedMonthLabel: 'Nilai keterlambatan dihindari / bulan',
+    optionalUpside: 'Potensi opsional',
+    breakEvenLabel: 'Fee impas / pengiriman',
+    paybackLabel: 'Balik modal',
+    flowTitle: 'Arus nilai bulanan',
+    flowCaption: 'Nilai vs. fee',
+    flowStaff: 'Nilai staf',
+    flowOptional: 'Hindari keterlambatan',
+    flowFees: 'Fee Boxbridge',
+    flowNet: 'Manfaat bersih',
+    flowScaleZero: '$0',
+    flowScaleMax: 'Nilai puncak {value}',
+    formulasKicker: 'Metodologi',
+    formulasTitle: 'Rumus, terlihat dan langsung dihitung',
+    formulasIntro: 'Setiap hasil berasal dari baris-baris ini. Contoh hitungan diperbarui mengikuti input Anda. Pembulatan hanya terjadi saat ditampilkan.',
+    tagTime: 'Waktu', tagStaff: 'Staf', tagFees: 'Fee & potensi', tagNet: 'Bersih', tagPayback: 'Balik modal', tagScope: 'Cakupan',
+    f1Title: 'Jam yang dihemat',
+    f1Note: 'Jam tahunan = jam bulanan × 12. Nilai negatif berarti waktu Boxbridge melebihi waktu manual pada input ini.',
+    f2Title: 'Penghematan biaya staf',
+    f2Note: 'Menilai kapasitas staf yang terbebaskan pada tarif per jam Anda. Ini belum tentu pengurangan pengeluaran tunai.',
+    f3Title: 'Fee & potensi penghematan keterlambatan',
+    f3Note: 'Baris opsional menghitung satu temuan per pengiriman terdampak. Biarkan salah satu kolom opsional di 0 untuk mengecualikannya.',
+    f4Title: 'Manfaat bersih',
+    f4Note: 'Manfaat bersih bisa negatif bila fee melebihi nilai waktu yang dihemat. Rumusnya tetap sama.',
+    f5Title: 'Fee impas & balik modal',
+    f5Note: 'Impas adalah fee per pengiriman saat nilai bulanan sama dengan total fee bulanan. Balik modal butuh manfaat bersih positif; dengan setup $0 dan manfaat positif, balik modal langsung tercapai.',
+    f6Title: 'Yang tidak dimodelkan',
+    f6Note: 'Cakupan audit, kualitas dokumen, dan campuran pengiriman mengubah waktu serta hasil nyata. Gunakan rentang dari alur kerja Anda sendiri bila memungkinkan, dan tinjau temuan bersama broker/PPJK berlisensi.',
+    noticeTitle: 'Baca sebelum memakai angka ini',
+    noticeUser: 'Asumsi yang Anda masukkan sendiri, bukan klaim Boxbridge',
+    noticeIllustrative: 'Kalkulator ilustratif; hasil bervariasi menurut campuran pengiriman dan review broker; tidak ada hasil yang dijamin',
+    noticeDelay: 'Nilai keterlambatan yang dihindari default-nya mati ($0) dan hanya berlaku bila Anda mengisi kedua kolom opsional. Hitung hanya jika Anda bisa mempertanggungjawabkan perkiraannya.',
+    noticeUnit: 'Satuan waktu: skenario default membaca 45 dan 12 sebagai jam per pengiriman, sehingga 3 × (45 − 12) = 99 jam hemat per bulan. Bila diganti ke menit, angka 45 dan 12 yang sama berarti 99 menit hemat (1,65 jam).',
+    noticePrivacy: 'Tanpa permintaan jaringan, analitik, cookie, atau unggahan. Input tetap di tab browser ini dan hilang saat Anda menutup atau memuat ulang halaman.',
+    footerTag: 'Audit kepatuhan pra-pengiriman',
+    footerNote: 'Alat perencanaan ilustratif. Verifikasi aturan, temuan, dan dokumen bersama broker/PPJK berlisensi.',
+    errRequired: 'Masukkan angka.',
+    errNumber: 'Gunakan angka yang valid.',
+    errNegative: 'Gunakan 0 atau angka positif.',
+    errMax100: 'Gunakan nilai 0 sampai 100.',
+    unitShipmentsPerMonth: 'pengiriman / bulan',
+    unitHourAddon: 'jam',
+    unitMinuteAddon: 'menit',
+    unitMonths: 'bulan',
+    perMonthSuffix: '/ bulan',
+    perShipmentSuffix: '/ pengiriman',
+    immediateTag: '(segera)',
+    workFeesWord: 'biaya',
+    workOptionalWord: 'nilai opsional',
+    breakEvenBelow: 'Fee {fee} saat ini berada {amount} di bawah titik impas per pengiriman.',
+    breakEvenAbove: 'Fee {fee} saat ini berada {amount} di atas titik impas per pengiriman.',
+    breakEvenAt: 'Fee {fee} saat ini sama dengan titik impas per pengiriman.',
+    breakEvenNoShipments: 'Tambahkan minimal satu pengiriman untuk menghitung titik impas.',
+    paybackImmediateNote: 'Segera — tanpa biaya setup.',
+    paybackMonthsNote: 'Setup {setup} ÷ manfaat bersih {net} per bulan.',
+    paybackNever: 'Tidak kembali',
+    paybackNeverNote: 'Manfaat bersih bulanan tidak positif pada input ini.',
+    notAvailable: 'tidak tersedia',
+    resetDone: 'Nilai default dikembalikan.',
+    printInputs: {
+      shipments: 'Pengiriman / bulan',
+      timeUnit: 'Satuan waktu',
+      manual: 'Waktu audit manual / pengiriman',
+      boxbridge: 'Waktu audit Boxbridge / pengiriman',
+      staff: 'Biaya staf / jam',
+      fee: 'Fee / pengiriman diaudit',
+      optionalHead: 'Opsional · asumsi Anda',
+      delay: 'Biaya keterlambatan / temuan',
+      rate: 'Pengiriman dengan temuan tertangkap',
+      setup: 'Biaya setup sekali bayar'
+    },
+    liveSummary: 'Manfaat bersih bulanan {net}. Jam hemat per bulan: {hours}. Balik modal: {payback}.'
+  };
+
+  var I18N = { en: EN, id: ID };
+  var ROOT = window.BoxbridgeROI;
+  var state = { lang: 'en' };
+  var announceTimer = null;
+  var FIELD_IDS = ['shipmentsPerMonth', 'manualAuditTime', 'boxbridgeAuditTime', 'staffCostPerHour', 'feePerShipment', 'avoidedDelayCost', 'caughtIssueRate', 'setupCost'];
+  var OPTIONAL_IDS = ['avoidedDelayCost', 'caughtIssueRate', 'setupCost'];
+
+  function lookup(dict, key) {
+    if (Object.prototype.hasOwnProperty.call(dict, key)) { return dict[key]; }
+    var parts = key.split('.');
+    var cursor = dict;
+    for (var i = 0; i < parts.length; i++) {
+      if (cursor === null || typeof cursor !== 'object' || !Object.prototype.hasOwnProperty.call(cursor, parts[i])) { return undefined; }
+      cursor = cursor[parts[i]];
+    }
+    return cursor;
+  }
+  function t(key) {
+    var value = lookup(I18N[state.lang], key);
+    return value === undefined ? key : value;
+  }
+  function locale() { return state.lang === 'id' ? 'id-ID' : 'en-US'; }
+  function el(id) { return document.getElementById(id); }
+  function fill(template, values) {
+    return template.replace(/\{(\w+)\}/g, function (match, key) {
+      return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : match;
+    });
+  }
+  function trimNumber(value) {
+    return Math.round((Math.abs(value) + Number.EPSILON) * 100) / 100 * (value < 0 ? -1 : 1);
+  }
+  function money(value) {
+    var n = trimNumber(Number(value) || 0);
+    var abs = Math.abs(n);
+    var isInt = Math.abs(abs - Math.round(abs)) < 0.000001;
+    var formatted = new Intl.NumberFormat(locale(), {
+      style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol',
+      minimumFractionDigits: isInt ? 0 : 2, maximumFractionDigits: 2
+    }).format(abs);
+    return (n < -0.000001 ? '-' : '') + formatted;
+  }
+  function signedMoney(value) {
+    var n = Number(value) || 0;
+    if (n > 0.000001) { return '+' + money(n); }
+    if (n < -0.000001) { return '-' + money(Math.abs(n)).replace(/^-/, ''); }
+    return money(0);
+  }
+  function plainNumber(value, digits) {
+    return new Intl.NumberFormat(locale(), { maximumFractionDigits: digits === undefined ? 2 : digits }).format(Number(value) || 0);
+  }
+  function formatHours(value) { return plainNumber(value, 2); }
+  function formatMonths(value) {
+    var n = Number(value) || 0;
+    return new Intl.NumberFormat(locale(), {
+      minimumFractionDigits: n < 1 ? 2 : 1,
+      maximumFractionDigits: n < 1 ? 2 : 1
+    }).format(n);
+  }
+  function readField(id, optional, max) {
+    var node = el(id);
+    var raw = node.value.trim();
+    var errorKey = '';
+    var value = 0;
+    if (node.validity && node.validity.badInput) {
+      errorKey = 'errNumber';
+    } else if (raw === '') {
+      if (!optional) { errorKey = 'errRequired'; }
+    } else {
+      value = Number(raw);
+      if (!Number.isFinite(value)) { errorKey = 'errNumber'; value = 0; }
+      else if (value < 0) { errorKey = 'errNegative'; }
+      else if (max !== undefined && value > max) { errorKey = max === 100 ? 'errMax100' : 'errNegative'; }
+    }
+    var errorNode = el(id + '-error');
+    if (errorKey) {
+      errorNode.textContent = t(errorKey);
+      errorNode.hidden = false;
+      node.setAttribute('aria-invalid', 'true');
+    } else {
+      errorNode.textContent = '';
+      errorNode.hidden = true;
+      node.removeAttribute('aria-invalid');
+    }
+    return value;
+  }
+
+  function readInputs() {
+    var rate = readField('caughtIssueRate', true, 100);
+    return {
+      timeUnit: el('timeUnit').value === 'minutes' ? 'minutes' : 'hours',
+      shipmentsPerMonth: readField('shipmentsPerMonth', false),
+      manualAuditTime: readField('manualAuditTime', false),
+      boxbridgeAuditTime: readField('boxbridgeAuditTime', false),
+      staffCostPerHour: readField('staffCostPerHour', false),
+      feePerShipment: readField('feePerShipment', false),
+      avoidedDelayCost: readField('avoidedDelayCost', true),
+      caughtIssueRate: Math.min(100, Math.max(0, rate)),
+      setupCost: readField('setupCost', true)
+    };
+  }
+
+  function operand(value) {
+    var n = Number(value) || 0;
+    return n < -0.000001 ? '-' + money(Math.abs(n)).replace(/^-/, '') : money(n);
+  }
+  function savedDisplay(value) {
+    var n = Number(value) || 0;
+    return n < -0.000001 ? '-' + money(Math.abs(n)).replace(/^-/, '') : money(n);
+  }
+  function percentText(value) {
+    return plainNumber(value, 2) + '%';
+  }
+
+  var lastResult = null;
+
+  function render() {
+    var input = readInputs();
+    var r = ROOT.calculate(input);
+    lastResult = r;
+    var unitKey = r.timeUnit === 'minutes' ? 'unitMinuteAddon' : 'unitHourAddon';
+    var unitWord = t(unitKey);
+    var hourWord = t('unitHourAddon');
+    var perMonth = t('perMonthSuffix');
+    var isNegNet = r.netBenefitMonth < -0.000001;
+
+    el('manualUnit').textContent = unitWord;
+    el('boxbridgeUnit').textContent = unitWord;
+
+    el('netHero').classList.toggle('is-negative', isNegNet);
+    el('netBenefitMonth').textContent = signedMoney(r.netBenefitMonth);
+    el('netBenefitYear').textContent = signedMoney(r.netBenefitYear);
+    el('netBenefitPerShipment').textContent = r.netBenefitPerShipment === null ? '—' : signedMoney(r.netBenefitPerShipment);
+
+    el('hoursSavedMonth').textContent = formatHours(r.hoursSavedMonth);
+    el('hoursSavedYear').textContent = formatHours(r.hoursSavedYear);
+    el('hoursKpi').classList.toggle('is-negative', r.hoursSavedMonth < -0.000001);
+    el('staffSavingsMonth').textContent = savedDisplay(r.staffSavingsMonth);
+    el('staffSavingsYear').textContent = savedDisplay(r.staffSavingsYear);
+    el('staffKpi').classList.toggle('is-negative', r.staffSavingsMonth < -0.000001);
+
+    el('feesMonth').textContent = money(r.feesMonth);
+    el('feesYear').textContent = money(r.feesYear);
+    el('feesBreakdown').textContent = plainNumber(r.shipmentsPerMonth, 2) + ' × ' + money(r.feePerShipment);
+    el('avoidedDelayValueMonth').textContent = money(r.avoidedDelayValueMonth);
+    el('avoidedDelayValueYear').textContent = money(r.avoidedDelayValueYear);
+    el('scenarioPillText').textContent = plainNumber(r.shipmentsPerMonth, 2) + ' ' + t('unitShipmentsPerMonth');
+
+    if (r.breakEvenFeePerShipment === null) {
+      el('breakEvenFee').textContent = '—';
+      el('breakEvenNote').textContent = t('breakEvenNoShipments');
+    } else {
+      el('breakEvenFee').textContent = money(r.breakEvenFeePerShipment);
+      var headroom = r.feeHeadroomPerShipment;
+      var noteValues = { fee: money(r.feePerShipment) };
+      if (Math.abs(headroom) < 0.005) {
+        el('breakEvenNote').textContent = fill(t('breakEvenAt'), noteValues);
+      } else if (headroom > 0) {
+        noteValues.amount = money(headroom);
+        el('breakEvenNote').textContent = fill(t('breakEvenBelow'), noteValues);
+      } else {
+        noteValues.amount = money(Math.abs(headroom));
+        el('breakEvenNote').textContent = fill(t('breakEvenAbove'), noteValues);
+      }
+    }
+
+    var paybackShort;
+    if (r.paybackStatus === 'immediate') {
+      el('paybackValue').textContent = '0 ' + t('unitMonths');
+      el('paybackNote').textContent = t('paybackImmediateNote');
+      paybackShort = '0 ' + t('unitMonths');
+    } else if (r.paybackStatus === 'months') {
+      el('paybackValue').textContent = formatMonths(r.paybackMonths) + ' ' + t('unitMonths');
+      el('paybackNote').textContent = fill(t('paybackMonthsNote'), { setup: money(r.setupCost), net: signedMoney(r.netBenefitMonth) });
+      paybackShort = el('paybackValue').textContent;
+    } else {
+      el('paybackValue').textContent = t('paybackNever');
+      el('paybackNote').textContent = t('paybackNeverNote');
+      paybackShort = t('paybackNever');
+    }
+
+    var staffValue = r.staffSavingsMonth;
+    var optionalValue = r.avoidedDelayValueMonth;
+    var showOptional = optionalValue > 0.000001;
+    el('flowOptionalRow').hidden = !showOptional;
+    var netAbs = Math.abs(r.netBenefitMonth);
+    var peak = Math.max(staffValue, optionalValue, r.feesMonth, netAbs, 0);
+    var setBar = function (id, value) {
+      el(id).style.width = (peak > 0 ? Math.min(100, (value / peak) * 100) : 0).toFixed(2) + '%';
+    };
+    setBar('flowStaffBar', Math.max(0, staffValue));
+    setBar('flowOptionalBar', optionalValue);
+    setBar('flowFeesBar', r.feesMonth);
+    var netBar = el('flowNetBar');
+    netBar.classList.toggle('is-negative', isNegNet);
+    setBar('flowNetBar', netAbs);
+
+    var flowStaffVal = el('flowStaffVal');
+    flowStaffVal.textContent = savedDisplay(staffValue);
+    flowStaffVal.classList.toggle('is-negative', staffValue < -0.000001);
+    flowStaffVal.classList.toggle('is-positive', staffValue > 0.000001);
+    el('flowOptionalVal').textContent = money(optionalValue);
+    el('flowFeesVal').textContent = money(r.feesMonth);
+    var flowNetVal = el('flowNetVal');
+    flowNetVal.textContent = signedMoney(r.netBenefitMonth);
+    flowNetVal.classList.toggle('is-negative', isNegNet);
+    flowNetVal.classList.toggle('is-positive', r.netBenefitMonth > 0.000001);
+    el('flowScaleZero').textContent = money(0);
+    el('flowScaleMax').textContent = fill(t('flowScaleMax'), { value: money(peak) });
+
+    var factorText = r.timeUnit === 'minutes' ? '1/60' : '1';
+    el('work01').textContent = '(' + plainNumber(r.manualAuditTime, 2) + ' − ' + plainNumber(r.boxbridgeAuditTime, 2) + ') ' + unitWord + ' × ' + plainNumber(r.shipmentsPerMonth, 2) + ' × ' + factorText + ' = ' + formatHours(r.hoursSavedMonth) + ' ' + hourWord + ' ' + perMonth;
+    el('work02').textContent = formatHours(r.hoursSavedMonth) + ' ' + hourWord + ' × ' + money(r.staffCostPerHour) + '/' + hourWord + ' = ' + savedDisplay(r.staffSavingsMonth) + ' ' + perMonth;
+    el('work03').textContent = t('workFeesWord') + ' = ' + plainNumber(r.shipmentsPerMonth, 2) + ' × ' + money(r.feePerShipment) + ' = ' + money(r.feesMonth) + '; ' + t('workOptionalWord') + ' = ' + plainNumber(r.shipmentsPerMonth, 2) + ' × ' + percentText(r.caughtIssueRate) + ' × ' + money(r.avoidedDelayCost) + ' = ' + money(r.avoidedDelayValueMonth);
+    el('work04').textContent = 'net = ' + operand(staffValue) + ' + ' + operand(optionalValue) + ' − ' + money(r.feesMonth) + ' = ' + signedMoney(r.netBenefitMonth) + ' ' + perMonth;
+
+    var breakEvenWork = r.breakEvenFeePerShipment === null
+      ? t('notAvailable')
+      : operand(r.totalValueMonth) + ' ÷ ' + plainNumber(r.shipmentsPerMonth, 2) + ' = ' + money(r.breakEvenFeePerShipment) + ' ' + t('perShipmentSuffix');
+    var paybackWork;
+    if (r.paybackStatus === 'immediate') {
+      paybackWork = money(r.setupCost) + ' ÷ ' + operand(r.netBenefitMonth) + ' = 0 ' + t('unitMonths') + ' ' + t('immediateTag');
+    } else if (r.paybackStatus === 'months') {
+      paybackWork = money(r.setupCost) + ' ÷ ' + operand(r.netBenefitMonth) + ' = ' + formatMonths(r.paybackMonths) + ' ' + t('unitMonths');
+    } else {
+      paybackWork = money(r.setupCost) + ' ÷ ' + operand(r.netBenefitMonth) + ' = ' + t('paybackNever').toLowerCase();
+    }
+    el('work05').textContent = 'break-even = ' + breakEvenWork + '; payback = ' + paybackWork;
+
+    renderPrintInputs(r);
+    return r;
+  }
+
+  function renderPrintInputs(r) {
+    var list = el('printInputsList');
+    while (list.firstChild) { list.removeChild(list.firstChild); }
+    function add(label, value, cls) {
+      var dt = document.createElement('dt');
+      dt.textContent = label;
+      if (cls) { dt.className = cls; }
+      list.appendChild(dt);
+      if (value !== null) {
+        var dd = document.createElement('dd');
+        dd.textContent = value;
+        list.appendChild(dd);
+      }
+    }
+    function timeText(value) {
+      if (r.timeUnit === 'minutes') {
+        return plainNumber(value, 2) + ' ' + t('unitMinuteAddon') + ' (' + plainNumber(value / 60, 2) + ' ' + t('unitHourAddon') + ')';
+      }
+      return plainNumber(value, 2) + ' ' + t('unitHourAddon') + ' (' + plainNumber(value * 60, 2) + ' ' + t('unitMinuteAddon') + ')';
+    }
+    add(t('printInputs.shipments'), plainNumber(r.shipmentsPerMonth, 2));
+    add(t('printInputs.timeUnit'), r.timeUnit === 'hours' ? t('unitHoursOption') : t('unitMinutesOption'));
+    add(t('printInputs.manual'), timeText(r.manualAuditTime));
+    add(t('printInputs.boxbridge'), timeText(r.boxbridgeAuditTime));
+    add(t('printInputs.staff'), money(r.staffCostPerHour) + ' / ' + t('unitHourAddon'));
+    add(t('printInputs.fee'), money(r.feePerShipment));
+    add(t('printInputs.optionalHead'), null, 'print-opt-head');
+    add(t('printInputs.delay'), money(r.avoidedDelayCost));
+    add(t('printInputs.rate'), percentText(r.caughtIssueRate));
+    add(t('printInputs.setup'), money(r.setupCost));
+  }
+  function applyLanguage(lang) {
+    state.lang = I18N[lang] ? lang : 'en';
+    document.documentElement.lang = state.lang;
+    document.title = t('docTitle');
+    var nodes = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < nodes.length; i++) {
+      var key = nodes[i].getAttribute('data-i18n');
+      if (Object.prototype.hasOwnProperty.call(I18N[state.lang], key)) {
+        nodes[i].textContent = t(key);
+      }
+    }
+    var buttons = document.querySelectorAll('.lang-btn');
+    for (var j = 0; j < buttons.length; j++) {
+      buttons[j].setAttribute('aria-pressed', buttons[j].getAttribute('data-lang') === state.lang ? 'true' : 'false');
+    }
+    render();
+  }
+
+  function paybackShortText(r) {
+    if (r.paybackStatus === 'immediate') { return '0 ' + t('unitMonths'); }
+    if (r.paybackStatus === 'months') { return formatMonths(r.paybackMonths) + ' ' + t('unitMonths'); }
+    return t('paybackNever');
+  }
+
+  function announce(delay) {
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(function () {
+      if (!lastResult) { return; }
+      el('liveStatus').textContent = fill(t('liveSummary'), {
+        net: signedMoney(lastResult.netBenefitMonth),
+        hours: formatHours(lastResult.hoursSavedMonth) + ' ' + t('unitHourAddon'),
+        payback: paybackShortText(lastResult)
+      });
+    }, delay === undefined ? 500 : delay);
+  }
+
+  function resetDefaults() {
+    var keys = Object.keys(ROOT.DEFAULTS);
+    for (var i = 0; i < keys.length; i++) {
+      var node = el(keys[i]);
+      if (node) { node.value = ROOT.DEFAULTS[keys[i]]; }
+    }
+    render();
+    clearTimeout(announceTimer);
+    el('liveStatus').textContent = t('resetDone');
+    announce(900);
+  }
+
+  var form = el('calcForm');
+  form.addEventListener('input', function () { render(); announce(); });
+  form.addEventListener('change', function () { render(); announce(); });
+  form.addEventListener('submit', function (event) { event.preventDefault(); render(); });
+
+  el('resetBtn').addEventListener('click', resetDefaults);
+  el('printBtn').addEventListener('click', function () { render(); window.print(); });
+
+  var langButtons = document.querySelectorAll('.lang-btn');
+  for (var b = 0; b < langButtons.length; b++) {
+    langButtons[b].addEventListener('click', function () {
+      applyLanguage(this.getAttribute('data-lang'));
+      announce();
+    });
+  }
+
+  window.addEventListener('beforeprint', function () { render(); });
+
+  applyLanguage('en');
+})();
+</script>
+</body>
+</html>
+</body>
+</html>

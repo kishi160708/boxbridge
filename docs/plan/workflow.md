@@ -1,43 +1,49 @@
-# Alur Kerja Efisien (SOP Pilot Boxbridge)
+# Efficient Workflow (Boxbridge Pilot SOP)
 
-Target: satu shipment selesai diaudit dan siap dikirim ke broker dalam **< 15 menit kerja aktif** (di luar waktu tunggu dokumen pabrik).
+Goal: finish one shipment audit and have it ready for the broker in **< 15 minutes of active work** (excluding waiting for factory documents).
 
-## Peran
+## Roles
 
-| Peran | Siapa | Tugas |
+| Role | Who | Tasks |
 |---|---|---|
-| Operator | kamu | buat shipment, kirim magic link ke pabrik, review temuan, kabari broker, catat feedback |
-| Pabrik/supplier | supplier China | upload dokumen lewat magic link (tanpa login) |
-| Reviewer broker/PPJK | partner | verifikasi aturan izin & temuan; submit CEISA tetap di broker |
+| Operator | you | create shipment, send magic link to factory, review findings, send broker review link, record feedback |
+| Factory/supplier | supplier in China | upload documents through the magic link (no login) |
+| Broker/PPJK reviewer | partner | verify permit rules and audit findings via the review link; CEISA submission stays with the broker |
 
-## Langkah per shipment
+## Steps per shipment
 
-1. **Buat shipment** (`#/new`): buyer, supplier, produk, HS code, qty, nilai, incoterm. Sistem langsung menampilkan izin/dokumen yang dianggap wajib dan temuan pre-check.
-2. **Kirim magic link** ke pabrik via tombol **"Kirim link via WhatsApp"** (atau copy link). Minta dalam satu pesan: invoice, packing list, B/L/AWB, COO/Form E, API-U, izin khusus (BPOM/Halal/SNI/dll).
-3. **Pantau dashboard**: makin banyak dokumen diterima, makin tinggi kesiapan. Tidak perlu balas-balasan WhatsApp untuk minta file satu per satu.
-4. **Buka detail → Audit Dokumen Otomatis**: lihat field yang terbaca (HS, qty, total, consignee, berat) dan temuan selisih. PDF scan/gambar dibaca dengan OCR lokal (badge "OCR lokal"); dokumen blank/tak terbaca ditandai "perlu OCR" untuk review manual. Cek juga badge status aturan HS ("Aturan contoh — belum diverifikasi broker") sebelum mengirim ke broker.
-5. **Kirim ke Broker (Clean Dispatch)** hanya aktif setelah dokumen wajib lengkap. Sebelum itu, tombol akan menolak dan menyebut dokumen yang kurang.
-6. **Bagikan Laporan Audit** (`#/report/<share_token>`) via WhatsApp/PDF. Token ini read-only — broker tidak bisa upload.
-7. **Update tahap** (`Lanjut tahap`) setelah broker mengonfirmasi; semua tercatat di riwayat.
-8. **Tidak ada data di HP sendiri**: semua tersimpan di `boxbridge.db` lokal + folder `uploads/`. Backup folder `app/` sebelum pindah mesin.
+1. **Create shipment** (`#/new`): buyer, supplier, product, HS code, qty, value, origin, destination, incoterm. The system immediately shows permits/required documents and pre-check findings. Check the HS rule badge: `Aturan contoh — belum diverifikasi broker` means the rule is still a reference example; if you already have broker sign-off, record it with `rule_admin.py verify` (or import verified descriptions with `import_rules.py`) before sending to the broker.
+2. **Send the magic link** to the factory with **"Kirim link via WhatsApp"** (or copy link). Ask for invoice, packing list, B/L/AWB, COO/Form E, API-U, and special permits (BPOM/Halal/SNI/etc.) in one message.
+3. **Monitor the dashboard**: readiness rises as documents arrive; no need to chase files one by one over chat.
+4. **Open detail → Audit Dokumen Otomatis**: review parsed fields (`invoice_no`, HS, qty, total, consignee, seller, weights, packages, ports, vessel, incoterm) and findings:
+   - `error` blocks Clean Dispatch (for example an HS mismatch);
+   - `warn` includes qty/value differences, consignee mismatch, invoice ↔ packing list qty, packing list ↔ B/L gross weight, package count mismatch, port mismatch vs shipment origin/destination, B/L shipper vs invoice seller, and duplicate invoice numbers across shipments;
+   - `info` includes non-USD totals that need manual check and documents that could not be read (`perlu OCR`). Scanned PDFs/images are read with local OCR (badge "OCR lokal"); blank/unreadable files stay marked for manual review. Nothing is guessed.
+5. **Clean Dispatch** is only enabled after all required documents are received and there are no `error`-level audit findings. Until then the API returns 400 and names the missing documents or errors. Warnings do not block but should be resolved with the broker.
+6. **Send the broker/PPJK review link** (`#/review/<review_token>` from the review-link card on shipment detail). The broker sees the shipment summary and each current pre-check/audit finding, then records `confirm`, `dismiss`, or `override` with their name and optional note. The page shows existing decisions; the owner detail shows `reviewed_by`/`reviewed_at` and logs a `broker` event. Do not send the upload or report links to the broker for review.
+7. **Share the printable audit report** (`#/report/<share_token>`) via WhatsApp/PDF. The report page has no upload control, and `review_token` is not included in report or upload responses. **Caveat:** the report API response still returns the shipment's upload `token` anyway (`docs/plan/security.md` S-1), so only send report links to parties you would trust not to upload; fix S-1 before treating it as read-only.
+8. **Update stages** (`Lanjut tahap`) as the broker confirms; everything is recorded in the activity log. Stages 0→1 and 1→2 use the same gate as Clean Dispatch.
+9. **No data on your phone alone**: everything is stored in local `boxbridge.db` + `uploads/`. Back up both (or the `/data` volume in Docker) before moving machines.
 
-## Yang dicatat untuk bukti lomba
+## Evidence to collect for the competition
 
-- Unduh **Export Metrik Pilot (CSV)** di dashboard (atau `GET /api/export/pilot.csv`) → kolom: docs diterima, docs terbaca, selisih tertangkap, kesiapan.
-- Salin angka yang relevan ke `docs/plan/pilot-metrics.csv`; tambahkan metrik manual: menit audit manual vs Boxbridge, hari dihemat, minat bayar.
-- Simpan screenshot/PDF laporan dan pesan partner (tanpa data pribadi sensitif) untuk slide traction.
+- Download **Export Metrik Pilot (CSV)** from the dashboard (or `GET /api/export/pilot.csv`): docs required/received, docs parsed, discrepancies caught, missing docs, readiness, plus pilot columns (`partner`, `baseline_minutes`, `boxbridge_minutes`, `minutes_saved`, `willingness_to_pay_usd`, `partner_interest`, `baseline_source`, `pilot_notes`).
+- Copy relevant numbers into `docs/plan/pilot-metrics.csv`; add manual metrics (manual audit minutes vs Boxbridge, days saved, payment interest).
+- Keep screenshots/PDF reports and partner messages (without sensitive personal data) for traction slides.
+- Record which findings the broker confirmed/dismissed/overrode via the review link; this is the basis for improving rules and checks.
 
-## Yang jangan dilakukan (hemat waktu)
+## What not to do (save time)
 
-- Jangan ketik ulang data invoice ke Excel; upload dokumennya.
-- Jangan kirim dokumen klien lewat repo publik/GitHub.
-- Jangan buka-tutup database SQLite; pakai CSV export.
-- Jangan menganggap OCR/aturan lolos validasi hanya dari tes sintetis; minta broker review 10–20 dokumen nyata sebelum menjual sebagai akurasi terukur.
-- Jangan pakai HS code tanpa validasi broker: 12 aturan sekarang statusnya contoh.
+- Do not retype invoice data into Excel; upload the document.
+- Do not send client documents through the public GitHub repo.
+- Do not open/close the SQLite DB by hand; use the CSV export.
+- Do not treat OCR/rule checks as validated based only on synthetic tests; get broker review on 10–20 real documents before selling measured accuracy.
+- Do not use HS codes without broker validation: the 12 current rules are examples and `unverified` until recorded otherwise via `rule_admin.py`.
+- Do not assume the upload, report, and review links are interchangeable: each token grants a different capability. Do not paste a review link into public channels.
 
-## Kalau pabrik/broker beda perangkat (demo di kampus)
+## If the factory/broker are on different devices (campus demo)
 
-1. Jalankan `$env:BOXBRIDGE_HOST='0.0.0.0'; python app/server.py` (PowerShell).
-2. Buka `http://<IP-LAN-komputer>:8791` dari HP/laptop lain di jaringan yang sama.
-3. Link magic/laporan yang dibuat otomatis memakai IP yang kamu buka di browser — jadi kirim link dari browser yang alamatnya IP LAN, bukan `127.0.0.1`.
-4. Kalau beda jaringan → perlu deploy publik (belum dilakukan; butuh hosting milikmu).
+1. Run `$env:BOXBRIDGE_HOST='0.0.0.0'; python app/server.py` (PowerShell) or use the Docker/Render options in [deployment.md](deployment.md).
+2. Open `http://<LAN-IP-of-computer>:8791` from a phone/laptop on the same network.
+3. Magic/report/review links generated in the browser use the origin you opened — so open the app via the LAN IP, not `127.0.0.1`, when sharing links.
+4. If devices are on different networks, use a hosted deployment (see [deployment.md](deployment.md)). The current app has no user login and exposes all owner endpoints without auth — only host a demo instance with non-sensitive demo data until the [security.md](security.md) hardening list is done.

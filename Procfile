@@ -1,0 +1,1 @@
+web: sh -c 'BOXBRIDGE_HOST=0.0.0.0 BOXBRIDGE_PORT=${PORT:-8791} BOXBRIDGE_DB=${BOXBRIDGE_DB:-/data/boxbridge.db} BOXBRIDGE_UPLOADS=${BOXBRIDGE_UPLOADS:-/data/uploads} exec python -X utf8 app/server.py'

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxbridge — One-pager (EN / 中文)</title>
+<style>
+  :root{
+    --ink:#17231d; --muted:#53635b; --green:#0b6b45; --green-2:#0e8a59;
+    --mint:#eaf4ef; --amber:#9a5b06; --amber-bg:#fff4df; --line:#d5e0da;
+    --paper:#ffffff; --bg:#edf2ef;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans SC",Arial,sans-serif;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .page{width:210mm;height:297mm;margin:8mm auto;background:var(--paper);position:relative;
+    padding:10mm 11mm 8mm;box-shadow:0 2mm 8mm rgba(16,35,26,.14);overflow:hidden;
+    display:flex;flex-direction:column;border-top:2.2mm solid var(--green);}
+  .page[hidden]{display:none}
+  .topline{display:flex;justify-content:space-between;align-items:baseline;gap:6mm;margin-bottom:3.2mm}
+  .brand{font-size:20pt;font-weight:800;letter-spacing:-.4pt;color:#1d2b24}
+  .brand span{color:var(--green)}
+  .topline .tag{font-size:7.6pt;color:var(--muted);text-transform:uppercase;letter-spacing:.55pt;font-weight:600;text-align:right}
+  h1{font-size:20.5pt;line-height:1.12;letter-spacing:-.3pt;margin:0 0 1.6mm;font-weight:800;color:#14201a}
+  .sub{font-size:9pt;color:var(--muted);margin:0 0 2.4mm;font-weight:600}
+  .quote{font-size:11pt;line-height:1.3;color:var(--green);font-weight:700;margin:0 0 2.8mm;
+    padding-left:3mm;border-left:1.2mm solid var(--green)}
+  .chips{display:flex;flex-wrap:wrap;gap:1.4mm;margin:0 0 3.6mm}
+  .chip{font-size:7.6pt;font-weight:700;padding:1.1mm 2.2mm;border-radius:99px;
+    background:var(--mint);color:#0b5a3b;border:1px solid #c8e0d3;white-space:nowrap}
+  .chip.warn{background:var(--amber-bg);color:var(--amber);border-color:#f0d7a8}
+  .cols{display:grid;grid-template-columns:1.3fr 0.92fr;gap:5mm;flex:1;min-height:0}
+  h2{font-size:9.4pt;line-height:1.2;margin:0 0 1.2mm;color:var(--green);text-transform:uppercase;
+    letter-spacing:.55pt;font-weight:800}
+  h2 .num{display:inline-block;min-width:4.2mm;height:4.2mm;line-height:4.2mm;border-radius:50%;
+    background:var(--green);color:#fff;text-align:center;font-size:6.8pt;margin-right:1.4mm;vertical-align:.2mm;letter-spacing:0}
+  p{font-size:8.6pt;line-height:1.38;margin:0 0 1.8mm;color:#25352d}
+  ul,ol{margin:0 0 2.1mm;padding-left:4.2mm}
+  li{font-size:8.5pt;line-height:1.36;margin:0 0 1.05mm;color:#25352d}
+  li b{color:#14201a}
+  .block{margin-bottom:2.4mm}
+  .block:last-child{margin-bottom:0}
+  .side{display:flex;flex-direction:column;gap:2.6mm}
+  .panel{border:1px solid var(--line);border-radius:2.2mm;padding:3mm 3.2mm;background:#fbfdfc}
+  .panel.status{background:#10261c;color:#ecf5ef;border-color:#10261c}
+  .panel.status h2{color:#7be0b0}
+  .panel.status p{color:#d9e8df}
+  .panel.status .zeros{display:grid;grid-template-columns:repeat(2,1fr);gap:1.4mm;margin:1.2mm 0 1.8mm}
+  .zero{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.14);border-radius:1.6mm;
+    padding:1.4mm 1.8mm;display:flex;align-items:baseline;gap:1.4mm}
+  .zero b{font-size:14.5pt;line-height:1;color:#7be0b0;font-weight:800}
+  .zero span{font-size:7.2pt;line-height:1.15;color:#cfe2d7}
+  .panel.status .fine{font-size:7.6pt;line-height:1.34;margin:0;color:#c9dbd1}
+  .panel.offer{background:#eef7f2;border-color:#bfdccd}
+  .panel.offer p{margin-bottom:1.2mm}
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:1.4mm 3mm;margin-top:.6mm}
+  .fact{border-top:1px solid var(--line);padding-top:1.1mm}
+  .fact small{display:block;font-size:6.9pt;color:var(--muted);text-transform:uppercase;letter-spacing:.4pt;font-weight:700}
+  .fact b{display:block;font-size:8pt;line-height:1.25;color:#17231d;font-weight:700}
+  .contact{display:flex;gap:2.5mm;flex-wrap:wrap;font-size:8.6pt;font-weight:700;color:#17231d}
+  .ph{display:inline-block;background:#f1f5f2;border:1px dashed #9bb6a8;border-radius:1.2mm;
+    padding:.5mm 1.8mm;color:#405248;font-weight:600;font-size:7.9pt}
+  .footer{margin-top:2.6mm;padding-top:1.8mm;border-top:1px solid var(--line);
+    font-size:6.9pt;line-height:1.35;color:#62736a}
+  .footer b{color:#3e5147}
+  .zh p,.zh li{font-size:8.5pt;line-height:1.46}
+  .zh .fine{font-size:7.5pt;line-height:1.42}
+  .zh h1{font-size:20pt;letter-spacing:-.1pt}
+  .zh .quote{font-size:10.6pt}
+  .zh h2{letter-spacing:.2pt}
+  .zh .sub{letter-spacing:0}
+  @page{size:A4;margin:0}
+  @media print{
+    html,body{background:#fff}
+    .page{margin:0;box-shadow:none;page-break-after:always;break-after:page}
+    .page:last-child{page-break-after:auto;break-after:auto}
+  }
+</style>
+</head>
+<body>
+
+<!-- ======================= ENGLISH ======================= -->
+<div class="page" data-lang="en" lang="en">
+  <div class="topline">
+    <div class="brand">Box<span>bridge</span></div>
+    <div class="tag">One-pager · partner &amp; judge overview · 27 Dec 2026</div>
+  </div>
+
+  <h1>Pre-shipment compliance audit for regulated imports</h1>
+  <p class="sub">China → Indonesia · HIYEP Sail From Hangzhou 2026 · Track 3 — Cross-border Innovation Main Track</p>
+  <div class="quote">Broker tools file. Boxbridge cleans the file before it reaches the broker.</div>
+  <div class="chips">
+    <span class="chip">Working local MVP</span>
+    <span class="chip">0 paying customers</span>
+    <span class="chip">0 completed pilots</span>
+    <span class="chip">0 LOIs</span>
+    <span class="chip warn">12 HS rules are unverified examples</span>
+  </div>
+
+  <div class="cols">
+    <div>
+      <div class="block">
+        <h2>The problem</h2>
+        <p>Regulated imports break on paperwork before cargo moves. A cosmetics or skincare shipment needs an invoice, packing list, bill of lading, import licence, BPOM notification, and often halal or other permits. Factories send these as PDFs, scans and photos in English, Mandarin or Bahasa Indonesia. The buyer cross-checks HS code, consignee, quantity, weight and invoice total by hand; mistakes surface late, at the broker or customs, and rework delays the shipment.</p>
+      </div>
+
+      <div class="block">
+        <h2>What Boxbridge does</h2>
+        <ul>
+          <li><b>HS pre-check.</b> The buyer enters the HS code and shipment details; the app maps them to permit types and a required-document checklist. Unknown HS codes are flagged, never guessed. <b>All 12 current rules are reference examples, not legal advice, and stay “unverified” until a broker signs off.</b></li>
+          <li><b>Factory magic link.</b> The supplier uploads documents through a login-free link for that shipment; the buyer dashboard updates. Files are capped at 10 MB and filenames are sanitised.</li>
+          <li><b>Deterministic audit + local OCR.</b> Digital PDF text extraction; local RapidOCR for scanned PDFs and images; UTF-8 then GB18030 decoding for Mandarin text; cross-document checks on HS mismatch, invoice total, quantity, consignee, weight, package count, ports, shipper/seller and duplicate invoice number. Unreadable files are flagged for manual review, never guessed.</li>
+          <li><b>Broker review, gate, tracker and report.</b> A separate review token lets a PPJK broker confirm, dismiss or override each finding with a reviewer name and note. Clean Dispatch is blocked while required documents are missing or an error-level finding remains. A six-stage tracker runs from Pre-Check to Released; a share-token report prints or saves to PDF.</li>
+        </ul>
+        <div class="facts">
+          <div class="fact"><small>First niche</small><b>Cosmetics &amp; skincare · China → Indonesia</b></div>
+          <div class="fact"><small>Who pays</small><b>Importer or brand</b></div>
+          <div class="fact"><small>Who files</small><b>Licensed PPJK broker</b></div>
+          <div class="fact"><small>Custody / filing</small><b>None · no PIB/PEB submission</b></div>
+        </div>
+      </div>
+
+      <div class="block">
+        <h2>Proof it runs today</h2>
+        <ol>
+          <li><b>Automated tests pass.</b> <code>app/test_smoke.py</code> (HTTP, OCR, Mandarin, demo seed, review flow, migration) and <code>app/test_rules.py</code> (rule provenance, CSV import) exited 0 on 27 Dec 2026; the CI workflow runs both.</li>
+          <li><b>Synthetic OCR benchmark.</b> 6 clean generated EN/ZH documents, 34 scored fields: 33 exact (97.1%), 5/6 full-field matches, warm mean 2.91 s/sample. This is <b>not</b> real-document accuracy; stamps, handwriting, tables, skew and real scans are untested.</li>
+          <li><b>Trilingual product.</b> UI in Indonesian, English and Simplified Chinese (ID · EN · 中文); Mandarin text decoding is covered by tests.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="panel status">
+        <h2>Honest status · 27 Dec 2026</h2>
+        <div class="zeros">
+          <div class="zero"><b>0</b><span>paying customers</span></div>
+          <div class="zero"><b>0</b><span>completed pilots</span></div>
+          <div class="zero"><b>0</b><span>real shipments</span></div>
+          <div class="zero"><b>0</b><span>signed LOIs</span></div>
+        </div>
+        <p class="fine"><b>$0 revenue · 0 of 12 HS rules broker-verified.</b> The demo seed, eight screenshots and OCR benchmark are synthetic. Demo rows such as “45 → 12 minutes” or “$200 WTP” are fixtures, not traction. The MVP is local-demo only: no authentication or roles; the report API still exposes the upload token (S-1) and the upload response exposes the share token (S-2). Security hardening and a written data-handling procedure come before real client documents. Team roles are placeholders; eligibility, team size and the international-student requirement are not yet confirmed in writing by the organiser.</p>
+      </div>
+
+      <div class="panel offer">
+        <h2>Pilot offer</h2>
+        <p><b>Free audit on 2–3 real shipments</b> (cosmetics/skincare first; anonymised or controlled documents) in exchange for baseline manual audit minutes, discrepancy feedback, a 15-minute interview and written willingness to pay.</p>
+        <p style="margin:0">Goal: measured manual vs Boxbridge minutes and real discrepancies caught — not demo activity.</p>
+      </div>
+
+      <div class="panel">
+        <h2>Contact</h2>
+        <div class="contact">
+          <span>Email: <span class="ph">[to be completed by owner]</span></span>
+          <span>WhatsApp: <span class="ph">[to be completed by owner]</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer"><b>Prototype description, not an offer of legal, tax or customs advice.</b> No customer names, testimonials, awards, revenue or verified real-document accuracy are claimed. Prepared for HIYEP Sail From Hangzhou 2026 — Track 3. Evidence: <b>README.md</b>, <b>docs/plan/business-plan.md</b>, <b>docs/research/ocr-benchmark-2026-12-27.md</b>, <b>docs/plan/security.md</b>, <b>docs/competition/site-verification-2026-12-27.md</b>.</div>
+</div>
+
+<!-- ======================= 简体中文 ======================= -->
+<div class="page zh" data-lang="zh" lang="zh-CN" hidden>
+  <div class="topline">
+    <div class="brand">Box<span>bridge</span></div>
+    <div class="tag">合作方与评委一页简介 · 2026-12-27</div>
+  </div>
+
+  <h1>面向受监管进口货物的发货前合规审核</h1>
+  <p class="sub">中国 → 印度尼西亚 · HIYEP Sail From Hangzhou 2026 · Track 3 跨境创新主赛道</p>
+  <div class="quote">报关行负责申报；Boxbridge 先在上游把文件理顺。</div>
+  <div class="chips">
+    <span class="chip">本地可运行原型</span>
+    <span class="chip">付费客户 0</span>
+    <span class="chip">已完成试点 0</span>
+    <span class="chip">意向书 0</span>
+    <span class="chip warn">12 条 HS 规则仅为未验证示例</span>
+  </div>
+
+  <div class="cols">
+    <div>
+      <div class="block">
+        <h2>问题</h2>
+        <p>受监管货物往往还没离开工厂，就卡在单据上。一票化妆品或护肤品进口，需要商业发票、装箱单、提单、进口许可、BPOM 备案，以及清真认证等文件。工厂通过聊天或邮件发来 PDF、扫描件和照片，语言可能是中文、英文或印尼文。买方只能逐份人工核对 HS 编码、收货人、数量、毛重和发票金额。错误常常拖到报关行或海关环节才暴露，返工又会延误放行。</p>
+      </div>
+
+      <div class="block">
+        <h2>Boxbridge 做什么</h2>
+        <ul>
+          <li><b>HS 预检。</b>买方输入 HS 编码和货运信息，系统匹配许可类型并生成必需文件清单；无法识别的编码会被标记出来，系统不会猜测。<b>当前 12 条规则都是参考示例，不构成法律意见；在报关行确认前，状态始终为“未验证”。</b></li>
+          <li><b>工厂免登录上传。</b>每票货物生成独立链接，供应商无需注册账号即可上传，买方看板同步更新。单个文件上限 10 MB，文件名会经过清理。</li>
+          <li><b>确定性审核 + 本地 OCR。</b>提取数字 PDF 文本；对扫描 PDF 和图片运行本地 RapidOCR；中文文本先按 UTF-8 解码，再回退 GB18030；跨文件核对 HS 编码、发票金额、数量、收货人、毛重、箱数、起运港与目的港、发货人与卖方，以及重复发票号。读不出的文件标记为“需人工复核”，绝不猜测。</li>
+          <li><b>报关行复核、放行校验、进度跟踪与报告。</b>独立复核链接让 PPJK 报关行逐条“确认 / 忽略 / 覆盖”，并记录审核人和备注。必需文件不齐或仍存在 error 级发现时，Clean Dispatch（放行）按钮保持禁用。六阶段进度从“预检”到“已放行”；报告通过独立分享令牌打开，可打印或保存为 PDF。</li>
+        </ul>
+        <div class="facts">
+          <div class="fact"><small>首个细分市场</small><b>化妆品与护肤品 · 中国 → 印尼</b></div>
+          <div class="fact"><small>谁付费</small><b>进口商或品牌方</b></div>
+          <div class="fact"><small>谁申报</small><b>持牌 PPJK 报关行</b></div>
+          <div class="fact"><small>托管与申报</small><b>均不涉及 · 不提交 PIB/PEB</b></div>
+        </div>
+      </div>
+
+      <div class="block">
+        <h2>今天已经跑通的部分</h2>
+        <ol>
+          <li><b>自动化测试通过。</b><code>app/test_smoke.py</code>（HTTP、OCR、中文解析、演示数据、复核流程、数据库迁移）和 <code>app/test_rules.py</code>（规则来源、CSV 导入）在 2026 年 12 月 27 日运行，退出码均为 0；CI 同时运行这两组测试。</li>
+          <li><b>合成 OCR 基准。</b>6 份程序生成的干净中英文文档、34 个计分字段，33 个精确匹配（97.1%），5/6 份全字段匹配，热启动平均 2.91 秒/份。<b>这不是真实单据准确率</b>；印章、手写、表格、倾斜和真实扫描件都尚未测试。</li>
+          <li><b>三语产品。</b>界面支持印尼语、英语、简体中文（ID · EN · 中文）；中文文本解码已有测试覆盖。</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="panel status">
+        <h2>如实说明现状 · 2026-12-27</h2>
+        <div class="zeros">
+          <div class="zero"><b>0</b><span>付费客户</span></div>
+          <div class="zero"><b>0</b><span>已完成试点</span></div>
+          <div class="zero"><b>0</b><span>真实货运</span></div>
+          <div class="zero"><b>0</b><span>签署意向书</span></div>
+        </div>
+        <p class="fine"><b>收入 $0 · 经报关行核验的 HS 规则 0/12。</b>演示数据、8 张界面截图和 OCR 基准都是合成的；“45 → 12 分钟”“付费意愿 $200”等演示行只是测试占位数据，不是业绩。当前 MVP 仅适合本地演示：没有登录与权限体系，报告接口仍会暴露上传令牌（S-1），上传响应会暴露分享令牌（S-2）。在接触真实客户文件前，必须先完成安全加固并制定书面数据处理流程。团队角色目前仍是占位信息；参赛资格、队伍人数和国际学生要求尚未得到主办方书面确认。</p>
+      </div>
+
+      <div class="panel offer">
+        <h2>试点邀请</h2>
+        <p><b>免费审核 2–3 票真实货运</b>（优先化妆品与护肤品；可使用匿名化文件，或在受控环境中处理），换取人工审核基线分钟数、差异反馈、15 分钟访谈和书面付费意愿。</p>
+        <p style="margin:0">目标：用真实数据衡量人工与 Boxbridge 的耗时差异，并发现真实差异，而不是演示活动。</p>
+      </div>
+
+      <div class="panel">
+        <h2>联系</h2>
+        <div class="contact">
+          <span>邮箱：<span class="ph">[由负责人填写]</span></span>
+          <span>WhatsApp：<span class="ph">[由负责人填写]</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer"><b>本页仅为原型说明，不构成法律、税务或海关意见。</b>不声称任何客户名称、客户评价、奖项、收入或真实单据准确率。为 HIYEP Sail From Hangzhou 2026 Track 3 准备。依据：<b>README.md</b>、<b>docs/plan/business-plan.md</b>、<b>docs/research/ocr-benchmark-2026-12-27.md</b>、<b>docs/plan/security.md</b>、<b>docs/competition/site-verification-2026-12-27.md</b>。</div>
+</div>
+
+<script>
+  (function(){
+    var lang = new URLSearchParams(location.search).get('lang') === 'zh' ? 'zh' : 'en';
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.querySelectorAll('.page').forEach(function(el){
+      el.hidden = el.getAttribute('data-lang') !== lang;
+    });
+  })();
+</script>
+</body>
+</html>

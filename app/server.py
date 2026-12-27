@@ -11,6 +11,7 @@ import os
 import random
 import re
 import secrets
+import shutil
 import sqlite3
 import textwrap
 import threading
@@ -22,6 +23,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("BOXBRIDGE_DB", os.path.join(BASE, "boxbridge.db"))
 UPLOAD_DIR = os.environ.get("BOXBRIDGE_UPLOADS", os.path.join(BASE, "uploads"))
 STATIC_DIR = os.path.join(BASE, "static")
+SEED_ASSETS_DIR = os.path.join(BASE, "seed_assets")
 SEED_DEMO = os.environ.get("BOXBRIDGE_DEMO", "1") == "1"
 MAX_UPLOAD = 10 * 1024 * 1024
 DEFAULT_RULE_SOURCE = (
@@ -186,6 +188,9 @@ def init_db():
                 stage INTEGER NOT NULL DEFAULT 0,
                 token TEXT UNIQUE NOT NULL,
                 share_token TEXT,
+                review_token TEXT UNIQUE,
+                reviewed_by TEXT DEFAULT '',
+                reviewed_at TEXT DEFAULT '',
                 partner TEXT DEFAULT '',
                 baseline_minutes REAL,
                 boxbridge_minutes REAL,
@@ -217,6 +222,18 @@ def init_db():
                 actor TEXT NOT NULL,
                 message TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS finding_reviews (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                shipment_id INTEGER NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
+                finding_text TEXT NOT NULL,
+                level TEXT NOT NULL,
+                doc_key TEXT DEFAULT '',
+                decision TEXT NOT NULL CHECK(decision IN ('confirm','dismiss','override')),
+                note TEXT DEFAULT '',
+                reviewer TEXT NOT NULL,
+                ts TEXT NOT NULL,
+                UNIQUE(shipment_id, finding_text)
+            );
         """)
         )
         # Migrasi ringan untuk DB lama yang belum punya kolom ekstraksi dokumen.
@@ -224,6 +241,9 @@ def init_db():
         ship_cols = {r["name"] for r in conn.execute("PRAGMA table_info(shipments)")}
         for col, ddl in (
             ("share_token", "TEXT"),
+            ("review_token", "TEXT"),
+            ("reviewed_by", "TEXT DEFAULT ''"),
+            ("reviewed_at", "TEXT DEFAULT ''"),
             ("partner", "TEXT DEFAULT ''"),
             ("baseline_minutes", "REAL"),
             ("boxbridge_minutes", "REAL"),
@@ -239,6 +259,17 @@ def init_db():
         ).fetchall():
             conn.execute(
                 "UPDATE shipments SET share_token=? WHERE id=?",
+                (secrets.token_urlsafe(9), r["id"]),
+            )
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_shipments_review_token "
+            "ON shipments(review_token)"
+        )
+        for r in conn.execute(
+            "SELECT id FROM shipments WHERE review_token IS NULL OR review_token=''"
+        ).fetchall():
+            conn.execute(
+                "UPDATE shipments SET review_token=? WHERE id=?",
                 (secrets.token_urlsafe(9), r["id"]),
             )
         conn.commit()
@@ -279,7 +310,7 @@ def init_db():
             _seed_demo(conn)
 
 
-def _demo_doc_text(doc_key, buyer, hs, qty, total):
+def _demo_doc_text(doc_key, buyer, hs, qty, total, gross_weight=950):
     if doc_key == "invoice":
         return (
             "COMMERCIAL INVOICE\nInvoice No: INV-DEMO-49281\n"
@@ -291,7 +322,7 @@ def _demo_doc_text(doc_key, buyer, hs, qty, total):
         return (
             "PACKING LIST\n"
             f"Consignee: {buyer}\nHS Code: {hs}\n"
-            f"Total Quantity: {qty} PCS\nGross Weight: 950 KG\n"
+            f"Total Quantity: {qty} PCS\nGross Weight: {gross_weight:g} KG\n"
         )
     return f"{doc_key.upper()} (CONTOH DEMO)\nConsignee: {buyer}\nHS Code: {hs}\n"
 
@@ -336,7 +367,7 @@ def _seed_demo(conn):
             "pilot_notes": "Data contoh seed demo.",
         },
     )
-    _create_shipment(
+    s2 = _create_shipment(
         conn,
         {
             "buyer": "PT Sinar Nusantara",
@@ -351,6 +382,33 @@ def _seed_demo(conn):
         },
         actor="demo",
     )
+    # Shipment 2: invoice hasil scan (OCR) + packing list yang cocok, sengaja
+    # qty invoice 1800 PCS vs shipment/packing list 2000 PCS agar temuan tampil.
+    folder2 = os.path.join(UPLOAD_DIR, s2["token"])
+    os.makedirs(folder2, exist_ok=True)
+    scan_src = os.path.join(SEED_ASSETS_DIR, "invoice_scan_demo.pdf")
+    scan_name = "invoice_demo_scan.pdf"
+    shutil.copyfile(scan_src, os.path.join(folder2, f"invoice__{scan_name}"))
+    _set_doc(
+        conn,
+        s2["id"],
+        "invoice",
+        scan_name,
+        os.path.getsize(scan_src),
+        actor="demo",
+    )
+    pl_raw = _demo_doc_text(
+        "packing_list",
+        "PT Sinar Nusantara",
+        "3304.99.00",
+        2000,
+        9000.0,
+        gross_weight=420,
+    ).encode("utf-8")
+    pl_name = "packing_list_demo.txt"
+    with open(os.path.join(folder2, f"packing_list__{pl_name}"), "wb") as fh:
+        fh.write(pl_raw)
+    _set_doc(conn, s2["id"], "packing_list", pl_name, len(pl_raw), actor="demo")
 
 
 def _get_rule(conn, hs_code):
@@ -404,11 +462,12 @@ def _create_shipment(conn, data, actor="buyer"):
     ref = _new_ref(conn)
     token = secrets.token_urlsafe(9)
     share_token = secrets.token_urlsafe(9)
+    review_token = secrets.token_urlsafe(9)
     ts = now_iso()
     cur = conn.execute(
         """INSERT INTO shipments(ref, buyer, supplier, product, hs_code, qty, unit_value,
-           origin, destination, incoterm, stage, token, share_token, created_at, updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)""",
+           origin, destination, incoterm, stage, token, share_token, review_token, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?)""",
         (
             ref,
             buyer,
@@ -422,6 +481,7 @@ def _create_shipment(conn, data, actor="buyer"):
             str(data.get("incoterm", "")).strip().upper(),
             token,
             share_token,
+            review_token,
             ts,
             ts,
         ),
@@ -441,7 +501,7 @@ def _create_shipment(conn, data, actor="buyer"):
         f"Shipment dibuat · pre-check HS {hs}: {len(issues)} temuan · izin: {permits}",
     )
     conn.commit()
-    return {"id": sid, "ref": ref, "token": token}
+    return {"id": sid, "ref": ref, "token": token, "review_token": review_token}
 
 
 # ---------- Audit dokumen: ekstraksi teks/OCR + rekonsiliasi deterministik ----------
@@ -487,10 +547,41 @@ QTY_RE = re.compile(
     re.I,
 )
 GW_RE = re.compile(
-    r"(?:gross\s+weight|g\.?\s*w\.?|berat\s+kotor|毛重|总毛重)\s*(?:\([^)]*\))?\s*[:：]?\s*"
+    r"(?:gross\s+weight|g\.?\s*w\.?|berat\s+kotor|毛重|总毛重)\s*(?:[(（][^)）]*[)）])?\s*[:：]?\s*"
     r"([\d][\d.,]*)\s*(kg|kgs|千克|公斤)?",
     re.I,
 )
+# Label wajib sebelum angka agar nominal uang tidak terbaca sebagai jumlah kemasan.
+PKG_RE = re.compile(
+    r"(?:total\s+|jumlah\s+|总)?(?:number\s+of\s+)?"
+    r"(?:packages?|cartons?|ctns?|pallets?|koli|箱数|件数|包装件数)"
+    r"\s*(?:qty|quantity|count)?\s*(?:[(（][^)）]*[)）])?\s*[:：]?\s*([\d][\d.,]*)",
+    re.I,
+)
+NW_RE = re.compile(
+    r"(?:net\s+weight|n\.?\s*w\.?|berat\s+bersih|净重)\s*(?:[(（][^)）]*[)）])?\s*[:：]?\s*"
+    r"([\d][\d.,]*)\s*(kg|kgs|千克|公斤)?",
+    re.I,
+)
+POL_RE = re.compile(
+    r"(?:port\s+of\s+loading|loading\s+port|(?<![a-z])pol(?![a-z])|pelabuhan\s+muat|"
+    r"起运港|装运港)\s*[:：]?\s*([^\n]{2,70})",
+    re.I,
+)
+POD_RE = re.compile(
+    r"(?:port\s+of\s+discharge|discharge\s+port|destination\s+port|(?<![a-z])pod(?![a-z])|"
+    r"pelabuhan\s+bongkar|目的港|卸货港)\s*[:：]?\s*([^\n]{2,70})",
+    re.I,
+)
+VESSEL_RE = re.compile(
+    r"(?:vessel(?:\s+name)?|nama\s+kapal|kapal(?:\s+nama)?|船名)\s*[:：]?\s*([^\n]{2,70})",
+    re.I,
+)
+INCOTERM_RE = re.compile(
+    r"(?:incoterms?|trade\s+term|贸易术语|成交方式)\s*[:：]?\s*(FOB|CIF|FCA|EXW|DDP)(?![A-Za-z])",
+    re.I,
+)
+INCOTERM_BARE_RE = re.compile(r"(?<![A-Za-z])(FOB|CIF|FCA|EXW|DDP)(?![A-Za-z])")
 TEXT_EXTS = (".txt", ".csv", ".md", ".json")
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp")
 QTY_UNITS = {"", "pcs", "units", "unit", "个", "件", "支", "瓶", "只", "套", "台", "双", "片", "粒", "盒"}
@@ -680,6 +771,34 @@ def _parse_doc(text, doc_key):
         weight = _num(m.group(1))
         if weight is not None:
             out["gross_weight_kg"] = weight
+    m = PKG_RE.search(flat)
+    if m:
+        packages = _num(m.group(1))
+        if packages is not None:
+            out["packages"] = packages
+    m = NW_RE.search(flat)
+    if m:
+        net_weight = _num(m.group(1))
+        if net_weight is not None:
+            out["net_weight_kg"] = net_weight
+    m = POL_RE.search(flat)
+    if m:
+        value = m.group(1).strip(" .,;:")
+        if value:
+            out["port_of_loading"] = value[:70]
+    m = POD_RE.search(flat)
+    if m:
+        value = m.group(1).strip(" .,;:")
+        if value:
+            out["port_of_discharge"] = value[:70]
+    m = VESSEL_RE.search(flat)
+    if m:
+        value = m.group(1).strip(" .,;:")
+        if value:
+            out["vessel"] = value[:70]
+    m = INCOTERM_RE.search(flat) or INCOTERM_BARE_RE.search(flat)
+    if m:
+        out["incoterm"] = m.group(1).upper()
     return out
 
 
@@ -727,6 +846,45 @@ def _name_matches(doc_name, buyer):
     if not words_a or not words_b:
         return None
     return bool(words_a & words_b)
+
+
+PORT_STOP_WORDS = frozenset(
+    {"port", "of", "pelabuhan", "muat", "bongkar", "cn", "id", "china", "indonesia"}
+)
+COMPANY_STOP_WORDS = frozenset(
+    {
+        "pt", "cv", "co", "ltd", "limited", "inc", "llc", "company", "group",
+        "trading", "corp", "corporation",
+    }
+)
+
+
+CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff]+")
+
+
+def _tokens(value, stop_words=frozenset()):
+    text = (value or "").lower()
+    toks = {
+        w
+        for w in re.findall(r"[^\W_]+", text)
+        if len(w) >= 3 and w not in stop_words
+    }
+    # Nama Mandarin tidak dipisah spasi: pakai run utuh + bigram agar
+    # pelabuhan 2 karakter (mis. 深圳) dan perusahaan tetap bisa dibandingkan.
+    for run in CJK_RUN_RE.findall(text):
+        if len(run) >= 2:
+            toks.add(run)
+            toks.update(run[i : i + 2] for i in range(len(run) - 1))
+    return toks
+
+
+def _token_lists_match(a, b, stop_words):
+    """True/False bila kedua sisi punya token informatif; None bila tak bisa dinilai."""
+    ta = _tokens(a, stop_words)
+    tb = _tokens(b, stop_words)
+    if not ta or not tb:
+        return None
+    return bool(ta & tb)
 
 
 def _audit(conn, s, docs, rule):
@@ -837,6 +995,66 @@ def _audit(conn, s, docs, rule):
                     "text": f"Gross weight packing list ({gw_pl:g} kg) dan B/L ({gw_bl:g} kg) berbeda lebih dari 2%.",
                 }
             )
+    if bl and pl and pl.get("packages") is not None and bl.get("packages") is not None:
+        pkg_pl, pkg_bl = pl["packages"], bl["packages"]
+        if abs(pkg_pl - pkg_bl) > 0.5:
+            findings.append(
+                {
+                    "level": "warn",
+                    "doc_key": "bl",
+                    "text": f"Jumlah kemasan di Packing List ({pkg_pl:g}) dan B/L ({pkg_bl:g}) tidak sama.",
+                }
+            )
+    labels = {d["doc_key"]: d["label"] for d in docs}
+    bl_label = labels.get("bl", "B/L")
+    inv_label = labels.get("invoice", "Commercial Invoice")
+    for field, ship_field, shown in (
+        ("port_of_loading", "origin", "Port of loading"),
+        ("port_of_discharge", "destination", "Port of discharge"),
+    ):
+        if bl and bl.get(field) and s[ship_field]:
+            if _token_lists_match(bl[field], s[ship_field], PORT_STOP_WORDS) is False:
+                findings.append(
+                    {
+                        "level": "warn",
+                        "doc_key": "bl",
+                        "text": f"{shown} di {bl_label} ('{bl[field]}') tidak cocok dengan {ship_field} shipment '{s[ship_field]}'.",
+                    }
+                )
+    if bl and inv and bl.get("seller") and inv.get("seller"):
+        if (
+            _token_lists_match(bl["seller"], inv["seller"], COMPANY_STOP_WORDS)
+            is False
+        ):
+            findings.append(
+                {
+                    "level": "warn",
+                    "doc_key": "bl",
+                    "text": f"Shipper di {bl_label} ('{bl['seller']}') tidak cocok dengan seller di {inv_label} ('{inv['seller']}').",
+                }
+            )
+    if inv and inv.get("invoice_no"):
+        no = inv["invoice_no"]
+        rows = conn.execute(
+            "SELECT s.ref AS ref, d.extract_json AS extract_json FROM docs d "
+            "JOIN shipments s ON s.id = d.shipment_id "
+            "WHERE d.doc_key='invoice' AND d.shipment_id != ? "
+            "AND d.extract_json IS NOT NULL AND d.extract_json != '' ORDER BY s.id",
+            (s["id"],),
+        ).fetchall()
+        for row in rows:
+            try:
+                other = json.loads(row["extract_json"])
+            except (TypeError, ValueError):
+                continue
+            if isinstance(other, dict) and other.get("invoice_no") == no:
+                findings.append(
+                    {
+                        "level": "warn",
+                        "doc_key": "invoice",
+                        "text": f"Invoice no {no} juga muncul di shipment {row['ref']} - cek duplikasi dokumen.",
+                    }
+                )
     need_ocr = [
         d["label"]
         for d in docs
@@ -1069,6 +1287,87 @@ def _rule_public(rule):
     }
 
 
+def _reviews(conn, sid):
+    return [
+        dict(r)
+        for r in conn.execute(
+            "SELECT id, shipment_id, finding_text, level, doc_key, decision, note, reviewer, ts "
+            "FROM finding_reviews WHERE shipment_id=? ORDER BY ts, id",
+            (sid,),
+        )
+    ]
+
+
+def _review_detail(conn, token):
+    s = conn.execute(
+        "SELECT id FROM shipments WHERE review_token=?", (token,)
+    ).fetchone()
+    if not s:
+        return None
+    d = _detail(conn, s["id"])
+    # Link review hanya untuk mereview temuan: jangan bocorkan token upload/share.
+    d.pop("token", None)
+    d.pop("share_token", None)
+    d["reviews"] = _reviews(conn, s["id"])
+    return d
+
+
+def _save_review(conn, token, data):
+    s = conn.execute(
+        "SELECT * FROM shipments WHERE review_token=?", (token,)
+    ).fetchone()
+    if not s:
+        raise KeyError("Link review tidak valid")
+    if not isinstance(data, dict):
+        raise ValueError("Body JSON tidak valid")
+    reviewer = str(data.get("reviewer") or "").strip()
+    if not reviewer or len(reviewer) > 80:
+        raise ValueError("Nama reviewer wajib diisi (maks 80 karakter).")
+    decision = str(data.get("decision") or "").strip().lower()
+    if decision not in ("confirm", "dismiss", "override"):
+        raise ValueError("Keputusan review harus confirm, dismiss, atau override.")
+    finding_text = str(data.get("finding_text") or "")
+    d = _detail(conn, s["id"])
+    findings = list(d["issues"]) + list(d["audit"]["findings"])
+    matched = next((f for f in findings if f["text"] == finding_text), None)
+    if not matched:
+        raise ValueError("Temuan tidak ditemukan pada shipment ini")
+    raw_level = str(data.get("level") or "").strip()
+    level = (raw_level or str(matched.get("level") or "info"))[:20]
+    raw_doc = data.get("doc_key")
+    doc_key = (
+        str(raw_doc).strip()
+        if raw_doc not in (None, "")
+        else str(matched.get("doc_key") or "")
+    )[:80]
+    note = str(data.get("note") or "").strip()[:500]
+    ts = now_iso()
+    conn.execute(
+        """INSERT INTO finding_reviews(shipment_id, finding_text, level, doc_key,
+           decision, note, reviewer, ts)
+           VALUES (?,?,?,?,?,?,?,?)
+           ON CONFLICT(shipment_id, finding_text) DO UPDATE SET
+             level=excluded.level, doc_key=excluded.doc_key,
+             decision=excluded.decision, note=excluded.note,
+             reviewer=excluded.reviewer, ts=excluded.ts""",
+        (s["id"], finding_text, level, doc_key, decision, note, reviewer, ts),
+    )
+    conn.execute(
+        "UPDATE shipments SET reviewed_by=?, reviewed_at=? WHERE id=?",
+        (reviewer, ts, s["id"]),
+    )
+    _event(
+        conn, s["id"], "broker", f"Review broker: {decision} - {finding_text[:80]}"
+    )
+    conn.commit()
+    row = conn.execute(
+        "SELECT id, shipment_id, finding_text, level, doc_key, decision, note, reviewer, ts "
+        "FROM finding_reviews WHERE shipment_id=? AND finding_text=?",
+        (s["id"], finding_text),
+    ).fetchone()
+    return {"review": dict(row), "reviews": _reviews(conn, s["id"])}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "BoxbridgeMVP/1.0"
 
@@ -1233,6 +1532,13 @@ class Handler(BaseHTTPRequestHandler):
                 d = _detail(conn, s["id"]) if s else None
             if not d:
                 return self._json({"error": "Link laporan tidak valid"}, 404)
+            d.pop("review_token", None)
+            return self._json(d)
+        if len(parts) == 3 and parts[1] == "review":
+            with db() as conn:
+                d = _review_detail(conn, parts[2])
+            if not d:
+                return self._json({"error": "Link review tidak valid"}, 404)
             return self._json(d)
         if len(parts) == 3 and parts[1] == "upload":
             with db() as conn:
@@ -1303,6 +1609,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if len(parts) == 4 and parts[1] == "upload" and parts[3]:
                 return self._upload(parts[2], parts[3])
+            if len(parts) == 4 and parts[1] == "review" and parts[3] == "review":
+                return self._review_post(parts[2])
             if len(parts) >= 2 and parts[1] == "shipments":
                 return self._shipment_post(parts)
             return self._json({"error": "Endpoint tidak ditemukan"}, 404)
@@ -1353,6 +1661,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(d)
         return self._json({"error": "Aksi tidak dikenal"}, 404)
 
+    def _review_post(self, token):
+        try:
+            data = json.loads(self._read_body() or b"{}")
+        except json.JSONDecodeError:
+            raise ValueError("Body JSON tidak valid")
+        with db() as conn:
+            out = _save_review(conn, token, data)
+        return self._json(out)
+
     def _buyer_upload(self, sid, doc_key):
         with db() as conn:
             s = conn.execute(
@@ -1398,6 +1715,7 @@ class Handler(BaseHTTPRequestHandler):
             _set_doc(conn, s["id"], doc_key, safe, len(data), actor="factory")
             _extract_doc(conn, s["id"], doc_key)
             d = _detail(conn, s["id"])
+            d.pop("review_token", None)
         return self._json(d)
 
     # ---------- static ----------

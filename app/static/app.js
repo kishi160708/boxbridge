@@ -36,7 +36,7 @@ async function api(path, opts = {}) {
 
 function setNav(route) {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.route === route));
-  document.getElementById('nav').style.display = (route === 'upload' || route === 'report') ? 'none' : '';
+  document.getElementById('nav').style.display = (route === 'upload' || route === 'report' || route === 'review') ? 'none' : '';
 }
 
 async function ensureMeta() {
@@ -56,6 +56,10 @@ async function router() {
     if (hash.startsWith('#/report/')) {
       setNav('report');
       return await viewReport(hash.slice('#/report/'.length));
+    }
+    if (hash.startsWith('#/review/')) {
+      setNav('review');
+      return await viewReview(hash.slice('#/review/'.length));
     }
     if (hash === '#/new') { setNav('new'); return await viewNew(); }
     const m = hash.match(/^#\/shipment\/(\d+)/);
@@ -252,6 +256,7 @@ async function viewDetail(id) {
     : `<div class="issue"><span class="dot" style="background:var(--green)"></span><span>${esc(t('precheckClear'))}</span></div>`;
   const events = d.events.map(e => `<div class="event"><span class="ts">${fmtDate(e.ts)}</span><div><b>${esc(e.actor)}</b> · ${esc(BX.msg(e.message))}</div></div>`).join('');
   const uploadBase = `${location.origin}/#/upload/${d.token}`;
+  const reviewBase = d.review_token ? `${location.origin}/#/review/${d.review_token}` : '';
   const waFactory = 'https://wa.me/?text=' + encodeURIComponent(
     t('waFactoryMsg', { supplier: d.supplier || (BX.lang === 'id' ? 'tim pabrik' : BX.lang === 'en' ? 'factory team' : '工厂团队'), ref: d.ref, product: d.product, url: uploadBase })
   );
@@ -328,6 +333,16 @@ async function viewDetail(id) {
           <a class="btn sm" style="margin-top:10px" href="${esc(waFactory)}" target="_blank" rel="noopener">${esc(t('sendWaFactory'))}</a>
         </div>
         <div class="card">
+          <h2>${esc(t('reviewLinkTitle'))}</h2>
+          <p class="muted small" style="margin:0">${esc(t('reviewLinkDesc'))}</p>
+          <div class="link-box">
+            <input id="review-url" readonly value="${esc(reviewBase)}" />
+            <button class="btn ghost sm" id="btn-copy-review" type="button">${esc(t('copy'))}</button>
+            <a class="btn ghost sm" href="${esc(reviewBase)}" target="_blank" rel="noopener">${esc(t('open'))}</a>
+          </div>
+          ${d.reviewed_by ? `<div class="muted small" style="margin-top:8px">${esc(t('reviewLast', { by: d.reviewed_by, at: fmtDate(d.reviewed_at) }))}</div>` : ''}
+        </div>
+        <div class="card">
           <h2>${esc(t('pilotTitle'))}</h2>
           <p class="muted small" style="margin:0 0 10px">${esc(t('pilotDesc'))}</p>
           ${pilotHas ? `<div class="issue" style="border-bottom:1px solid var(--line)"><span class="dot" style="background:var(--green)"></span><span>${esc(t('pilotSavedSummary', { saved: d.baseline_minutes - d.boxbridge_minutes, pct: pilotPct, baseline: d.baseline_minutes }))}</span></div>` : ''}
@@ -393,6 +408,12 @@ async function viewDetail(id) {
     const input = document.getElementById('magic-url');
     try { await navigator.clipboard.writeText(input.value); toast(t('toastLinkCopied')); }
     catch (e) { input.select(); document.execCommand('copy'); toast(t('toastLinkCopied')); }
+  });
+  const btnCopyReview = document.getElementById('btn-copy-review');
+  if (btnCopyReview) btnCopyReview.addEventListener('click', async () => {
+    const input = document.getElementById('review-url');
+    try { await navigator.clipboard.writeText(input.value); toast(t('toastReviewLinkCopied')); }
+    catch (e) { input.select(); document.execCommand('copy'); toast(t('toastReviewLinkCopied')); }
   });
   document.getElementById('pilot-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -486,6 +507,101 @@ async function viewReport(token) {
     </footer>
   </article>`;
   document.getElementById('btn-print').addEventListener('click', () => window.print());
+}
+
+/* ---------------- Broker / PPJK review (token-only, no upload) ---------------- */
+async function viewReview(token) {
+  await ensureMeta();
+  const d = await api(`/api/review/${encodeURIComponent(token)}`);
+  const audit = d.audit || { fields: {}, findings: [], summary: { parsed: 0, need_ocr: 0 } };
+  const reviews = d.reviews || [];
+  const byText = {};
+  reviews.forEach(r => { byText[r.finding_text] = r; });
+  const findings = [...(d.issues || []), ...(audit.findings || [])];
+  const decLabel = (v) => t('reviewDecision_' + v);
+  const levelLabel = (lv) => lv === 'error' ? t('levelError') : lv === 'warn' ? t('levelWarn') : lv === 'info' ? t('levelInfo') : (lv || '');
+  const decClass = (v) => v === 'confirm' ? 'green' : v === 'override' ? 'amber' : 'gray';
+  const rows = findings.length ? findings.map((f, idx) => {
+    const existing = byText[f.text];
+    const badge = existing
+      ? `<span class="badge ${decClass(existing.decision)} small">${esc(decLabel(existing.decision))}</span>`
+      : `<span class="badge gray small">${esc(t('reviewNotReviewed'))}</span>`;
+    const opts = ['confirm', 'dismiss', 'override'].map(v =>
+      `<option value="${v}" ${existing ? (existing.decision === v ? 'selected' : '') : (v === 'confirm' ? 'selected' : '')}>${esc(decLabel(v))}</option>`).join('');
+    return `<form class="review-row" data-idx="${idx}">
+      <div class="review-head">
+        <span class="dot ${esc(f.level || 'info')}"></span>
+        <div class="review-text">${esc(BX.msg(f.text))}</div>
+        <div class="review-badges">
+          <span class="badge gray small">${esc(levelLabel(f.level))}</span>
+          ${badge}
+        </div>
+      </div>
+      ${existing ? `<div class="muted small">${esc(t('reviewExisting', { decision: decLabel(existing.decision), reviewer: existing.reviewer, ts: fmtDate(existing.ts) }))}${existing.note ? ' · ' + esc(existing.note) : ''}</div>` : ''}
+      <div class="review-fields">
+        <div class="field"><label>${esc(t('reviewDecision'))}</label><select name="decision">${opts}</select></div>
+        <div class="field"><label>${esc(t('reviewReviewer'))}</label><input name="reviewer" maxlength="80" required value="${esc((existing && existing.reviewer) || d.reviewed_by || '')}" placeholder="${esc(t('reviewReviewerPh'))}" /></div>
+        <div class="field"><label>${esc(t('reviewNote'))}</label><input name="note" maxlength="500" value="${esc((existing && existing.note) || '')}" /></div>
+        <div class="field" style="justify-content:flex-end"><button class="btn sm" type="submit">${esc(t('reviewSave'))}</button></div>
+      </div>
+    </form>`;
+  }).join('') : `<div class="empty"><p>${esc(t('reviewNoFindings'))}</p></div>`;
+
+  $app.innerHTML = `
+    <div class="upload-shell review-shell">
+      <div class="eyebrow">${esc(t('reviewEyebrow'))}</div>
+      <h1>${esc(t('reviewTitle'))}</h1>
+      <p class="sub">${esc(t('reviewSub'))}</p>
+      <div class="card">
+        <div class="row-between" style="align-items:flex-start">
+          <div>
+            <h2 style="margin:0">${esc(d.ref)} · ${esc(d.product)}</h2>
+            <div class="muted small">${esc(t('reportBuyer'))}: ${esc(d.buyer)} · ${esc(t('reportSupplier'))}: ${esc(d.supplier || '-')}</div>
+            <div class="muted small">HS <span class="mono">${esc(d.hs_code)}</span> · ${esc(BX.stageName(d.stage_name))} · ${esc(t('readinessLabel'))} ${d.readiness}%</div>
+          </div>
+          ${d.reviewed_by ? `<div class="muted small" style="text-align:right">${esc(t('reviewLast', { by: d.reviewed_by, at: fmtDate(d.reviewed_at) }))}</div>` : ''}
+        </div>
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <h2>${esc(t('reviewFindingsTitle', { n: findings.length }))}</h2>
+          <span class="badge gray small">${esc(t('reviewSavedCount', { n: reviews.length }))}</span>
+        </div>
+        <p class="muted small" style="margin:0 0 8px">${esc(t('reviewHint'))}</p>
+        ${rows}
+      </div>
+      <p class="hint" style="margin-top:14px">${esc(t('reviewFooter'))}</p>
+    </div>`;
+
+  $app.querySelectorAll('form.review-row').forEach(form => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = findings[Number(form.dataset.idx)];
+      if (!f) return;
+      const fd = new FormData(form);
+      const btn = form.querySelector('button[type=submit]');
+      btn.disabled = true;
+      try {
+        await api(`/api/review/${encodeURIComponent(token)}/review`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            finding_text: f.text,
+            level: f.level || 'info',
+            doc_key: f.doc_key || '',
+            decision: fd.get('decision'),
+            note: fd.get('note') || '',
+            reviewer: fd.get('reviewer') || '',
+          }),
+        });
+        toast(t('reviewSavedToast'));
+        await viewReview(token);
+      } catch (err) {
+        toast(BX.msg(err.message), true);
+        btn.disabled = false;
+      }
+    });
+  });
 }
 
 /* ---------------- Factory uploader (magic link) ---------------- */

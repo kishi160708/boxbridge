@@ -75,6 +75,17 @@ Each finding below was checked against the code and, where noted, reproduced aga
 - **S-11:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer` are sent on JSON, static, and CSV responses.
 - **S-12:** review `level` and `doc_key` are taken from the server-side matched finding; client-supplied values are ignored.
 
-Remaining P0/P1 items (S-3, S-4, S-5, S-6, S-7, S-10, S-13) are unchanged.
+Remaining P0/P1 items: none (S-3, S-4, S-5, S-6, S-7, S-10, S-13 fixed in hardening ronde 9).
+
+## Fixes applied (hardening ronde 9, 30 Dec 2026)
+
+- **S-3:** optional owner auth via `BOXBRIDGE_OWNER_TOKEN` + header `X-Owner-Token` on owner endpoints (`/api/shipments*`, `/api/meta`, `/api/export/pilot.csv`, advance, dispatch, buyer upload, pilot edit); demo mode terbuka bila env unset (warning saat startup).
+- **S-4:** in-memory per-IP sliding window (60 req/min, thread-safe), 429 + `Retry-After`, localhost exempt.
+- **S-5:** magic-byte validation pada upload (PDF/PNG/JPEG/GIF/text/CSV), 415 sebelum tulis ke disk.
+- **S-6:** TLS opsional via `BOXBRIDGE_TLS_CERT` + `BOXBRIDGE_TLS_KEY` (`ssl.wrap_socket`), catatan saat startup.
+- **S-7:** warning startup bahwa DB/uploads tersimpan tanpa enkripsi (data at rest).
+- **S-10:** CSRF: `Content-Type: application/json` wajib pada POST state-changing (415 jika hilang) + cek `Origin`/`Referer` vs `Host` (403 jika mismatch).
+- **S-13:** `DELETE /api/shipments/<id>` (owner auth jika token diset) menghapus row, docs, events, finding_reviews, dan file upload; 204/404.
+- **S-11 (lengkap):** header `Content-Security-Policy` ditambahkan ke semua respons (JSON, static, CSV, 429).
 
 The MVP assumes a trusted local network or a demo instance containing only fake data. Given S-1 through S-3, do **not** expose `python app/server.py` directly to the public internet with real client documents. For a public judge demo, prefer demo mode (`BOXBRIDGE_DEMO=1`) with no real data and note the limitations above in the submission.

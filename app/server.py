@@ -4,8 +4,10 @@ Zero-dependency prototype: Python stdlib + SQLite + static frontend.
 Run:  python server.py     (http://127.0.0.1:8791)
 """
 
+import collections
 import csv
 import io
+import ssl
 import json
 import os
 import random
@@ -26,9 +28,12 @@ STATIC_DIR = os.path.join(BASE, "static")
 SEED_ASSETS_DIR = os.path.join(BASE, "seed_assets")
 SEED_DEMO = os.environ.get("BOXBRIDGE_DEMO", "1") == "1"
 MAX_UPLOAD = 10 * 1024 * 1024
-DEFAULT_RULE_SOURCE = (
-    "docs/research/indonesia-import-compliance.md - contoh aturan awal, belum diverifikasi broker/PPJK"
-)
+RATE_LIMIT = int(os.environ.get("BOXBRIDGE_RATE_LIMIT", "60"))
+RATE_WINDOW = 60.0
+_rate_state = {}
+_rate_lock = threading.Lock()
+OWNER_TOKEN = os.environ.get("BOXBRIDGE_OWNER_TOKEN")
+DEFAULT_RULE_SOURCE = "docs/research/indonesia-import-compliance.md - contoh aturan awal, belum diverifikasi broker/PPJK"
 
 STAGES = [
     "Pre-Check",
@@ -301,7 +306,15 @@ def init_db():
             conn.execute(
                 "INSERT OR IGNORE INTO hs_rules(hs_code, description, category, permits, notes, verification_status, source) "
                 "VALUES (?,?,?,?,?,?,?)",
-                (row[0], row[1], row[2], json.dumps(row[3]), row[4], "unverified", DEFAULT_RULE_SOURCE),
+                (
+                    row[0],
+                    row[1],
+                    row[2],
+                    json.dumps(row[3]),
+                    row[4],
+                    "unverified",
+                    DEFAULT_RULE_SOURCE,
+                ),
             )
         if (
             SEED_DEMO
@@ -584,7 +597,23 @@ INCOTERM_RE = re.compile(
 INCOTERM_BARE_RE = re.compile(r"(?<![A-Za-z])(FOB|CIF|FCA|EXW|DDP)(?![A-Za-z])")
 TEXT_EXTS = (".txt", ".csv", ".md", ".json")
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp")
-QTY_UNITS = {"", "pcs", "units", "unit", "个", "件", "支", "瓶", "只", "套", "台", "双", "片", "粒", "盒"}
+QTY_UNITS = {
+    "",
+    "pcs",
+    "units",
+    "unit",
+    "个",
+    "件",
+    "支",
+    "瓶",
+    "只",
+    "套",
+    "台",
+    "双",
+    "片",
+    "粒",
+    "盒",
+}
 PARSED_STATUSES = ("ok", "ocr")
 
 
@@ -853,8 +882,18 @@ PORT_STOP_WORDS = frozenset(
 )
 COMPANY_STOP_WORDS = frozenset(
     {
-        "pt", "cv", "co", "ltd", "limited", "inc", "llc", "company", "group",
-        "trading", "corp", "corporation",
+        "pt",
+        "cv",
+        "co",
+        "ltd",
+        "limited",
+        "inc",
+        "llc",
+        "company",
+        "group",
+        "trading",
+        "corp",
+        "corporation",
     }
 )
 
@@ -865,9 +904,7 @@ CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff]+")
 def _tokens(value, stop_words=frozenset()):
     text = (value or "").lower()
     toks = {
-        w
-        for w in re.findall(r"[^\W_]+", text)
-        if len(w) >= 3 and w not in stop_words
+        w for w in re.findall(r"[^\W_]+", text) if len(w) >= 3 and w not in stop_words
     }
     # Nama Mandarin tidak dipisah spasi: pakai run utuh + bigram agar
     # pelabuhan 2 karakter (mis. 深圳) dan perusahaan tetap bisa dibandingkan.
@@ -1022,10 +1059,7 @@ def _audit(conn, s, docs, rule):
                     }
                 )
     if bl and inv and bl.get("seller") and inv.get("seller"):
-        if (
-            _token_lists_match(bl["seller"], inv["seller"], COMPANY_STOP_WORDS)
-            is False
-        ):
+        if _token_lists_match(bl["seller"], inv["seller"], COMPANY_STOP_WORDS) is False:
             findings.append(
                 {
                     "level": "warn",
@@ -1352,9 +1386,7 @@ def _save_review(conn, token, data):
         "UPDATE shipments SET reviewed_by=?, reviewed_at=? WHERE id=?",
         (reviewer, ts, s["id"]),
     )
-    _event(
-        conn, s["id"], "broker", f"Review broker: {decision} - {finding_text[:80]}"
-    )
+    _event(conn, s["id"], "broker", f"Review broker: {decision} - {finding_text[:80]}")
     conn.commit()
     row = conn.execute(
         "SELECT id, shipment_id, finding_text, level, doc_key, decision, note, reviewer, ts "
@@ -1362,6 +1394,29 @@ def _save_review(conn, token, data):
         (s["id"], finding_text),
     ).fetchone()
     return {"review": dict(row), "reviews": _reviews(conn, s["id"])}
+
+
+def _valid_upload(data):
+    if data.startswith(b"%PDF"):
+        return True
+    if data.startswith(b"\x89PNG"):
+        return True
+    if data.startswith(b"\xff\xd8\xff"):
+        return True
+    if data.startswith(b"GIF8"):
+        return True
+    chunk = data[:512]
+    if b"\x00" in chunk:
+        return False
+    # UTF-8 decodable text
+    try:
+        chunk.decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        pass
+    # other text encodings (e.g. GB18030): accept if mostly printable
+    ctrl = sum(1 for b in chunk if b < 9 or (13 < b < 32))
+    return ctrl <= max(1, len(chunk) // 20)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1380,6 +1435,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+        )
         self.end_headers()
         self.wfile.write(body)
 
@@ -1397,9 +1456,80 @@ class Handler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in path.strip("/").split("/") if p]
         return path, parts
 
+    # ---------- guards ----------
+    def _client_ip(self):
+        return self.client_address[0] if self.client_address else "unknown"
+
+    def _rate_limit(self):
+        if self._client_ip() in ("127.0.0.1", "::1"):
+            return True
+        now = datetime.now(timezone.utc).timestamp()
+        with _rate_lock:
+            dq = _rate_state.setdefault(self._client_ip(), collections.deque())
+            while dq and now - dq[0] > RATE_WINDOW:
+                dq.popleft()
+            if len(dq) >= RATE_LIMIT:
+                retry = max(1, int(RATE_WINDOW - (now - dq[0])))
+                self.send_response(429)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Retry-After", str(retry))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header(
+                    "Content-Security-Policy",
+                    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+                )
+                body = json.dumps({"error": "Terlalu banyak permintaan"}).encode()
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return False
+            dq.append(now)
+        return True
+
+    def _owner_auth_ok(self):
+        if not OWNER_TOKEN:
+            return True
+        supplied = self.headers.get("X-Owner-Token") or ""
+        return secrets.compare_digest(supplied, OWNER_TOKEN)
+
+    def _owner_endpoint(self, path, method):
+        if path == "/api/meta" or path == "/api/export/pilot.csv":
+            return True
+        if path.startswith("/api/shipments"):
+            return True
+        return False
+
+    def _csrf_ok(self):
+        # Applies to state-changing JSON POSTs only; upload uses raw body.
+        ctype = (self.headers.get("Content-Type") or "").lower()
+        if not ctype.startswith("application/json"):
+            return False, 415
+        origin = self.headers.get("Origin")
+        referer = self.headers.get("Referer")
+        host = self.headers.get("Host")
+        for val in (origin, referer):
+            if not val:
+                continue
+            try:
+                from urllib.parse import urlparse as _u
+
+                h = _u(val).netloc or _u(val).path
+            except Exception:
+                h = val
+            if host and h and h != host:
+                return False, 403
+        return True, None
+
     # ---------- GET ----------
     def do_GET(self):
         path, parts = self._route()
+        if not self._rate_limit():
+            return
+        if self._owner_endpoint(path, "GET") and not self._owner_auth_ok():
+            return self._json({"error": "Autentikasi owner diperlukan"}, 401)
         try:
             if path.startswith("/api/"):
                 return self._api_get(path, parts)
@@ -1495,6 +1625,10 @@ class Handler(BaseHTTPRequestHandler):
             )
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+            )
             self.end_headers()
             self.wfile.write(body)
             return
@@ -1611,10 +1745,30 @@ class Handler(BaseHTTPRequestHandler):
     # ---------- POST ----------
     def do_POST(self):
         path, parts = self._route()
+        if not self._rate_limit():
+            return
+        is_upload = len(parts) == 4 and parts[1] == "upload" and parts[3]
+        is_review = len(parts) == 4 and parts[1] == "review" and parts[3] == "review"
+        if self._owner_endpoint(path, "POST") and not self._owner_auth_ok():
+            return self._json({"error": "Autentikasi owner diperlukan"}, 401)
+        # CSRF for state-changing JSON posts (not capability uploads)
+        state_changing = (
+            (len(parts) == 2 and parts[1] == "shipments")
+            or (
+                len(parts) >= 4
+                and parts[1] == "shipments"
+                and parts[3] in ("advance", "dispatch", "pilot")
+            )
+            or is_review
+        )
+        if state_changing:
+            ok, code = self._csrf_ok()
+            if not ok:
+                return self._json({"error": "Permintaan tidak valid"}, code)
         try:
-            if len(parts) == 4 and parts[1] == "upload" and parts[3]:
+            if is_upload:
                 return self._upload(parts[2], parts[3])
-            if len(parts) == 4 and parts[1] == "review" and parts[3] == "review":
+            if is_review:
                 return self._review_post(parts[2])
             if len(parts) >= 2 and parts[1] == "shipments":
                 return self._shipment_post(parts)
@@ -1715,6 +1869,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "File terlalu besar (maks 10 MB)."}, 413)
             if not data:
                 raise ValueError("File kosong.")
+            if not _valid_upload(data):
+                self._json({"error": "Tipe file tidak didukung"}, 415)
+                return
             folder = os.path.join(UPLOAD_DIR, token)
             os.makedirs(folder, exist_ok=True)
             stored = f"{doc_key}__{safe}"
@@ -1727,6 +1884,48 @@ class Handler(BaseHTTPRequestHandler):
             d.pop("token", None)
             d.pop("share_token", None)
         return self._json(d)
+
+    def do_DELETE(self):
+        path, parts = self._route()
+        if not self._rate_limit():
+            return
+        if not (len(parts) == 3 and parts[1] == "shipments"):
+            return self._json({"error": "Endpoint tidak ditemukan"}, 404)
+        try:
+            sid = int(parts[2])
+        except ValueError:
+            return self._json({"error": "ID shipment tidak valid"}, 400)
+        if not self._owner_auth_ok() and OWNER_TOKEN:
+            return self._json({"error": "Autentikasi owner diperlukan"}, 401)
+        # owner auth required if token set; already enforced above
+        if OWNER_TOKEN and not self._owner_auth_ok():
+            return self._json({"error": "Autentikasi owner diperlukan"}, 401)
+        with db() as conn:
+            s = conn.execute(
+                "SELECT token FROM shipments WHERE id=?", (sid,)
+            ).fetchone()
+            if not s:
+                return self._json({"error": "Shipment tidak ditemukan"}, 404)
+            token = s["token"]
+            conn.execute("DELETE FROM finding_reviews WHERE shipment_id=?", (sid,))
+            conn.execute("DELETE FROM events WHERE shipment_id=?", (sid,))
+            conn.execute("DELETE FROM docs WHERE shipment_id=?", (sid,))
+            conn.execute("DELETE FROM shipments WHERE id=?", (sid,))
+            conn.commit()
+        folder = os.path.join(UPLOAD_DIR, token)
+        if os.path.isdir(folder):
+            shutil.rmtree(folder, ignore_errors=True)
+        self.send_response(204)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+        )
+        self.end_headers()
+        return
 
     # ---------- static ----------
     def _static(self, path):
@@ -1752,6 +1951,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+        )
         self.end_headers()
         self.wfile.write(body)
 
@@ -1759,8 +1962,21 @@ class Handler(BaseHTTPRequestHandler):
 def serve(port=8791, host=None):
     init_db()
     host = host or os.environ.get("BOXBRIDGE_HOST", "127.0.0.1")
+    cert = os.environ.get("BOXBRIDGE_TLS_CERT")
+    key = os.environ.get("BOXBRIDGE_TLS_KEY")
     httpd = ThreadingHTTPServer((host, port), Handler)
-    print(f"Boxbridge MVP jalan di http://{host}:{port}  (DB: {DB_PATH})")
+    if cert and key:
+        httpd.socket = ssl.wrap_socket(
+            httpd.socket, certfile=cert, keyfile=key, server_side=True
+        )
+        print(
+            f"Boxbridge MVP jalan di https://{host}:{port}  (DB: {DB_PATH}) (TLS aktif)"
+        )
+    else:
+        print(f"Boxbridge MVP jalan di http://{host}:{port}  (DB: {DB_PATH})")
+        print("WARNING: database dan uploads tersimpan tanpa enkripsi (data at rest).")
+    if not OWNER_TOKEN:
+        print("WARNING: BOXBRIDGE_OWNER_TOKEN tidak diset - mode demo terbuka.")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

@@ -135,7 +135,7 @@ def main():
         assert d["readiness"] == 0 and len(d["issues"]) == 7, d["issues"]
 
         # Dispatch harus ditolak saat dokumen belum lengkap
-        st, err = req(port, "POST", f"/api/shipments/{d['id']}/dispatch")
+        st, err = req(port, "POST", f"/api/shipments/{d['id']}/dispatch", {})
         assert st == 400 and "belum diterima" in err["error"], (st, err)
 
         # Upload lewat magic link (tanpa login) untuk semua dokumen wajib
@@ -156,11 +156,11 @@ def main():
         assert len(saved) == 7, saved
 
         # Tahap 0 -> 1 lolos karena dokumen lengkap & tidak ada error audit
-        st, d = req(port, "POST", f"/api/shipments/{d['id']}/advance")
+        st, d = req(port, "POST", f"/api/shipments/{d['id']}/advance", {})
         assert st == 200 and d["stage"] == 1, d
-        st, d = req(port, "POST", f"/api/shipments/{d['id']}/dispatch")
+        st, d = req(port, "POST", f"/api/shipments/{d['id']}/dispatch", {})
         assert st == 200 and d["stage"] == 2 and d["stage_name"] == "Permits Filed", d
-        st, d = req(port, "POST", f"/api/shipments/{d['id']}/advance")
+        st, d = req(port, "POST", f"/api/shipments/{d['id']}/advance", {})
         assert d["stage"] == 3, d
 
         # HS tidak dikenal -> error temuan, bukan crash
@@ -179,7 +179,7 @@ def main():
         assert st == 201 and any(
             "belum ada di basis data" in i["text"] for i in d2["issues"]
         ), d2["issues"]
-        st, err = req(port, "POST", f"/api/shipments/{d2['id']}/advance")
+        st, err = req(port, "POST", f"/api/shipments/{d2['id']}/advance", {})
         assert st == 400 and "belum diterima" in err["error"], (st, err)
         st, d2_after = req(port, "GET", f"/api/shipments/{d2['id']}")
         assert d2_after["stage"] == 0, d2_after["stage"]
@@ -412,9 +412,9 @@ def main():
             )
             assert st == 200, (doc, up)
         assert up["readiness"] == 100
-        st, err = req(port, "POST", f"/api/shipments/{d4['id']}/dispatch")
+        st, err = req(port, "POST", f"/api/shipments/{d4['id']}/dispatch", {})
         assert st == 400 and "error audit" in err["error"].lower(), (st, err)
-        st, err = req(port, "POST", f"/api/shipments/{d4['id']}/advance")
+        st, err = req(port, "POST", f"/api/shipments/{d4['id']}/advance", {})
         assert st == 400 and "error audit" in err["error"].lower(), (st, err)
         st, d4_after = req(port, "GET", f"/api/shipments/{d4['id']}")
         assert d4_after["stage"] == 0, d4_after["stage"]

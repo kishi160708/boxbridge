@@ -2060,6 +2060,8 @@ def _extract_doc(conn, sid, doc_key):
         conf = meta.get("confidence") if isinstance(meta, dict) else None
         boxes = (meta.get("boxes") or []) if isinstance(meta, dict) else []
         pages = (meta.get("pages") or []) if isinstance(meta, dict) else []
+        if conf is None and pages:
+            conf = pages[0].get("confidence")
         prov = {}
         for key in list(fields.keys()):
             if key.startswith("_"):

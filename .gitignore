@@ -30,3 +30,6 @@ Thumbs.db
 # Runtime logs
 app/boxbridge.log*
 app/*.log
+
+# Local simulation data
+sim/

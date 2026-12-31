@@ -880,33 +880,6 @@ def init_db():
             conn.execute(
                 "ALTER TABLE remediation_tasks ADD COLUMN resolved_version INTEGER NOT NULL DEFAULT 0"
             )
-        # Backfill rule_history agar audit 'as-of' tanggal lama dapat dijawab (BB-019).
-        for rh in conn.execute("SELECT * FROM hs_rules").fetchall():
-            has_hist = conn.execute(
-                "SELECT 1 FROM rule_history WHERE hs_code=? LIMIT 1", (rh["hs_code"],)
-            ).fetchone()
-            if not has_hist:
-                snap = {
-                    "hs_code": rh["hs_code"],
-                    "description": rh["description"],
-                    "category": rh["category"],
-                    "permits": json.loads(rh["permits"])
-                    if isinstance(rh["permits"], str)
-                    else rh["permits"],
-                    "notes": rh["notes"] or "",
-                }
-                conn.execute(
-                    "INSERT INTO rule_history(hs_code, version, content_hash, snapshot_json, changed_by, change_reason, changed_at) VALUES (?,?,?,?,?,?,?)",
-                    (
-                        rh["hs_code"],
-                        int(rh["version"] or 1),
-                        rh["content_hash"] or _rule_content_hash(dict(rh)),
-                        json.dumps(snap, ensure_ascii=False),
-                        rh["source"] or "seed",
-                        "baseline",
-                        rh["effective_from"] or "2026-01-01T00:00:00Z",
-                    ),
-                )
         rule_cols = {r["name"] for r in conn.execute("PRAGMA table_info(hs_rules)")}
         for col, ddl in (
             ("verification_status", "TEXT NOT NULL DEFAULT 'unverified'"),
@@ -979,6 +952,33 @@ def init_db():
                 "UPDATE hs_rules SET content_hash=?, version=COALESCE(version,1) WHERE hs_code=?",
                 (h, r["hs_code"]),
             )
+        # Backfill rule_history agar audit 'as-of' tanggal lama dapat dijawab (BB-019).
+        for rh in conn.execute("SELECT * FROM hs_rules").fetchall():
+            has_hist = conn.execute(
+                "SELECT 1 FROM rule_history WHERE hs_code=? LIMIT 1", (rh["hs_code"],)
+            ).fetchone()
+            if not has_hist:
+                snap = {
+                    "hs_code": rh["hs_code"],
+                    "description": rh["description"],
+                    "category": rh["category"],
+                    "permits": json.loads(rh["permits"])
+                    if isinstance(rh["permits"], str)
+                    else rh["permits"],
+                    "notes": rh["notes"] or "",
+                }
+                conn.execute(
+                    "INSERT INTO rule_history(hs_code, version, content_hash, snapshot_json, changed_by, change_reason, changed_at) VALUES (?,?,?,?,?,?,?)",
+                    (
+                        rh["hs_code"],
+                        int(rh["version"] or 1),
+                        rh["content_hash"] or _rule_content_hash(dict(rh)),
+                        json.dumps(snap, ensure_ascii=False),
+                        rh["source"] or "seed",
+                        "baseline",
+                        rh["effective_from"] or "2026-01-01T00:00:00Z",
+                    ),
+                )
         # Migrasi token lama (plaintext) -> hash + capability_tokens.
         for r in conn.execute("SELECT * FROM shipments").fetchall():
             org = r["org_id"] or "default"

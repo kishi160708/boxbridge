@@ -16,7 +16,14 @@ def run(cmd, **kw):
 
 def main():
     # 1. Tests
-    for t in ("app/test_smoke.py", "app/test_rules.py"):
+    for t in (
+        "app/test_smoke.py",
+        "app/test_rules.py",
+        "app/test_security.py",
+        "app/test_features.py",
+        "app/test_contract.py",
+        "app/test_restore.py",
+    ):
         r = run([sys.executable, "-X", "utf8", t])
         print(r.stdout)
         if r.returncode != 0:

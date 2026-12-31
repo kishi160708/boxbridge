@@ -103,6 +103,16 @@ def main():
         else:
             raise AssertionError("Server tidak start")
 
+        # Aturan seed awalnya unverified; untuk alur dokumen di smoke test ini
+        # verifikasi broker disimulasikan langsung di DB sementara.
+        import sqlite3 as _sql
+
+        _c = _sql.connect(os.path.join(tmp, "test.db"))
+        _c.execute(
+            "UPDATE hs_rules SET verification_status='broker-verified', verified_by='Test Broker', verified_at='2026-12-31T00:00:00Z'"
+        )
+        _c.commit()
+        _c.close()
         st, meta = req(port, "GET", "/api/meta")
         assert st == 200 and len(meta["stages"]) == 6 and len(meta["rules"]) == 12, meta
 
@@ -145,14 +155,14 @@ def main():
                 port,
                 "POST",
                 f"/api/upload/{token}/{doc['doc_key']}",
-                data=b"%PDF-1.4 dummy",
-                headers={"X-Filename": urllib.parse.quote("dokumen uji.pdf")},
+                data=b"Dokumen uji teks",
+                headers={"X-Filename": urllib.parse.quote("dokumen uji.txt")},
             )
             assert st == 200, (doc, up)
         st, d = req(port, "GET", f"/api/shipments/{d['id']}")
         assert d["readiness"] == 100 and d["issues"] == [], d["issues"]
-        assert any(x["filename"] == "dokumen_uji.pdf" for x in d["docs"])
-        saved = os.listdir(os.path.join(tmp, "uploads", token))
+        assert any(x["filename"] == "dokumen_uji.txt" for x in d["docs"])
+        saved = os.listdir(os.path.join(tmp, "uploads", str(d["id"])))
         assert len(saved) == 7, saved
 
         # Tahap 0 -> 1 lolos karena dokumen lengkap & tidak ada error audit
@@ -344,10 +354,8 @@ def main():
         assert f_api["vessel"] == "COSCO STAR", f_api
 
         # Aturan HS membawa status verifikasi + sumber (tidak mengklaim terverifikasi)
-        assert up["rule"]["verification_status"] == "unverified", up["rule"]
-        assert up["rule"]["source"] and "belum diverifikasi" in up["rule"]["source"], up[
-            "rule"
-        ]
+        assert up["rule"]["verification_status"] == "broker-verified", up["rule"]
+        assert up["rule"]["verified_by"] == "Test Broker", up["rule"]
 
         # doc_key aneh tidak boleh menulis file di luar folder upload shipment
         st, err = req(
@@ -407,15 +415,21 @@ def main():
                 port,
                 "POST",
                 f"/api/upload/{token4}/{doc['doc_key']}",
-                data=b"dummy",
-                headers={"X-Filename": "dokumen.pdf"},
+                data=b"Dokumen pelengkap teks",
+                headers={"X-Filename": "dokumen.txt"},
             )
             assert st == 200, (doc, up)
         assert up["readiness"] == 100
         st, err = req(port, "POST", f"/api/shipments/{d4['id']}/dispatch", {})
-        assert st == 400 and "error audit" in err["error"].lower(), (st, err)
+        assert st == 400 and "berbeda dari hs shipment" in err["error"].lower(), (
+            st,
+            err,
+        )
         st, err = req(port, "POST", f"/api/shipments/{d4['id']}/advance", {})
-        assert st == 400 and "error audit" in err["error"].lower(), (st, err)
+        assert st == 400 and "berbeda dari hs shipment" in err["error"].lower(), (
+            st,
+            err,
+        )
         st, d4_after = req(port, "GET", f"/api/shipments/{d4['id']}")
         assert d4_after["stage"] == 0, d4_after["stage"]
 
@@ -596,9 +610,9 @@ def main():
         )
         findings6 = up["audit"]["findings"]
         texts6 = " | ".join(f["text"] for f in findings6)
-        assert len(findings6) == 4 and all(
-            f["level"] == "warn" for f in findings6
-        ), findings6
+        assert len(findings6) == 4 and all(f["level"] == "warn" for f in findings6), (
+            findings6
+        )
         for needle in (
             "Jumlah kemasan di Packing List (12) dan B/L (10) tidak sama.",
             "Port of loading di Bill of Lading / Air Waybill ('Shanghai, CN') tidak cocok dengan origin shipment 'Shenzhen, CN'.",
@@ -640,7 +654,7 @@ def main():
         assert stats2["total"] == 8 and stats2["in_transit"] == 1, stats2
         assert stats2["missing_docs"] == 27, stats2
         assert stats2["docs_received"] == 27, stats2
-        assert stats2["docs_parsed"] == 13, stats2
+        assert stats2["docs_parsed"] == 26, stats2
         assert stats2["discrepancies_caught"] == 12, stats2
         assert stats2["pilot_shipments"] == 1 and stats2["minutes_saved"] == 33.0, (
             stats2
@@ -678,11 +692,13 @@ def check_ocr_image():
         path = os.path.join(tmp, "invoice_scan.png")
         pix.save(path)
         doc.close()
-        text, status = server._extract_text(path)
+        text, status, _meta = server._extract_text(path)
         assert status == "ocr", (status, text)
         fields = server._parse_doc(text, "invoice")
         # Nominal 9000.00 tidak boleh terbaca sebagai HS code (regresi false positive)
-        assert fields["hs_codes"] == ["3304.99.00"] and fields["total"] == 9000.0, fields
+        assert fields["hs_codes"] == ["3304.99.00"] and fields["total"] == 9000.0, (
+            fields
+        )
         # HS 6 digit hanya diterima bila berlabel (mis. "HS Code:"), bukan angka bebas
         short = server._parse_doc("HS Code: 3304.99\nTotal: USD 9000.00\n", "invoice")
         assert short["hs_codes"] == ["3304.99"], short
@@ -758,18 +774,18 @@ def check_demo_seed():
                 "Qty di Commercial Invoice (1800) berbeda dari qty shipment (2000)."
                 in texts2
             ), texts2
-            assert (
-                "Qty invoice (1800) dan packing list (2000) tidak sama." in texts2
-            ), texts2
-            assert not any(
-                f["level"] == "error" for f in s2["audit"]["findings"]
-            ), s2["audit"]["findings"]
+            assert "Qty invoice (1800) dan packing list (2000) tidak sama." in texts2, (
+                texts2
+            )
+            assert not any(f["level"] == "error" for f in s2["audit"]["findings"]), s2[
+                "audit"
+            ]["findings"]
         else:
             # Tanpa OCR: tetap graceful, tandai perlu OCR / review manual.
             assert s2["audit"]["summary"]["need_ocr"] >= 1, s2["audit"]
-            assert any(
-                "perlu OCR" in f["text"] for f in s2["audit"]["findings"]
-            ), s2["audit"]["findings"]
+            assert any("perlu OCR" in f["text"] for f in s2["audit"]["findings"]), s2[
+                "audit"
+            ]["findings"]
         st, meta = req(port, "GET", "/api/meta")
         assert (
             st == 200
@@ -840,7 +856,7 @@ def check_review():
         assert len({rtoken, token, share}) == 3, (rtoken, token, share)
 
         st, owner = req(port, "GET", f"/api/shipments/{sid}")
-        assert st == 200 and owner["review_token"] == rtoken, owner
+        assert st == 200 and "review_token" not in owner, owner
         assert owner["reviewed_by"] == "" and owner["reviewed_at"] == "", owner
 
         st, rev = req(port, "GET", f"/api/review/{rtoken}")
@@ -852,7 +868,8 @@ def check_review():
             x["text"] for x in rev["audit"]["findings"]
         ]
         assert len(texts) >= 2 and all(
-            any(x["text"] == t for x in rev["issues"]) for t in texts[: len(rev["issues"])]
+            any(x["text"] == t for x in rev["issues"])
+            for t in texts[: len(rev["issues"])]
         ), texts
 
         st, err = req(port, "GET", "/api/review/token-tidak-ada")
@@ -896,7 +913,9 @@ def check_review():
             f"/api/review/{rtoken}/review",
             dict(base_payload, finding_text="Temuan karangan yang tidak ada"),
         )
-        assert st == 400 and err["error"] == "Temuan tidak ditemukan pada shipment ini", (
+        assert (
+            st == 400 and err["error"] == "Temuan tidak ditemukan pada shipment ini"
+        ), (
             st,
             err,
         )
@@ -964,12 +983,13 @@ def check_review():
         )
         assert st == 200 and len(out["reviews"]) == 2, out
         assert out["review"]["decision"] == "override", out
-        assert out["review"]["id"] == by_text[f0["text"]]["id"], out
+        assert len(out["review_history"]) == 3, out
+        assert out["review"]["id"] != by_text[f0["text"]]["id"], out
         st, owner3 = req(port, "GET", f"/api/shipments/{sid}")
         assert owner3["reviewed_by"] == "Budi PPJK", owner3
-        assert (
-            sum(1 for e in owner3["events"] if e["actor"] == "broker") == 3
-        ), owner3["events"]
+        assert sum(1 for e in owner3["events"] if e["actor"] == "broker") == 3, owner3[
+            "events"
+        ]
 
         # review_token tidak boleh bocor ke report/upload; POST report review tetap 404.
         st, report = req(port, "GET", f"/api/report/{share}")
@@ -986,9 +1006,7 @@ def check_review():
         )
         assert st == 200 and "review_token" not in up, up
         assert "share_token" not in up and "token" not in up, up
-        st, err = req(
-            port, "POST", f"/api/report/{share}/review", base_payload
-        )
+        st, err = req(port, "POST", f"/api/report/{share}/review", base_payload)
         assert st == 404, (st, err)
         st, err = req(port, "POST", f"/api/report/{token}/review", base_payload)
         assert st == 404, (st, err)

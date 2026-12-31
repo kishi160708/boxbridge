@@ -1,0 +1,141 @@
+# Boxbridge API Contract (OpenAPI 3.0 ringkas)
+
+Base URL: `/` (JSON UTF-8). Auth session cookie `bb_session` (HttpOnly, SameSite=Lax, Secure di production)
+atau header `X-Api-Token` / `Authorization: Bearer <role-token>`; token capability untuk link upload/report/review.
+Semua response membawa `X-Request-Id`; error JSON: `{"error": "..."}`.
+
+```yaml
+openapi: 3.0.3
+info: {title: Boxbridge API, version: "2.0"}
+servers: [{url: "http://127.0.0.1:8791"}]
+paths:
+  /healthz:
+    get: {summary: Liveness, responses: {"200": {description: ok}}}
+  /readyz:
+    get: {summary: Readiness DB + storage, responses: {"200": {description: ready}, "503": {description: not ready}}}
+  /api/auth/login:
+    post:
+      summary: Tukar role token menjadi session cookie
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [token], properties: {token: {type: string}}}}}}
+      responses: {"200": {description: "role, org_id, csrf_token + Set-Cookie"}, "401": {description: invalid}}
+  /api/auth/logout:
+    post: {summary: Hapus cookie session, responses: {"200": {description: ok}}}
+  /api/auth/me:
+    get: {summary: Status auth + csrf_token, responses: {"200": {description: ok}}}
+  /api/meta:
+    get:
+      summary: Stages, rules (tanpa data sensitif), stats (terpisah per data_origin)
+      security: [{cookieAuth: []}, {apiToken: []}]
+      responses: {"200": {description: ok}, "401": {description: auth}}
+  /api/shipments:
+    get:
+      summary: List shipment (paginasi limit/offset, filter data_origin)
+      security: [{cookieAuth: []}, {apiToken: []}]
+      parameters:
+        - {name: data_origin, in: query, schema: {type: string, enum: [production, pilot, demo]}}
+        - {name: limit, in: query, schema: {type: integer, default: 100, maximum: 200}}
+        - {name: offset, in: query, schema: {type: integer, default: 0}}
+      responses: {"200": {description: ok}, "401": {description: auth}}
+    post:
+      summary: Buat shipment (ops_operator/system_admin; CSRF; Idempotency-Key opsional)
+      security: [{cookieAuth: []}, {apiToken: []}]
+      responses: {"201": {description: "detail + raw token sekali kirim"}, "400": {description: validasi}, "403": {description: csrf/rbac}}
+  /api/shipments/{id}:
+    get: {summary: Detail shipment (org-scoped), responses: {"200": {description: ok}}}
+    delete: {summary: Hapus shipment (system_admin, audit ledger tersimpan), responses: {"204": {description: ok}}}
+  /api/shipments/{id}/advance:
+    post: {summary: "Transisi state machine dengan gate fail-closed + evidence", responses: {"200": {description: ok}, "400": {description: blocker}}}
+  /api/shipments/{id}/dispatch:
+    post: {summary: Clean Dispatch ke Permits Filed (gate + rule terverifikasi), responses: {"200": {description: ok}, "400": {description: blocker}}}
+  /api/shipments/{id}/evidence:
+    post: {summary: Catat evidence terverifikasi (in_transit/customs/clearance), responses: {"200": {description: ok}}}
+  /api/shipments/{id}/waivers:
+    post: {summary: "Waiver blocker (compliance_reviewer/system_admin; reason+expiry+evidence)", responses: {"200": {description: ok}}}
+  /api/shipments/{id}/pilot:
+    post: {summary: Simpan metrik pilot, responses: {"200": {description: ok}}}
+  /api/upload/{token}:
+    get: {summary: Link upload pabrik (capability token), responses: {"200": {description: ok}, "404": {description: invalid/expired}}}
+  /api/upload/{token}/{doc_key}:
+    post: {summary: Upload dokumen (raw body + X-Filename, validasi signature/decode, versi immutabel, enkripsi at rest), responses: {"200": {description: ok}, "400": {description: file invalid}, "413": {description: too large}}}
+  /api/report/{token}:
+    get: {summary: Laporan read-only (share token), responses: {"200": {description: ok}, "404": {description: invalid/expired}}}
+  /api/review/{token}:
+    get: {summary: Link review broker (review token), responses: {"200": {description: ok}, "404": {description: invalid/expired}}}
+  /api/review/{token}/review:
+    post: {summary: "Simpan keputusan review (append-only); production wajib login broker_reviewer", responses: {"200": {description: ok}, "401": {description: auth}, "403": {description: rbac/csrf}}}
+  /api/export/pilot.csv:
+    get: {summary: Export CSV metrics, responses: {"200": {description: csv}}}
+  /api/audit/verify:
+    get: {summary: Verifikasi hash chain audit_log, responses: {"200": {description: "{ok, first_bad_id}"}}}
+  /api/shipments/{id}/classifications:
+    post: {summary: "Ajukan kandidat klasifikasi HS (candidate/manual_review)", responses: {"201": {description: created}}}
+  /api/classifications/{id}/confirm:
+    post: {summary: "Konfirmasi klasifikasi (compliance_reviewer/system_admin)", responses: {"200": {description: ok}}}
+  /api/rules/coverage:
+    get: {summary: "Daftar gap rule HS pada shipment", responses: {"200": {description: ok}}}
+  /api/rules/{hs}/as-of:
+    get: {summary: "Rule yang berlaku pada tanggal tertentu", parameters: [{name: date, in: query, schema: {type: string}}], responses: {"200": {description: ok}}}
+  /api/regulatory-updates:
+    get: {summary: "Queue update regulasi", responses: {"200": {description: ok}}}
+    post: {summary: "Submit update regulasi ke queue (belum aktif)", responses: {"201": {description: queued}}}
+  /api/regulatory-updates/{id}/approve:
+    post: {summary: "Approve update regulasi + reset verifikasi rule", responses: {"200": {description: ok}}}
+  /api/regulatory-updates/{id}/reject:
+    post: {summary: "Reject update regulasi", responses: {"200": {description: ok}}}
+  /api/exchange-rates:
+    get: {summary: "Riwayat exchange rate", responses: {"200": {description: ok}}}
+    post: {summary: "Tambah exchange rate dengan source/waktu", responses: {"201": {description: ok}}}
+  /api/aliases:
+    get: {summary: "Daftar alias entity", responses: {"200": {description: ok}}}
+    post: {summary: "Tambah alias canonical", responses: {"201": {description: ok}}}
+  /api/shipments/{id}/docs/{doc_key}/fields:
+    post: {summary: "Manual override field dokumen (nilai OCR asli disimpan)", responses: {"200": {description: ok}}}
+  /api/shipments/{id}/remediation:
+    get: {summary: "Task remediasi + SLA", responses: {"200": {description: ok}}}
+    post: {summary: "Buat task remediasi", responses: {"201": {description: ok}}}
+  /api/remediation/{id}/resolve:
+    post: {summary: "Selesaikan task dengan evidence + reason", responses: {"200": {description: ok}}}
+  /api/remediation/overdue:
+    get: {summary: "Daftar task SLA breach", responses: {"200": {description: ok}}}
+  /api/deadlines/config:
+    post: {summary: "Konfigurasi deadline per stage/org", responses: {"200": {description: ok}}}
+  /api/shipments/{id}/deadlines:
+    get: {summary: "Deadline + overdue shipment", responses: {"200": {description: ok}}}
+  /api/notifications:
+    get: {summary: "Status notifikasi (pending/sent/failed)", responses: {"200": {description: ok}}}
+  /api/notifications/{id}/retry:
+    post: {summary: "Kirim ulang notifikasi", responses: {"200": {description: ok}}}
+  /api/partners:
+    get: {summary: "Daftar partner org", responses: {"200": {description: ok}}}
+    post: {summary: "Buat partner (deteksi duplikat tanpa auto-merge)", responses: {"201": {description: ok}}}
+  /api/partners/duplicates:
+    get: {summary: "Kandidat duplikat partner", responses: {"200": {description: ok}}}
+  /api/partners/{id}/verify:
+    post: {summary: "Verifikasi partner dengan provenance", responses: {"200": {description: ok}}}
+  /api/shipments/{id}/tracking-events:
+    post: {summary: "Event tracking eksternal (dedup, tidak auto-verified)", responses: {"201": {description: ok}}}
+  /api/shipments/{id}/comments:
+    get: {summary: "Komentar shipment (soft delete)", responses: {"200": {description: ok}}}
+    post: {summary: "Tambah komentar", responses: {"201": {description: ok}}}
+  /api/comments/{id}:
+    put: {summary: "Edit komentar (audit before/after)", responses: {"200": {description: ok}}}
+    delete: {summary: "Soft delete komentar", responses: {"200": {description: ok}}}
+  /api/analytics:
+    get: {summary: "KPI terfilter data_origin + definisi metrik", responses: {"200": {description: ok}}}
+  /api/metrics:
+    get: {summary: "Request/error/latency + rate limit blocked", responses: {"200": {description: ok}}}
+  /api/jobs:
+    get: {summary: "Daftar job OCR", responses: {"200": {description: ok}}}
+  /api/shipments/{id}/export:
+    get: {summary: "Export data shipment (role/tenant scoped)", responses: {"200": {description: ok}}}
+  /api/maintenance/purge:
+    post: {summary: "Purge token kedaluwarsa/demo (system_admin)", responses: {"200": {description: ok}}}
+components:
+  securitySchemes:
+    cookieAuth: {type: apiKey, in: cookie, name: bb_session}
+    apiToken: {type: apiKey, in: header, name: X-Api-Token}
+```
+
+Role matrix: `system_admin` (semua + delete/waiver/released), `ops_operator` (create/upload/pilot/advance/evidence),
+`compliance_reviewer` (read/advance/review/waiver/released), `broker_reviewer` (read/review),
+`read_only` (read/export). Production menolak start tanpa role token, secret, encryption key, dan dengan demo aktif.

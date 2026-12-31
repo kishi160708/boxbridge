@@ -1,10 +1,5 @@
-# Render Blueprint for Boxbridge MVP.
-# NOTE: not tested/deployed from the authoring environment (no Render access).
-# Verify on Render before relying on it; see docs/plan/deployment.md.
-#
-# Persistent disks require a paid instance type (starter). For a throwaway
-# demo on the free plan, remove the `disk` block and change `plan` to `free`
-# (data will be ephemeral and reset on every deploy/restart).
+# Render Blueprint — production + staging (secrets diisi di dashboard).
+# NOTE: belum diuji deploy dari environment authoring (tidak ada akses Render).
 services:
   - type: web
     name: boxbridge
@@ -13,22 +8,41 @@ services:
     region: singapore
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    healthCheckPath: /api/meta
+    healthCheckPath: /healthz
     autoDeploy: true
-    # Map Render's PORT to BOXBRIDGE_PORT so the app binds the expected port.
     dockerCommand: sh -c "BOXBRIDGE_PORT=${PORT:-8791} exec python -X utf8 app/server.py"
     envVars:
-      - key: BOXBRIDGE_HOST
-        value: 0.0.0.0
-      - key: BOXBRIDGE_DB
-        value: /data/boxbridge.db
-      - key: BOXBRIDGE_UPLOADS
-        value: /data/uploads
-      - key: BOXBRIDGE_DEMO
-        value: "1"
-      - key: PYTHONUNBUFFERED
-        value: "1"
-    disk:
-      name: boxbridge-data
-      mountPath: /data
-      sizeGB: 1
+      - {key: BOXBRIDGE_HOST, value: 0.0.0.0}
+      - {key: BOXBRIDGE_ENV, value: production}
+      - {key: BOXBRIDGE_DEMO, value: "0"}
+      - {key: BOXBRIDGE_SEED_DEMO, value: "0"}
+      - {key: BOXBRIDGE_DB, value: /data/boxbridge.db}
+      - {key: BOXBRIDGE_UPLOADS, value: /data/uploads}
+      - {key: BOXBRIDGE_ROLE_TOKENS, sync: false}
+      - {key: BOXBRIDGE_SECRET_KEY, sync: false}
+      - {key: BOXBRIDGE_ENCRYPTION_KEY, sync: false}
+      - {key: PYTHONUNBUFFERED, value: "1"}
+    disk: {name: boxbridge-data, mountPath: /data, sizeGB: 1}
+
+  - type: web
+    name: boxbridge-staging
+    runtime: docker
+    plan: starter
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: false
+    dockerCommand: sh -c "BOXBRIDGE_PORT=${PORT:-8791} exec python -X utf8 app/server.py"
+    envVars:
+      - {key: BOXBRIDGE_HOST, value: 0.0.0.0}
+      - {key: BOXBRIDGE_ENV, value: staging}
+      - {key: BOXBRIDGE_DEMO, value: "0"}
+      - {key: BOXBRIDGE_SEED_DEMO, value: "0"}
+      - {key: BOXBRIDGE_DB, value: /data/boxbridge.db}
+      - {key: BOXBRIDGE_UPLOADS, value: /data/uploads}
+      - {key: BOXBRIDGE_ROLE_TOKENS, sync: false}
+      - {key: BOXBRIDGE_SECRET_KEY, sync: false}
+      - {key: BOXBRIDGE_ENCRYPTION_KEY, sync: false}
+      - {key: PYTHONUNBUFFERED, value: "1"}
+    disk: {name: boxbridge-staging-data, mountPath: /data, sizeGB: 1}

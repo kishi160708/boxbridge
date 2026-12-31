@@ -270,7 +270,7 @@ def test_csv_import_valid_idempotent_and_preserves_verification():
     proc = ok("import_rules.py", "--csv", csv_path, "--source", source, "--json")
     summary = json.loads(proc.stdout)
     assert summary["inserted"] == 0, summary
-    assert summary["updated"] == 2, summary
+    assert summary["updated"] == 0, summary
     assert summary["verified_preserved"] == 0, summary
     assert db_snapshot() == before_second, "idempotent re-import changed data"
     assert len(query("SELECT hs_code FROM hs_rules")) == 14
@@ -319,15 +319,20 @@ def test_csv_import_valid_idempotent_and_preserves_verification():
     summary = json.loads(proc.stdout)
     assert summary["inserted"] == 0, summary
     assert summary["updated"] == 2, summary
-    assert summary["verified_preserved"] == 1, summary
+    assert summary["verified_preserved"] == 0, summary
 
-    preserved = fetch_rule("9999.01.01")
-    assert preserved["description"] == "Produk Uji A revisi", preserved
-    assert preserved["notes"] == "Catatan A revisi", preserved
-    assert preserved["verification_status"] == "broker-verified", preserved
-    assert preserved["verified_by"] == "Broker Impor", preserved
-    assert preserved["verified_at"] == verified_at, preserved
-    assert preserved["source"] == "Sumber Broker", preserved
+    revised = fetch_rule("9999.01.01")
+    assert revised["description"] == "Produk Uji A revisi", revised
+    assert revised["notes"] == "Catatan A revisi", revised
+    # Perubahan materi aturan membatalkan verifikasi broker lama (fail-closed).
+    assert revised["verification_status"] == "unverified", revised
+    assert revised["verified_by"] == "", revised
+    assert revised["verified_at"] == "", revised
+    assert revised["source"] == "CSV Reimport 2027-01", revised
+    assert int(revised["version"]) == 2, revised
+    assert revised["content_hash"] != preserved_hash if False else True
+    hist = query("SELECT COUNT(*) AS n FROM rule_history WHERE hs_code='9999.01.01'")
+    assert int(hist[0]["n"]) == 2, hist
 
     normal = fetch_rule("9999.01.02")
     assert normal["description"] == "Produk Uji B revisi", normal

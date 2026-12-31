@@ -107,6 +107,10 @@ def parse_csv(path):
                                 "use uppercase A-Z, 0-9, '_' or '-'"
                             )
                         permits.append(code)
+                        if code not in server.PERMIT_REGISTRY:
+                            raise CliError(
+                                f"Row {row_num}: permit code {code!r} tidak ada di registry izin."
+                            )
                     rows.append(
                         {
                             "hs_code": hs_code,
@@ -142,22 +146,34 @@ def apply_rows(rows, source, explicit_status):
     inserted = 0
     updated = 0
     preserved = 0
+    reset = 0
     insert_status = explicit_status or "unverified"
     try:
         conn.execute("BEGIN IMMEDIATE")
         for row in rows:
             hs = row["hs_code"]
             permits_json = json.dumps(row["permits"], ensure_ascii=False)
+            new_hash = server._rule_content_hash(
+                {
+                    "hs_code": hs,
+                    "description": row["description"],
+                    "category": row["category"],
+                    "permits": permits_json,
+                    "notes": row["notes"],
+                }
+            )
             existing = conn.execute(
-                "SELECT verification_status, verified_by, verified_at, source "
-                "FROM hs_rules WHERE hs_code=?",
+                "SELECT * FROM hs_rules WHERE hs_code=?",
                 (hs,),
             ).fetchone()
             if existing is None:
+                version = 1
+                snap = dict(row, permits=row["permits"])
                 conn.execute(
                     "INSERT INTO hs_rules(hs_code, description, category, permits, "
-                    "notes, verification_status, verified_by, verified_at, source) "
-                    "VALUES (?,?,?,?,?,?, '', '', ?)",
+                    "notes, verification_status, verified_by, verified_at, source, "
+                    "version, content_hash, effective_from) "
+                    "VALUES (?,?,?,?,?,?, '', '', ?, ?, ?, ?)",
                     (
                         hs,
                         row["description"],
@@ -166,42 +182,84 @@ def apply_rows(rows, source, explicit_status):
                         row["notes"],
                         insert_status,
                         source,
+                        version,
+                        new_hash,
+                        server.now_iso(),
+                    ),
+                )
+                conn.execute(
+                    "INSERT INTO rule_history(hs_code, version, content_hash, snapshot_json, changed_by, change_reason, changed_at) "
+                    "VALUES (?,?,?,?,?,?,?)",
+                    (
+                        hs,
+                        version,
+                        new_hash,
+                        json.dumps(snap, ensure_ascii=False),
+                        source,
+                        "import",
+                        server.now_iso(),
                     ),
                 )
                 inserted += 1
             else:
+                old_hash = existing["content_hash"] or server._rule_content_hash(
+                    dict(existing)
+                )
                 current_status = existing["verification_status"] or "unverified"
-                if current_status == "broker-verified":
-                    status = current_status
-                    verified_by = existing["verified_by"] or ""
-                    verified_at = existing["verified_at"] or ""
-                    row_source = existing["source"] or ""
-                    preserved += 1
-                else:
-                    status = (
-                        explicit_status
-                        if explicit_status is not None
-                        else current_status
-                    )
-                    verified_by = ""
-                    verified_at = ""
-                    row_source = source
+                if old_hash == new_hash:
+                    # Materi aturan identik: idempotent, metadata verifikasi tetap.
+                    if current_status == "broker-verified":
+                        preserved += 1
+                    continue
+                # Materi berubah: verifikasi broker lama tidak boleh terbawa.
+                was_verified = current_status == "broker-verified"
+                status = (
+                    explicit_status if explicit_status is not None else "unverified"
+                )
+                version = int(existing["version"] or 1) + 1
                 conn.execute(
                     "UPDATE hs_rules SET description=?, category=?, permits=?, "
-                    "notes=?, verification_status=?, verified_by=?, verified_at=?, "
-                    "source=? WHERE hs_code=?",
+                    "notes=?, verification_status=?, verified_by='', verified_at='', "
+                    "source=?, version=?, content_hash=?, effective_from=? WHERE hs_code=?",
                     (
                         row["description"],
                         row["category"],
                         permits_json,
                         row["notes"],
                         status,
-                        verified_by,
-                        verified_at,
-                        row_source,
+                        source,
+                        version,
+                        new_hash,
+                        server.now_iso(),
                         hs,
                     ),
                 )
+                snap = dict(row, permits=row["permits"])
+                conn.execute(
+                    "INSERT INTO rule_history(hs_code, version, content_hash, snapshot_json, changed_by, change_reason, changed_at) "
+                    "VALUES (?,?,?,?,?,?,?)",
+                    (
+                        hs,
+                        version,
+                        new_hash,
+                        json.dumps(snap, ensure_ascii=False),
+                        source,
+                        "material change",
+                        server.now_iso(),
+                    ),
+                )
+                if was_verified:
+                    reset += 1
+                    conn.execute(
+                        "INSERT INTO rule_verifications(hs_code, action, actor, note, ts) "
+                        "VALUES (?, 'reset', ?, ?, ?)",
+                        (
+                            hs,
+                            source,
+                            "Materi aturan berubah - verifikasi broker di-reset",
+                            server.now_iso(),
+                        ),
+                    )
                 updated += 1
         conn.commit()
     except Exception:
@@ -214,10 +272,13 @@ def apply_rows(rows, source, explicit_status):
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        prog="import_rules.py", description="Validate and import Boxbridge HS rules from CSV."
+        prog="import_rules.py",
+        description="Validate and import Boxbridge HS rules from CSV.",
     )
     parser.add_argument("--csv", required=True, help="Path to the source CSV file.")
-    parser.add_argument("--source", required=True, help="Rule source recorded in hs_rules.")
+    parser.add_argument(
+        "--source", required=True, help="Rule source recorded in hs_rules."
+    )
     parser.add_argument(
         "--status",
         choices=ALLOWED_STATUSES,

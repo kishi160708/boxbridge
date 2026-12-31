@@ -89,3 +89,32 @@ Remaining P0/P1 items: none (S-3, S-4, S-5, S-6, S-7, S-10, S-13 fixed in harden
 - **S-11 (lengkap):** header `Content-Security-Policy` ditambahkan ke semua respons (JSON, static, CSV, 429).
 
 The MVP assumes a trusted local network or a demo instance containing only fake data. Given S-1 through S-3, do **not** expose `python app/server.py` directly to the public internet with real client documents. For a public judge demo, prefer demo mode (`BOXBRIDGE_DEMO=1`) with no real data and note the limitations above in the submission.
+
+
+## Hardening ronde 10 (31 Des 2026) ? backlog BB-001..BB-060
+
+Implementasi P0 selesai dan diuji di `app/test_security.py`:
+production fail-fast (demo off, role token, secret, encryption key), RBAC 5 role + session cookie HttpOnly/CSRF,
+`/healthz` `/readyz`, TLS modern, capability token 256-bit hash-only + expiry/revoke/use_count, body limit ketat,
+validasi file signature/decode + image/page bomb, upload versioned immutabel + enkripsi at rest (`BBENC1`),
+audit ledger hash chain + review append-only, gate kepatuhan fail-closed + waiver + evidence state machine,
+rule version/hash reset verifikasi, permit registry, org isolation, log JSON + request id, backup script + runbook,
+Docker non-root, CI security scan + `test_security.py`, OpenAPI ringkas.
+
+Sisa yang belum selesai jujur dicatat di `docs/plan/backlog-status.md` (antara lain: sebagian BB-018/024/026/028/029/031/033/036,
+BB-020/021, E2E/a11y, load test, modul frontend, fitur kolaborasi, dan BB-054..060 yang butuh data lapangan).
+
+
+## Hardening ronde 11 (31 Des 2026) ? BB-018..BB-060
+
+- Requirement engine conditional + provenance/alasan, rule registry as-of/coverage/effective-date blocker, regulatory update queue
+  dengan approval + reset verifikasi, HS classification workflow (selalu candidate sampai confirm reviewer), OCR provenance/partial,
+  line item invoice, override manual field, exchange rate + currency Decimal, alias/fuzzy matching.
+- Background OCR queue + retry/backpressure, rate limiter DB multi-instance + bucket auth/upload, structured log file + redaction path token,
+  optimistic lock `If-Match` 409, pagination/index, retention/purge, backup/restore test, notifikasi outbox worker, partner profiles,
+  tracking event dedup (tidak auto-verified), analytics reproducible, comments soft-delete + audit.
+- Frontend: modul `api.js`, label/aria/keyboard/mobile, panel tracking/klasifikasi/gate/komentar, i18n ID/EN/ZH.
+- Test baru: `test_features.py`, `test_contract.py`, `test_restore.py`, `test_load.py`, `test_e2e.py`; CI memakai Actions pinned SHA,
+  menjalankan seluruh test, bandit, pip-audit, docker build + trivy scan; staging service di `render.yaml`.
+- Sisa eksternal jujur: BB-054..BB-060 butuh data/pilot/partner nyata (lihat `external-evidence-tracker.md`); Docker/Render belum
+  dijalankan nyata di environment authoring; pengiriman notifikasi memakai outbox file (belum provider email/WA).

@@ -5,6 +5,8 @@ const BX = window.BX;
 const t = (k, v) => BX.t(k, v);
 let META = null;
 let timer = null;
+let CSRF = null;
+let AUTH = null;
 
 const locale = () => (BX.lang === 'zh' ? 'zh-CN' : BX.lang === 'en' ? 'en-US' : 'id-ID');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => (
@@ -17,9 +19,24 @@ const fmtDate = (iso) => {
 };
 const fmtBytes = (n) => n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 const fmtNum = (n) => Number(n ?? 0).toLocaleString(BX.lang === 'id' ? 'en-US' : locale());
+
+function associateLabels(root = document) {
+  let n = 0;
+  root.querySelectorAll('label').forEach(lab => {
+    if (lab.htmlFor) return;
+    const box = lab.parentElement;
+    if (!box) return;
+    const input = box.querySelector('input:not([type=hidden]),select,textarea');
+    if (!input) return;
+    if (!input.id) input.id = `auto-${n++}-${Math.random().toString(36).slice(2, 6)}`;
+    lab.htmlFor = input.id;
+  });
+}
+
 const badgeClass = (pct) => pct >= 85 ? 'green' : pct >= 45 ? 'amber' : 'red';
 
 function toast(msg, isErr = false) {
+  $toast.setAttribute('role', isErr ? 'alert' : 'status');
   $toast.textContent = msg;
   $toast.className = 'toast show' + (isErr ? ' err' : '');
   clearTimeout(timer);
@@ -27,11 +44,36 @@ function toast(msg, isErr = false) {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, opts);
-  let data = null;
-  try { data = await res.json(); } catch (e) { data = { error: t('invalidResponse') }; }
-  if (!res.ok) throw new Error(BX.msg(data.error) || `HTTP ${res.status}`);
-  return data;
+  return window.BXApi.request(path, opts);
+}
+
+async function refreshAuth() {
+  try {
+    AUTH = await window.BXApi.me();
+    CSRF = AUTH && AUTH.csrf_token ? AUTH.csrf_token : null;
+    window.BXApi.setCsrf(CSRF);
+  } catch (e) { AUTH = { authenticated: false }; CSRF = null; window.BXApi.setCsrf(null); }
+  return AUTH;
+}
+
+function renderLogin() {
+  setNav('dashboard');
+  $app.innerHTML = `<div class="card" style="max-width:460px;margin:60px auto">
+    <h1>${esc(t('dashTitle'))}</h1>
+    <p class="sub">${esc(t('loginPrompt'))}</p>
+    <form id="login-form" class="field">
+      <label for="login-token">${esc(t('tokenLabel'))}</label><input id="login-token" name="token" type="password" autocomplete="current-password" required style="width:100%" />
+      <button class="btn" type="submit" style="margin-top:10px">Login</button>
+    </form></div>`;
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const token = new FormData(e.target).get('token') || '';
+      const out = await window.BXApi.login(token);
+      CSRF = out.csrf_token; AUTH = out; window.BXApi.setCsrf(CSRF); META = null;
+      router();
+    } catch (err) { toast(BX.msg(err.message), true); }
+  });
 }
 
 function setNav(route) {
@@ -54,13 +96,17 @@ async function router() {
       return await viewUpload(hash.slice('#/upload/'.length));
     }
     if (hash.startsWith('#/report/')) {
+      await refreshAuth();
       setNav('report');
       return await viewReport(hash.slice('#/report/'.length));
     }
     if (hash.startsWith('#/review/')) {
+      await refreshAuth();
       setNav('review');
       return await viewReview(hash.slice('#/review/'.length));
     }
+    const me = await refreshAuth();
+    if (!me || !me.authenticated) return renderLogin();
     if (hash === '#/new') { setNav('new'); return await viewNew(); }
     const m = hash.match(/^#\/shipment\/(\d+)/);
     if (m) { setNav('dashboard'); return await viewDetail(Number(m[1])); }
@@ -90,7 +136,7 @@ async function viewDashboard() {
   const [meta, { shipments }] = await Promise.all([ensureMeta(), api('/api/shipments')]);
   const st = meta.stats;
   const rows = shipments.map(s => `
-    <tr data-id="${s.id}">
+    <tr data-id="${s.id}" tabindex="0" role="button">
       <td><span class="mono">${esc(s.ref)}</span><div class="muted small">${esc(s.buyer)}</div></td>
       <td><div style="font-weight:600">${esc(s.product)}</div><div class="muted small">${s.qty} × $${fmtNum(s.unit_value)} · ${esc(s.incoterm || '-')}</div></td>
       <td><span class="mono">${esc(s.hs_code)}</span><div class="muted small">${s.rule ? esc(BX.categoryName(s.rule.category)) : esc(t('unknownCategory'))}</div></td>
@@ -134,7 +180,9 @@ async function viewDashboard() {
       <div class="empty"><p>${esc(t('noShipments'))}</p><a class="btn" href="#/new">${esc(t('createFirst'))}</a></div>`}
     </div>`;
   $app.querySelectorAll('tbody tr').forEach(tr => {
-    tr.addEventListener('click', () => { location.hash = `#/shipment/${tr.dataset.id}`; });
+    const openRow = () => { location.hash = `#/shipment/${tr.dataset.id}`; };
+    tr.addEventListener('click', openRow);
+    tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(); } });
   });
 }
 
@@ -152,23 +200,24 @@ async function viewNew() {
     <p class="sub">${esc(t('newSub'))}</p>
     <form id="create-form" class="card">
       <div class="form-grid">
-        <div class="field"><label>${esc(t('fBuyer'))}</label><input name="buyer" required placeholder="PT Sinar Nusantara" /></div>
-        <div class="field"><label>${esc(t('fSupplier'))}</label><input name="supplier" placeholder="Shenzhen Solartech Co." /></div>
-        <div class="field full"><label>${esc(t('fProduct'))}</label><input name="product" required placeholder="Vitamin C Serum 30ml (2.000 pcs)" /></div>
-        <div class="field full"><label>${esc(t('fHs'))}</label>
+        <div class="field"><label for="f-buyer">${esc(t('fBuyer'))}</label><input id="f-buyer" name="buyer" required placeholder="PT Sinar Nusantara" /></div>
+        <div class="field"><label for="f-supplier">${esc(t('fSupplier'))}</label><input id="f-supplier" name="supplier" placeholder="Shenzhen Solartech Co." /></div>
+        <div class="field full"><label for="f-product">${esc(t('fProduct'))}</label><input id="f-product" name="product" required placeholder="Vitamin C Serum 30ml (2.000 pcs)" /></div>
+        <div class="field full"><label for="hs-select">${esc(t('fHs'))}</label>
           <select name="hs_code" id="hs-select" required>${opts}</select>
           <div id="rule-preview" class="rule-box" style="margin-top:8px"></div>
         </div>
-        <div class="field"><label>${esc(t('fQty'))}</label><input name="qty" type="number" min="1" value="100" required /></div>
-        <div class="field"><label>${esc(t('fUnitValue'))}</label><input name="unit_value" type="number" min="0" step="0.01" value="10" required /></div>
-        <div class="field"><label>${esc(t('fIncoterm'))}</label>
-          <select name="incoterm"><option>FOB</option><option>CIF</option><option>FCA</option><option>EXW</option><option>DDP</option></select>
+        <div class="field"><label for="f-qty">${esc(t('fQty'))}</label><input id="f-qty" name="qty" type="number" min="1" value="100" required /></div>
+        <div class="field"><label for="f-unit">${esc(t('fUnitValue'))}</label><input id="f-unit" name="unit_value" type="number" min="0" step="0.01" value="10" required /></div>
+        <div class="field"><label for="f-incoterm">${esc(t('fIncoterm'))}</label>
+          <select id="f-incoterm" name="incoterm"><option>FOB</option><option>CIF</option><option>FCA</option><option>EXW</option><option>DDP</option></select>
         </div>
-        <div class="field"><label>${esc(t('fOrigin'))}</label><input name="origin" value="Shenzhen, CN" /></div>
-        <div class="field"><label>${esc(t('fDestination'))}</label><input name="destination" value="Tanjung Priok, ID" /></div>
+        <div class="field"><label for="f-origin">${esc(t('fOrigin'))}</label><input id="f-origin" name="origin" value="Shenzhen, CN" /></div>
+        <div class="field"><label for="f-destination">${esc(t('fDestination'))}</label><input id="f-destination" name="destination" value="Tanjung Priok, ID" /></div>
         <div class="field" style="justify-content:flex-end"><button class="btn" type="submit">${esc(t('submitPrecheck'))}</button></div>
       </div>
     </form>`;
+  associateLabels($app);
   const select = document.getElementById('hs-select');
   const preview = document.getElementById('rule-preview');
   const showRule = () => {
@@ -191,6 +240,9 @@ async function viewNew() {
       const body = Object.fromEntries(new FormData(e.target).entries());
       body.qty = Number(body.qty); body.unit_value = Number(body.unit_value);
       const d = await api('/api/shipments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (d.token || d.share_token || d.review_token) {
+        try { sessionStorage.setItem(`bx_links_${d.id}`, JSON.stringify({ token: d.token, share_token: d.share_token, review_token: d.review_token })); } catch (e) {}
+      }
       META = null;
       toast(t('toastCreated', { ref: d.ref, n: d.issues.length }));
       location.hash = `#/shipment/${d.id}`;
@@ -214,15 +266,19 @@ function docsHtml(d, uploader) {
     const right = uploader
       ? `<label class="btn ghost sm">${doc.received ? esc(t('replaceFile')) : esc(t('upload'))}<input type="file" data-doc="${esc(doc.doc_key)}" style="display:none" /></label>`
       : (!doc.received ? `<label class="btn ghost sm">${esc(t('upload'))}<input type="file" data-doc="${esc(doc.doc_key)}" style="display:none" /></label>` : '');
-    const statusTag = doc.received && doc.extract_status === 'ocr'
-      ? ` <span class="badge gray small">${esc(t('ocrUsed'))}</span>`
-      : doc.received && doc.extract_status === 'scanned'
-        ? ` <span class="badge amber small">${esc(t('ocrNeeded'))}</span>`
-        : '';
+    let statusTag = '';
+    if (doc.received && doc.extract_status === 'ocr') statusTag = ` <span class="badge gray small">${esc(t('ocrUsed'))}</span>`;
+    else if (doc.received && doc.extract_status === 'partial') {
+      let m = {}; try { m = JSON.parse(doc.extract_meta || '{}'); } catch (e) {}
+      statusTag = ` <span class="badge amber small">PARTIAL ${m.pages_processed || 3}/${m.pages_total || '?'}</span>`;
+    } else if (doc.received && doc.extract_status === 'scanned') statusTag = ` <span class="badge amber small">${esc(t('ocrNeeded'))}</span>`;
+    else if (doc.received && (doc.extract_status === 'queued' || doc.extract_status === 'pending')) statusTag = ` <span class="badge gray small">QUEUED</span>`;
+    const reasonHtml = doc.reason ? `<div class="muted small">${esc(doc.reason)}</div>` : '';
     return `<div class="doc">
       <div class="ico ${doc.received ? 'ok' : 'no'}">${doc.received ? '✓' : '!'}</div>
       <div class="meta">
         <div class="name">${esc(BX.docLabel(doc.label))} ${doc.required ? '' : `<span class="muted small">(${esc(t('optional'))})</span>`}</div>
+        ${reasonHtml}
         <div class="file">${doc.received ? `${esc(doc.filename)} · ${fmtBytes(doc.size)} · ${fmtDate(doc.uploaded_at)}` : esc(t('notReceived'))}${statusTag}</div>
       </div>
       ${right}
@@ -251,6 +307,11 @@ function bindUploads(root, urlForDoc, after) {
 async function viewDetail(id) {
   await ensureMeta();
   const d = await api(`/api/shipments/${id}`);
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(`bx_links_${id}`) || 'null');
+    if (saved) Object.keys(saved).forEach(k => { if (!d[k] && saved[k]) d[k] = saved[k]; });
+  } catch (e) {}
+  d.token = d.token || ''; d.share_token = d.share_token || ''; d.review_token = d.review_token || '';
   const issues = d.issues.length
     ? d.issues.map(i => `<div class="issue"><span class="dot ${i.level}"></span><span>${esc(BX.msg(i.text))}</span></div>`).join('')
     : `<div class="issue"><span class="dot" style="background:var(--green)"></span><span>${esc(t('precheckClear'))}</span></div>`;
@@ -392,16 +453,52 @@ async function viewDetail(id) {
           <h2>${esc(t('eventsTitle'))}</h2>
           ${events || `<div class="muted small">${esc(t('noActivity'))}</div>`}
         </div>
+        <div class="card">
+          <h2>${esc(t('trackingTitle'))}</h2>
+          ${(d.tracking_errors || []).map(e => `<div class="issue"><span class="dot error"></span><span>Provider ${esc(e.provider)}: ${esc(e.error)}</span></div>`).join('')}
+          ${(d.tracking_events || []).length ? d.tracking_events.map(e => `<div class="event"><span class="ts">${fmtDate(e.occurred_at)}</span><div><b>${esc(e.provider)}</b> ? ${esc(e.event_type)} ? ${esc(e.status)} <span class="badge gray small">${esc(t('trackingUnverified'))}</span></div></div>`).join('') : `<div class="muted small">${esc(t('trackingEmpty'))}</div>`}
+        </div>
+        <div class="card">
+          <h2>${esc(t('classTitle'))}</h2>
+          ${(d.classifications || []).length ? d.classifications.map(c => `<div class="event"><span class="ts">${fmtDate(c.created_at)}</span><div><b>${esc(c.hs_code)}</b> ? confidence ${esc(c.confidence)} ? <span class="badge ${c.status === 'confirmed' ? 'green' : 'amber'} small">${esc(c.status)}</span> ? ${esc(c.evidence)}</div></div>`).join('') : `<div class="muted small">${esc(t('classEmpty'))}</div>`}
+          ${d.compliance && d.compliance.blockers && d.compliance.blockers.length ? `<details style="margin-top:8px"><summary>${esc(t('gateBlockers'))} (${d.compliance.blockers.length})</summary>${d.compliance.blockers.map(b => `<div class="issue"><span class="dot error"></span><span>${esc(b.text)}</span></div>`).join('')}</details>` : ''}
+        </div>
+        <div class="card">
+          <h2>${esc(t('commentsTitle'))}</h2>
+          <div id="comment-list" class="muted small">${esc(t('commentLoading'))}</div>
+          <form id="comment-form" style="margin-top:8px">
+            <label for="comment-body" class="small">${esc(t('commentAdd'))}</label>
+            <textarea id="comment-body" name="body" rows="2" maxlength="2000" style="width:100%" required></textarea>
+            <button class="btn sm" type="submit" style="margin-top:6px">${esc(t('commentSend'))}</button>
+          </form>
+        </div>
       </div>
     </div>`;
 
+  associateLabels($app);
   bindUploads($app, key => `/api/shipments/${d.id}/upload/${key}`, () => viewDetail(d.id));
+  (async () => {
+    const box = document.getElementById('comment-list');
+    try {
+      const out = await api(`/api/shipments/${d.id}/comments`);
+      box.innerHTML = (out.comments || []).length ? out.comments.map(c => `<div class="event"><span class="ts">${fmtDate(c.created_at)}</span><div><b>${esc(c.author)}</b> ? ${esc(c.body)}${c.deleted_at ? ' ' + t('commentDeleted') : ''}</div></div>`).join('') : `<div class="muted small">${esc(t('commentEmpty'))}</div>`;
+    } catch (e) { box.textContent = ''; }
+  })();
+  document.getElementById('comment-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const body = new FormData(e.target).get('body') || '';
+      await api(`/api/shipments/${d.id}/comments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) });
+      toast(t('commentSaved'));
+      await viewDetail(d.id);
+    } catch (err) { toast(BX.msg(err.message), true); }
+  });
   document.getElementById('btn-advance').addEventListener('click', async () => {
-    try { await api(`/api/shipments/${d.id}/advance`, { method: 'POST' }); META = null; toast(t('toastStageUpdated')); await viewDetail(d.id); }
+    try { await api(`/api/shipments/${d.id}/advance`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); META = null; toast(t('toastStageUpdated')); await viewDetail(d.id); }
     catch (err) { toast(BX.msg(err.message), true); }
   });
   document.getElementById('btn-dispatch').addEventListener('click', async () => {
-    try { await api(`/api/shipments/${d.id}/dispatch`, { method: 'POST' }); META = null; toast(t('toastDispatched')); await viewDetail(d.id); }
+    try { await api(`/api/shipments/${d.id}/dispatch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); META = null; toast(t('toastDispatched')); await viewDetail(d.id); }
     catch (err) { toast(BX.msg(err.message), true); }
   });
   document.getElementById('btn-copy').addEventListener('click', async () => {
@@ -448,7 +545,7 @@ async function viewReport(token) {
     const cls = i < d.stage ? 'done' : i === d.stage ? 'current' : '';
     return `<span class="${cls}">${i + 1}. ${esc(BX.stageName(s))}</span>`;
   }).join(' <span class="sep">→</span> ');
-  const reportUrl = `${location.origin}/#/report/${d.share_token}`;
+  const reportUrl = d.share_token ? `${location.origin}/#/report/${d.share_token}` : location.href;
   const waReport = 'https://wa.me/?text=' + encodeURIComponent(
     t('waReportMsg', { ref: d.ref, product: d.product, readiness: d.readiness, url: reportUrl })
   );
@@ -467,7 +564,7 @@ async function viewReport(token) {
     </section>` : '';
   $app.innerHTML = `
   <div class="report-toolbar no-print">
-    <a class="btn ghost" href="#/shipment/${d.id}">${esc(t('backToShipment'))}</a>
+    ${AUTH && AUTH.authenticated ? `<a class="btn ghost" href="#/shipment/${d.id}">${esc(t('backToShipment'))}</a>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <a class="btn" href="${esc(waReport)}" target="_blank" rel="noopener">${esc(t('sendWaReport'))}</a>
       <button class="btn" id="btn-print">${esc(t('printPdf'))}</button>
@@ -573,6 +670,7 @@ async function viewReview(token) {
       <p class="hint" style="margin-top:14px">${esc(t('reviewFooter'))}</p>
     </div>`;
 
+  associateLabels($app);
   $app.querySelectorAll('form.review-row').forEach(form => {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -623,5 +721,6 @@ async function viewUpload(token) {
       </div>
       <p class="hint" style="margin-top:14px">${esc(t('uploadFooter', { hs: d.hs_code, dest: d.destination || '-' }))}</p>
     </div>`;
+  associateLabels($app);
   bindUploads($app, key => `/api/upload/${token}/${key}`, () => viewUpload(token));
 }

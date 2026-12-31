@@ -100,8 +100,13 @@
     toastReviewLinkCopied: 'Link review disalin',
     levelError: 'Error', levelWarn: 'Peringatan', levelInfo: 'Info',
     invalidResponse: 'Respons tidak valid',
-    notFound: 'tidak ditemukan'
-  };
+    notFound: 'tidak ditemukan',
+    loginPrompt: 'Masukkan token akses Anda', tokenLabel: 'Token akses',
+    trackingTitle: 'Tracking', trackingEmpty: 'Belum ada event tracking eksternal.', trackingUnverified: 'unverified',
+    classTitle: 'Klasifikasi HS & Gate', classEmpty: 'Belum ada riwayat klasifikasi.', gateBlockers: 'Blocker gate',
+    commentsTitle: 'Kolaborasi & Komentar', commentLoading: 'Memuat komentar...', commentEmpty: 'Belum ada komentar.',
+    commentAdd: 'Tambah komentar', commentSend: 'Kirim', commentSaved: 'Komentar disimpan', commentDeleted: '(dihapus)',
+};
 
   const EN = {
     tagline: 'Pre-shipment compliance · Indonesia–China corridor',
@@ -203,8 +208,13 @@
     toastReviewLinkCopied: 'Review link copied',
     levelError: 'Error', levelWarn: 'Warning', levelInfo: 'Info',
     invalidResponse: 'Invalid response',
-    notFound: 'not found'
-  };
+    notFound: 'not found',
+    loginPrompt: 'Enter your access token', tokenLabel: 'Access token',
+    trackingTitle: 'Tracking', trackingEmpty: 'No external tracking events yet.', trackingUnverified: 'unverified',
+    classTitle: 'HS Classification & Gate', classEmpty: 'No classification history yet.', gateBlockers: 'Gate blockers',
+    commentsTitle: 'Collaboration & Comments', commentLoading: 'Loading comments...', commentEmpty: 'No comments yet.',
+    commentAdd: 'Add comment', commentSend: 'Send', commentSaved: 'Comment saved', commentDeleted: '(deleted)',
+};
 
   const ZH = {
     tagline: '出货前合规 · 中国—印尼走廊',
@@ -306,8 +316,13 @@
     toastReviewLinkCopied: '复核链接已复制',
     levelError: '错误', levelWarn: '警告', levelInfo: '提示',
     invalidResponse: '响应无效',
-    notFound: '未找到'
-  };
+    notFound: '未找到',
+    loginPrompt: '???????', tokenLabel: '????',
+    trackingTitle: '????', trackingEmpty: '?????????', trackingUnverified: '???',
+    classTitle: 'HS ?????', classEmpty: '???????', gateBlockers: '?????',
+    commentsTitle: '?????', commentLoading: '??????...', commentEmpty: '?????',
+    commentAdd: '????', commentSend: '??', commentSaved: '?????', commentDeleted: '?????',
+};
 
   const DICTS = { id: ID, en: EN, zh: ZH };
 

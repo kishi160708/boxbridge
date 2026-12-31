@@ -100,3 +100,11 @@ Status jujur: **DONE** = diimplementasi + diuji; **PARTIAL** = sebagian + disebu
 - `python -X utf8 app/test_load.py` → LOAD TESTS OK
 - `python -X utf8 app/test_e2e.py` → E2E DEV/a11y OK / E2E PROD LOGIN OK
 - `node --check app/static/api.js` + `app.js` → OK
+
+
+## Ronde 3 ? Kelengkapan website publik & halaman akun (2026-12-31)
+
+- Halaman publik tanpa login: `#/about`, `#/help`, `#/privacy`, `#/terms`, `#/contact` (trilingual ID/EN/ZH, konten di `app/static/pages.js`); root produksi tetap menampilkan login (`test_e2e`).
+- Halaman terautentikasi: `#/profile` (profil+preferensi, API `GET/PUT /api/profile`, tabel `user_profiles`), `#/team` (`GET /api/roles` matriks RBAC), `#/search` (`GET /api/search?q=`, shipment+partner+aturan HS, wildcard `%`/`_` di-escape), `#/notifications` (outbox + retry), `#/partners` (tambah/verifikasi/duplikat), dan halaman 404.
+- Header: menu Partners/Notifikasi/Bantuan, akun+logout (cookie dibersihkan, CSRF di-reset), nav wrap mobile (overflow 390px = 0). Footer legal links. Semua label baru diterjemahkan ID/EN/ZH.
+- Bukti: `python -X utf8 app/test_website.py` ? WEBSITE TESTS OK; `python -X utf8 app/test_e2e.py` ? E2E DEV/a11y OK + E2E PROD LOGIN OK; seluruh suite lama PASS.

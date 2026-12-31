@@ -23,6 +23,7 @@ def main():
         "app/test_features.py",
         "app/test_contract.py",
         "app/test_restore.py",
+        "app/test_website.py",
     ):
         r = run([sys.executable, "-X", "utf8", t])
         print(r.stdout)

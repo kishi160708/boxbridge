@@ -1,6 +1,12 @@
 /* Boxbridge trilingual layer: bahasa Indonesia (default), English, 简体中文. */
 (function () {
   const ID = {
+    navPartners: 'Partners', navNotifications: 'Notifikasi', navHelp: 'Bantuan',
+    logoutBtn: 'Keluar', footerRights: 'Pelacak kepatuhan pra-kirim',
+    footerAbout: 'Tentang', footerHelp: 'Bantuan', footerPrivacy: 'Privasi', footerTerms: 'Ketentuan', footerContact: 'Kontak',
+    loggedOut: 'Berhasil keluar', publicLogin: 'Masuk ke Dashboard', backHome: 'Kembali ke beranda',
+    roleLabel: 'Peran', orgLabel: 'Organisasi', profileSaved: 'Profil disimpan',
+
     tagline: 'Pre-shipment compliance · koridor Indonesia–Tiongkok',
     navDashboard: 'Dashboard', navNew: 'Shipment Baru',
     backDashboard: '← Dashboard', backToShipment: '← Kembali ke shipment',
@@ -111,6 +117,12 @@
 };
 
   const EN = {
+    navPartners: 'Partners', navNotifications: 'Notifications', navHelp: 'Help',
+    logoutBtn: 'Log out', footerRights: 'Pre-shipment compliance tracker',
+    footerAbout: 'About', footerHelp: 'Help', footerPrivacy: 'Privacy', footerTerms: 'Terms', footerContact: 'Contact',
+    loggedOut: 'Logged out', publicLogin: 'Sign in to Dashboard', backHome: 'Back to home',
+    roleLabel: 'Role', orgLabel: 'Organization', profileSaved: 'Profile saved',
+
     tagline: 'Pre-shipment compliance · Indonesia–China corridor',
     navDashboard: 'Dashboard', navNew: 'New Shipment',
     backDashboard: '← Dashboard', backToShipment: '← Back to shipment',
@@ -221,6 +233,12 @@
 };
 
   const ZH = {
+    navPartners: '????', navNotifications: '??', navHelp: '??',
+    logoutBtn: '????', footerRights: '?????????',
+    footerAbout: '??', footerHelp: '??', footerPrivacy: '??', footerTerms: '??', footerContact: '??',
+    loggedOut: '?????', publicLogin: '?????', backHome: '????',
+    roleLabel: '??', orgLabel: '??', profileSaved: '???????',
+
     tagline: '出货前合规 · 中国—印尼走廊',
     navDashboard: '看板', navNew: '新建货运',
     backDashboard: '← 返回看板', backToShipment: '← 返回货运',

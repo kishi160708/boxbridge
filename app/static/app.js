@@ -56,8 +56,18 @@ async function refreshAuth() {
   return AUTH;
 }
 
+function syncAccount() {
+  const box = document.getElementById('account');
+  if (!box) return;
+  const authed = !!(AUTH && AUTH.authenticated);
+  box.hidden = !authed;
+  const nm = document.getElementById('account-name');
+  if (nm && authed) nm.textContent = `${AUTH.actor || AUTH.role || ''} · ${AUTH.role || ''}`;
+}
+
 function renderLogin() {
   setNav('dashboard');
+  syncAccount();
   $app.innerHTML = `<div class="card" style="max-width:460px;margin:60px auto">
     <h1>${esc(t('dashTitle'))}</h1>
     <p class="sub">${esc(t('loginPrompt'))}</p>
@@ -91,6 +101,7 @@ async function router() {
   const hash = location.hash || '#/';
   BX.chrome();
   try {
+    if (window.BXPages && await window.BXPages.handlePublic(hash)) { syncAccount(); return; }
     if (hash.startsWith('#/upload/')) {
       setNav('upload');
       return await viewUpload(hash.slice('#/upload/'.length));
@@ -106,10 +117,17 @@ async function router() {
       return await viewReview(hash.slice('#/review/'.length));
     }
     const me = await refreshAuth();
+    syncAccount();
     if (!me || !me.authenticated) return renderLogin();
+    if (hash === '#/login') { setNav('dashboard'); return await viewDashboard(); }
+    if (window.BXPages && await window.BXPages.handleAuthed(hash)) return;
     if (hash === '#/new') { setNav('new'); return await viewNew(); }
     const m = hash.match(/^#\/shipment\/(\d+)/);
     if (m) { setNav('dashboard'); return await viewDetail(Number(m[1])); }
+    if (hash !== '#/' && hash !== '#' && hash !== '') {
+      setNav('none');
+      return window.BXPages ? window.BXPages.notFound() : await viewDashboard();
+    }
     setNav('dashboard');
     return await viewDashboard();
   } catch (err) {
@@ -126,6 +144,14 @@ window.addEventListener('DOMContentLoaded', () => {
       BX.setLang(btn.dataset.lang);
       router();
     });
+  });
+  const logoutBtn = document.getElementById('logout-btn');
+  if (logoutBtn) logoutBtn.addEventListener('click', async () => {
+    try { await window.BXApi.logout(); } catch (e) { /* ignore */ }
+    AUTH = { authenticated: false }; CSRF = null; window.BXApi.setCsrf(null); META = null;
+    syncAccount();
+    toast(t('loggedOut'));
+    if (location.hash && location.hash !== '#/') location.hash = '#/'; else router();
   });
   BX.chrome();
   router();

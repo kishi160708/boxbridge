@@ -809,6 +809,18 @@ def init_db():
                 updated_at TEXT DEFAULT '',
                 deleted_at TEXT DEFAULT ''
             );
+            CREATE TABLE IF NOT EXISTS user_profiles (
+                org_id TEXT NOT NULL DEFAULT 'default',
+                actor TEXT NOT NULL,
+                display_name TEXT DEFAULT '',
+                email TEXT DEFAULT '',
+                company TEXT DEFAULT '',
+                job_title TEXT DEFAULT '',
+                timezone TEXT DEFAULT '',
+                language TEXT DEFAULT 'id',
+                updated_at TEXT DEFAULT '',
+                PRIMARY KEY (org_id, actor)
+            );
         """)
         )
         conn.execute(
@@ -5225,6 +5237,114 @@ class Handler(BaseHTTPRequestHandler):
                 ]
             self._json({"aliases": rows})
             return True
+        if path == "/api/profile":
+            with db() as conn:
+                row = conn.execute(
+                    "SELECT * FROM user_profiles WHERE org_id=? AND actor=?",
+                    (ctx["org_id"], ctx["actor"]),
+                ).fetchone()
+            profile = (
+                dict(row)
+                if row
+                else {
+                    "org_id": ctx["org_id"],
+                    "actor": ctx["actor"],
+                    "display_name": ctx["actor"],
+                    "email": "",
+                    "company": ctx["org_id"],
+                    "job_title": "",
+                    "timezone": "Asia/Jakarta",
+                    "language": "id",
+                    "updated_at": "",
+                }
+            )
+            self._json(
+                {
+                    "profile": profile,
+                    "actor": ctx["actor"],
+                    "role": ctx["role"],
+                    "org_id": ctx["org_id"],
+                    "via": ctx.get("via", ""),
+                    "permissions": sorted(ROLE_PERMS.get(ctx["role"], set())),
+                }
+            )
+            return True
+        if path == "/api/roles":
+            self._json(
+                {
+                    "roles": [
+                        {"role": r, "permissions": sorted(ROLE_PERMS[r])} for r in ROLES
+                    ],
+                    "current_role": ctx["role"],
+                    "permissions": sorted(ROLE_PERMS.get(ctx["role"], set())),
+                }
+            )
+            return True
+        if path == "/api/search":
+            q = str(query.get("q") or "").strip()[:100]
+            if not q:
+                self._json({"query": "", "shipments": [], "partners": [], "rules": []})
+                return True
+            like = (
+                "%"
+                + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                + "%"
+            )
+            origin = (query.get("data_origin") or self._origin_default()).strip()
+            with db() as conn:
+                if ctx["role"] == "broker_reviewer":
+                    ship_rows = conn.execute(
+                        "SELECT id, ref, buyer, supplier, product, hs_code, stage, data_origin, created_at "
+                        "FROM shipments WHERE org_id=? AND data_origin=? AND assigned_reviewer=? "
+                        "AND (ref LIKE ? ESCAPE '\\' OR buyer LIKE ? ESCAPE '\\' OR supplier LIKE ? ESCAPE '\\' "
+                        "OR product LIKE ? ESCAPE '\\' OR hs_code LIKE ? ESCAPE '\\') ORDER BY id DESC LIMIT 20",
+                        (
+                            ctx["org_id"],
+                            origin,
+                            ctx["actor"],
+                            like,
+                            like,
+                            like,
+                            like,
+                            like,
+                        ),
+                    ).fetchall()
+                else:
+                    ship_rows = conn.execute(
+                        "SELECT id, ref, buyer, supplier, product, hs_code, stage, data_origin, created_at "
+                        "FROM shipments WHERE org_id=? AND data_origin=? "
+                        "AND (ref LIKE ? ESCAPE '\\' OR buyer LIKE ? ESCAPE '\\' OR supplier LIKE ? ESCAPE '\\' "
+                        "OR product LIKE ? ESCAPE '\\' OR hs_code LIKE ? ESCAPE '\\') ORDER BY id DESC LIMIT 20",
+                        (ctx["org_id"], origin, like, like, like, like, like),
+                    ).fetchall()
+                partner_rows = conn.execute(
+                    "SELECT id, kind, name, verified_status, verified_source, verified_at FROM partners "
+                    "WHERE org_id=? AND (name LIKE ? ESCAPE '\\' OR canonical_name LIKE ? ESCAPE '\\') ORDER BY id DESC LIMIT 20",
+                    (ctx["org_id"], like, like),
+                ).fetchall()
+                rule_rows = conn.execute(
+                    "SELECT hs_code, description, category, permits FROM hs_rules "
+                    "WHERE hs_code LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\' ORDER BY hs_code LIMIT 20",
+                    (like, like, like),
+                ).fetchall()
+            rules_out = []
+            for r in rule_rows:
+                d = dict(r)
+                try:
+                    d["permits"] = json.loads(d.get("permits") or "[]")
+                except Exception:
+                    pass
+                rules_out.append(d)
+            self._json(
+                {
+                    "query": q,
+                    "data_origin": origin,
+                    "shipments": [dict(r) for r in ship_rows],
+                    "partners": [dict(r) for r in partner_rows],
+                    "rules": rules_out,
+                }
+            )
+            return True
         if path == "/api/partners":
             with db() as conn:
                 rows = [
@@ -6484,6 +6604,70 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _feature_put(self, parts):
+        if parts == ["api", "profile"]:
+            ctx = self._require_csrf_ctx("write", json_post=True)
+            if not ctx:
+                return True
+            data = self._json_body()
+            fields = {
+                "display_name": (str(data.get("display_name") or "").strip(), 120),
+                "email": (str(data.get("email") or "").strip(), 200),
+                "company": (str(data.get("company") or "").strip(), 160),
+                "job_title": (str(data.get("job_title") or "").strip(), 120),
+                "timezone": (str(data.get("timezone") or "").strip(), 64),
+                "language": (str(data.get("language") or "id").strip(), 8),
+            }
+            for k, (v, limit) in fields.items():
+                if len(v) > limit:
+                    raise ValueError(f"{k} maksimal {limit} karakter.")
+            values = {k: v for k, (v, _) in fields.items()}
+            if values["language"] not in ("id", "en", "zh"):
+                raise ValueError("language harus id/en/zh.")
+            if values["email"] and (
+                "@" not in values["email"] or " " in values["email"]
+            ):
+                raise ValueError("Format email tidak valid.")
+            with db() as conn:
+                old = conn.execute(
+                    "SELECT * FROM user_profiles WHERE org_id=? AND actor=?",
+                    (ctx["org_id"], ctx["actor"]),
+                ).fetchone()
+                before = dict(old) if old else None
+                conn.execute(
+                    "INSERT INTO user_profiles(org_id, actor, display_name, email, company, job_title, timezone, language, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(org_id, actor) DO UPDATE SET "
+                    "display_name=excluded.display_name, email=excluded.email, company=excluded.company, "
+                    "job_title=excluded.job_title, timezone=excluded.timezone, language=excluded.language, updated_at=excluded.updated_at",
+                    (
+                        ctx["org_id"],
+                        ctx["actor"],
+                        values["display_name"],
+                        values["email"],
+                        values["company"],
+                        values["job_title"],
+                        values["timezone"],
+                        values["language"],
+                        now_iso(),
+                    ),
+                )
+                audit_append(
+                    conn,
+                    "profile.update",
+                    actor=ctx["actor"],
+                    role=ctx["role"],
+                    entity_type="user_profile",
+                    entity_id=f"{ctx['org_id']}:{ctx['actor']}",
+                    before=before,
+                    after=values,
+                    org_id=ctx["org_id"],
+                )
+                conn.commit()
+                row = conn.execute(
+                    "SELECT * FROM user_profiles WHERE org_id=? AND actor=?",
+                    (ctx["org_id"], ctx["actor"]),
+                ).fetchone()
+            self._json({"profile": dict(row), "saved": True})
+            return True
         if len(parts) == 3 and parts[1] == "comments":
             ctx = self._require_csrf_ctx("write", json_post=True)
             if not ctx:

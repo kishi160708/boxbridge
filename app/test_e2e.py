@@ -89,7 +89,9 @@ def test_dev_flow():
             )
             page.wait_for_selector("text=invoice.txt", timeout=15000)
             assert page.locator("#comment-form").count() == 1
-            check_no_unlabeled_controls(page, "form#pilot-form input, form#pilot-form select")
+            check_no_unlabeled_controls(
+                page, "form#pilot-form input, form#pilot-form select"
+            )
             # Komentar via UI
             page.fill("#comment-body", "komentar e2e")
             page.click('#comment-form button[type="submit"]')
@@ -100,7 +102,42 @@ def test_dev_flow():
             row.focus()
             page.keyboard.press("Enter")
             page.wait_for_url("**/#/shipment/*")
+            # Halaman publik, profil, partner, pencarian, notifikasi, 404
+            page.goto(base + "/#/about", wait_until="networkidle")
+            page.wait_for_selector(".public-page h1")
+            page.goto(base + "/#/help", wait_until="networkidle")
+            page.wait_for_selector(".public-page h1")
+            page.goto(base + "/#/profile", wait_until="networkidle")
+            page.wait_for_selector("#profile-form")
+            check_no_unlabeled_controls(
+                page, "form#profile-form input, form#profile-form select"
+            )
+            page.fill("#pf-name", "E2E User")
+            with page.expect_response(
+                lambda r: "/api/profile" in r.url and r.request.method == "PUT"
+            ) as ri:
+                page.click('#profile-form button[type="submit"]')
+            assert ri.value.ok
+            page.wait_for_selector("text=Profil disimpan", timeout=10000)
+            page.goto(base + "/#/team", wait_until="networkidle")
+            page.wait_for_selector("table")
+            page.goto(base + "/#/partners", wait_until="networkidle")
+            page.wait_for_selector("#partner-form")
+            check_no_unlabeled_controls(
+                page, "form#partner-form input, form#partner-form select"
+            )
+            page.fill("#p-name", "PT E2E Supplier")
+            page.click('#partner-form button[type="submit"]')
+            page.wait_for_selector("text=PT E2E Supplier", timeout=10000)
+            page.goto(base + "/#/search?q=PT%20E2E", wait_until="networkidle")
+            page.wait_for_selector("#search-q")
+            page.wait_for_selector("text=PT E2E Supplier", timeout=10000)
+            page.goto(base + "/#/notifications", wait_until="networkidle")
+            page.wait_for_selector("h1")
+            page.goto(base + "/#/tidak-ada", wait_until="networkidle")
+            page.wait_for_selector(".notfound")
             # Mobile layout tidak overflow horizontal
+            page.goto(base + "/#/", wait_until="networkidle")
             page.set_viewport_size({"width": 390, "height": 844})
             page.reload(wait_until="networkidle")
             overflow = page.evaluate(
@@ -141,7 +178,11 @@ def test_prod_login_flow():
         with sync_playwright() as p:
             browser = launch_browser(p)
             page = browser.new_page()
-            page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
+            base = f"http://127.0.0.1:{port}"
+            page.goto(base + "/#/about", wait_until="networkidle")
+            page.wait_for_selector(".public-page h1")
+            assert page.locator("#login-form").count() == 0
+            page.goto(base + "/", wait_until="networkidle")
             page.wait_for_selector("#login-form")
             check_no_unlabeled_controls(page, "#login-form input")
             # Error state login salah: toast role alert.
@@ -151,6 +192,7 @@ def test_prod_login_flow():
             page.fill("#login-token", role_token)
             page.click('#login-form button[type="submit"]')
             page.wait_for_selector("text=Dashboard", timeout=10000)
+            page.wait_for_selector("#account:not([hidden])", timeout=10000)
             assert page.locator("#nav").is_visible()
             browser.close()
         print("E2E PROD LOGIN OK")

@@ -137,6 +137,13 @@ paths:
     get: {summary: "Export data shipment (role/tenant scoped)", responses: {"200": {description: ok}}}
   /api/maintenance/purge:
     post: {summary: "Purge token kedaluwarsa/demo (system_admin)", responses: {"200": {description: ok}}}
+  /api/profile:
+    get: {summary: "Profil & preferensi aktor saat ini (org+actor)", responses: {"200": {description: ok}}}
+    put: {summary: "Simpan profil (display_name, email, company, job_title, timezone, language) + audit", responses: {"200": {description: ok}}}
+  /api/roles:
+    get: {summary: "Matriks peran & izin RBAC", responses: {"200": {description: ok}}}
+  /api/search:
+    get: {summary: "Cari shipment, partner, dan aturan HS (org scoped, wildcard di-escape)", parameters: [{name: q, in: query, schema: {type: string}}, {name: data_origin, in: query, schema: {type: string}}], responses: {"200": {description: ok}}}
 components:
   securitySchemes:
     cookieAuth: {type: apiKey, in: cookie, name: bb_session}

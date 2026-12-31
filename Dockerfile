@@ -31,4 +31,4 @@ USER boxbridge
 VOLUME ["/data"]
 EXPOSE 8791
 
-CMD ["python", "-X", "utf8", "app/server.py"]
+CMD ["sh", "-c", "BOXBRIDGE_PORT=${BOXBRIDGE_PORT:-${PORT:-8791}} exec python -X utf8 app/server.py"]

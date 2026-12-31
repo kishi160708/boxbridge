@@ -6614,4 +6614,4 @@ def serve(port=8791, host=None):
 
 
 if __name__ == "__main__":
-    serve(int(os.environ.get("BOXBRIDGE_PORT", "8791")))
+    serve(int(os.environ.get("BOXBRIDGE_PORT") or os.environ.get("PORT", "8791")))

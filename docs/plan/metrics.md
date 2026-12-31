@@ -1,7 +1,7 @@
 # Metrik & Analytics Boxbridge (BB-052/BB-060)
 
 Sumber implementasi: `GET /api/analytics?data_origin=production|pilot|demo` di `app/server.py` (`_stats`).
-Versi definisi: `metrics-v1`. Setiap response menyertakan `generated_at`, `definitions`, dan `metrics`.
+Versi definisi: `metrics-v2`. Setiap response menyertakan `generated_at`, `definitions`, `metrics`, dan `field_metrics`.
 
 | Metrik | Definisi | Sumber | Catatan |
 |---|---|---|---|
@@ -24,3 +24,11 @@ Versi definisi: `metrics-v1`. Setiap response menyertakan `generated_at`, `defin
 - Dashboard `/api/meta` memakai origin default (`production`, atau `demo` hanya saat `BOXBRIDGE_DEMO=1`).
 - Traction/revenue/pilot claim tidak boleh dihitung dari data demo (`docs/plan/external-evidence-tracker.md`).
 - Reproducibility: panggilan berurutan tanpa perubahan data menghasilkan `metrics` identik (diuji `app/test_features.py`).
+
+
+## Field metrics (proxy akurasi per field)
+
+`field_metrics` dihitung dari `docs.extract_json` (field non-underscore) + `field_overrides`, difilter `org_id` dan `data_origin`:
+`extracted`, `overrides`, `override_rate`, `avg_confidence` (dari `_provenance` OCR, null bila non-OCR),
+`low_conf_count`, `low_confidence_rate`, `accuracy_proxy = 1 - override_rate`.
+Ini **proxy koreksi manual, bukan ground truth**; diuji di `app/test_features.py` (BB-022/BB-052).

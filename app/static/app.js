@@ -133,7 +133,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
 /* ---------------- Dashboard ---------------- */
 async function viewDashboard() {
-  const [meta, { shipments }] = await Promise.all([ensureMeta(), api('/api/shipments')]);
+  const [meta, { shipments }, analytics] = await Promise.all([ensureMeta(), api('/api/shipments'), api('/api/analytics')]);
+  const fieldMetrics = (analytics && analytics.field_metrics) || [];
+  const pctText = (v) => v == null ? '-' : `${(Number(v) * 100).toFixed(1)}%`;
+  const faRows = fieldMetrics.map(m => `<tr>\n      <td>${esc(BX.docLabel(m.doc_key))}</td><td class="mono">${esc(m.field)}</td><td>${m.extracted}</td>\n      <td>${m.overrides} <span class="muted small">(${pctText(m.override_rate)})</span></td>\n      <td>${pctText(m.avg_confidence)}</td><td>${pctText(m.low_confidence_rate)}</td>\n      <td><span class="badge ${m.accuracy_proxy >= 0.9 ? 'green' : m.accuracy_proxy >= 0.7 ? 'amber' : 'red'} small">${pctText(m.accuracy_proxy)}</span></td></tr>`).join('');
   const st = meta.stats;
   const rows = shipments.map(s => `
     <tr data-id="${s.id}" tabindex="0" role="button">
@@ -178,6 +181,13 @@ async function viewDashboard() {
         <tbody>${rows}</tbody>
       </table></div>` : `
       <div class="empty"><p>${esc(t('noShipments'))}</p><a class="btn" href="#/new">${esc(t('createFirst'))}</a></div>`}
+    </div>
+    <div class="card" style="margin-top:18px;padding:8px 6px 4px">
+      <h2 style="padding:8px 10px 0">${esc(t('fieldAccuracyTitle'))}</h2>
+      <p class="muted small" style="padding:0 10px 8px">${esc(t('fieldAccuracyDesc'))}</p>
+      ${fieldMetrics.length ? `<div style="overflow-x:auto"><table>
+        <thead><tr><th>${esc(t('faDoc'))}</th><th>${esc(t('faField'))}</th><th>${esc(t('faCount'))}</th><th>${esc(t('faOverrides'))} / ${esc(t('faOverrideRate'))}</th><th>${esc(t('faConfidence'))}</th><th>${esc(t('faLowConf'))}</th><th>${esc(t('faAccuracyProxy'))}</th></tr></thead>
+        <tbody>${faRows}</tbody></table></div>` : `<div class="empty"><p>${esc(t('faEmpty'))}</p></div>`}
     </div>`;
   $app.querySelectorAll('tbody tr').forEach(tr => {
     const openRow = () => { location.hash = `#/shipment/${tr.dataset.id}`; };
@@ -335,7 +345,13 @@ async function viewDetail(id) {
     if (f.total != null) parts.push(`${esc(f.currency || 'USD')} ${Number(f.total).toLocaleString('en-US')}`);
     if (f.gross_weight_kg != null) parts.push(`GW ${f.gross_weight_kg} kg`);
     if (f.consignee) parts.push(esc(t('consigneePrefix', { v: f.consignee })));
-    return `<div class="event"><div><b>${esc(label)}</b> · ${parts.join(' · ') || esc(t('auditNoFields'))}</div></div>`;
+    const provEntries = Object.entries(f._provenance || {});
+    const bboxBtns = provEntries.filter(([, p]) => p && Array.isArray(p.bbox) && p.bbox.length === 4)
+      .map(([field, p]) => `<button type="button" class="btn ghost sm bbox-btn" data-doc="${esc(key)}" data-field="${esc(field)}" data-page="${esc(p.page || 1)}" data-bbox="${esc(p.bbox.join(','))}">${esc(t('previewBbox'))}: ${esc(field)}</button>`).join(' ');
+    const confText = provEntries.filter(([, p]) => p && p.confidence != null).map(([field, p]) => `${field} ${(Number(p.confidence) * 100).toFixed(0)}%`).join(', ');
+    const ov = f._overrides ? `<span class="badge amber small">${esc(t('faOverrides'))}: ${esc(Object.keys(f._overrides).join(', '))}</span>` : '';
+    const metaLine = `${confText ? `<span class="muted small">conf: ${esc(confText)}</span>` : ''} ${ov}`;
+    return `<div class="event"><div><b>${esc(label)}</b> ? ${parts.join(' ? ') || esc(t('auditNoFields'))}${metaLine.trim() ? `<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${metaLine}</div>` : ''}${bboxBtns ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${bboxBtns}</div>` : ''}</div></div>`;
   }).join('');
   const ri = d.rule ? BX.ruleInfo(d.rule) : null;
   const pilotHas = d.baseline_minutes != null && d.boxbridge_minutes != null;
@@ -477,6 +493,10 @@ async function viewDetail(id) {
 
   associateLabels($app);
   bindUploads($app, key => `/api/shipments/${d.id}/upload/${key}`, () => viewDetail(d.id));
+  $app.querySelectorAll('.bbox-btn').forEach(btn => btn.addEventListener('click', () => {
+    const bbox = (btn.dataset.bbox || '').split(',').map(Number);
+    openPreview(d.id, btn.dataset.doc, Number(btn.dataset.page || 1), bbox, btn.dataset.field);
+  }));
   (async () => {
     const box = document.getElementById('comment-list');
     try {
@@ -529,6 +549,51 @@ async function viewDetail(id) {
       await viewDetail(d.id);
     } catch (err) { toast(BX.msg(err.message), true); btn.disabled = false; }
   });
+}
+
+/* ---------------- Document preview with OCR bbox overlay ---------------- */
+async function openPreview(shipmentId, docKey, page, bbox, field) {
+  document.getElementById('preview-modal')?.remove();
+  const modal = document.createElement('div');
+  modal.id = 'preview-modal';
+  modal.className = 'preview-backdrop';
+  modal.innerHTML = `<div class="preview-card" role="dialog" aria-modal="true" aria-label="${esc(t('previewTitle'))}">
+    <div class="row-between"><h2 style="margin:0">${esc(t('previewTitle'))} ? ${esc(docKey)} <span class="muted small">${esc(field || '')}</span></h2>
+    <button type="button" class="btn ghost sm" id="preview-close">${esc(t('previewClose'))}</button></div>
+    <div class="preview-wrap" id="preview-wrap"><div class="muted small">...</div></div></div>`;
+  document.body.appendChild(modal);
+  const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  document.getElementById('preview-close').addEventListener('click', close);
+  try {
+    const res = await fetch(`/api/shipments/${shipmentId}/docs/${encodeURIComponent(docKey)}/preview?page=${page}`, { credentials: 'same-origin' });
+    if (!res.ok) {
+      let msg = t('previewUnsupported');
+      try { const j = await res.json(); if (j.error) msg = BX.msg(j.error); } catch (e) {}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const wrap = document.getElementById('preview-wrap');
+    wrap.innerHTML = `<img alt="${esc(t('previewTitle'))}" src="${url}" /><div class="preview-box" id="preview-box" style="display:none"></div>`;
+    const img = wrap.querySelector('img');
+    img.addEventListener('load', () => {
+      if (!Array.isArray(bbox) || bbox.length !== 4 || bbox.some(Number.isNaN)) return;
+      const box = document.getElementById('preview-box');
+      const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
+      box.style.left = `${(bbox[0] / iw) * 100}%`;
+      box.style.top = `${(bbox[1] / ih) * 100}%`;
+      box.style.width = `${((bbox[2] - bbox[0]) / iw) * 100}%`;
+      box.style.height = `${((bbox[3] - bbox[1]) / ih) * 100}%`;
+      box.style.display = 'block';
+    });
+    img.addEventListener('error', () => { wrap.innerHTML = `<div class="muted small">${esc(t('previewUnsupported'))}</div>`; });
+  } catch (err) {
+    const wrap = document.getElementById('preview-wrap');
+    if (wrap) wrap.innerHTML = `<div class="muted small">${esc(err.message || t('previewUnsupported'))}</div>`;
+  }
 }
 
 /* ---------------- Printable audit report (read-only share link) ---------------- */

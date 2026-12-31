@@ -3022,6 +3022,78 @@ def _set_pilot(conn, sid, data):
     conn.commit()
 
 
+def _field_metrics(conn, org_id, origin):
+    """Proxy akurasi per field: override rate + confidence OCR (bukan ground truth)."""
+    rows = conn.execute(
+        "SELECT d.doc_key, d.extract_json FROM docs d JOIN shipments s ON s.id=d.shipment_id "
+        "WHERE s.org_id=? AND s.data_origin=? AND d.received=1 AND d.extract_json IS NOT NULL AND d.extract_json!=''",
+        (org_id, origin),
+    ).fetchall()
+    acc = {}
+    for r in rows:
+        try:
+            data = json.loads(r["extract_json"])
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        prov = (
+            data.get("_provenance") if isinstance(data.get("_provenance"), dict) else {}
+        )
+        for field, val in data.items():
+            if field.startswith("_") or isinstance(val, (dict, list)):
+                continue
+            key = (r["doc_key"], field)
+            m = acc.setdefault(
+                key,
+                {
+                    "extracted": 0,
+                    "overrides": 0,
+                    "conf_sum": 0.0,
+                    "conf_n": 0,
+                    "low_conf": 0,
+                },
+            )
+            m["extracted"] += 1
+            p = prov.get(field) if isinstance(prov.get(field), dict) else {}
+            conf = p.get("confidence")
+            if isinstance(conf, (int, float)):
+                m["conf_sum"] += float(conf)
+                m["conf_n"] += 1
+                if float(conf) < 0.60:
+                    m["low_conf"] += 1
+    ov = conn.execute(
+        "SELECT doc_key, field, COUNT(DISTINCT shipment_id) AS n FROM field_overrides fo "
+        "JOIN shipments s ON s.id=fo.shipment_id WHERE s.org_id=? AND s.data_origin=? "
+        "GROUP BY doc_key, field",
+        (org_id, origin),
+    ).fetchall()
+    for r in ov:
+        key = (r["doc_key"], r["field"])
+        if key in acc:
+            acc[key]["overrides"] = int(r["n"])
+    out = []
+    for (doc_key, field), m in sorted(acc.items()):
+        extracted = m["extracted"]
+        override_rate = round(m["overrides"] / extracted, 4) if extracted else 0.0
+        avg_conf = round(m["conf_sum"] / m["conf_n"], 4) if m["conf_n"] else None
+        low_rate = round(m["low_conf"] / m["conf_n"], 4) if m["conf_n"] else None
+        out.append(
+            {
+                "doc_key": doc_key,
+                "field": field,
+                "extracted": extracted,
+                "overrides": m["overrides"],
+                "override_rate": override_rate,
+                "avg_confidence": avg_conf,
+                "low_conf_count": m["low_conf"],
+                "low_confidence_rate": low_rate,
+                "accuracy_proxy": round(1.0 - override_rate, 4),
+            }
+        )
+    return out
+
+
 def _rule_public(rule):
     return {
         "hs_code": rule["hs_code"],
@@ -3808,6 +3880,36 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self._headers(extra)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _bytes(self, body, content_type, status=200, extra=None):
+        m = getattr(self.server, "metrics", None)
+        if m is not None:
+            m["requests"] = m.get("requests", 0) + 1
+            m["seconds"] = round(
+                m.get("seconds", 0.0)
+                + (time.time() - getattr(self, "_t0", time.time())),
+                4,
+            )
+            if status >= 400:
+                m["errors"] = m.get("errors", 0) + 1
+        try:
+            log_event(
+                "info",
+                "http_request",
+                request_id=self._req_id,
+                method=self.command,
+                path=_redact_path(self.path),
+                status=status,
+                ms=int((time.time() - getattr(self, "_t0", time.time())) * 1000),
+            )
+        except Exception:
+            pass
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self._headers(extra)
         self.end_headers()
@@ -4941,6 +5043,84 @@ class Handler(BaseHTTPRequestHandler):
         return ctx
 
     def _feature_get(self, path, parts, query, ctx):
+        if (
+            len(parts) == 6
+            and parts[1] == "shipments"
+            and parts[3] == "docs"
+            and parts[5] == "preview"
+        ):
+            sid = int(parts[2])
+            doc_key = parts[4]
+            try:
+                page_no = int(query.get("page") or "1")
+            except ValueError:
+                raise ValueError("page tidak valid")
+            if page_no < 1 or page_no > MAX_PDF_PAGES:
+                raise ValueError("page di luar rentang")
+            with db() as conn:
+                self._shipment_for_org(conn, sid, ctx)
+                d = conn.execute(
+                    "SELECT filename, received, storage_path FROM docs WHERE shipment_id=? AND doc_key=?",
+                    (sid, doc_key),
+                ).fetchone()
+            if not d:
+                raise KeyError("Dokumen tidak ditemukan")
+            if not d["received"] or not d["storage_path"]:
+                return self._json({"error": "Dokumen belum diunggah"}, 404) or True
+            full = os.path.join(UPLOAD_DIR, d["storage_path"])
+            if not os.path.isfile(full):
+                return (
+                    self._json({"error": "File dokumen tidak ditemukan"}, 404) or True
+                )
+            with open(full, "rb") as fh:
+                raw = decrypt_bytes(fh.read())
+            ext = os.path.splitext(d["filename"] or "")[1].lower()
+            if ext == ".pdf":
+                try:
+                    import pymupdf
+
+                    with pymupdf.open(stream=raw, filetype="pdf") as pdf:
+                        if page_no > len(pdf):
+                            raise ValueError("Halaman preview tidak ada")
+                        pix = pdf[page_no - 1].get_pixmap(dpi=OCR_DPI)
+                        body_bytes = pix.tobytes("png")
+                except ValueError:
+                    raise
+                except Exception:
+                    raise ValueError("PDF tidak bisa dirender untuk preview")
+                self._bytes(
+                    body_bytes,
+                    "image/png",
+                    extra={
+                        "X-Preview-Page": str(page_no),
+                        "X-Preview-Mode": "pdf-page",
+                    },
+                )
+                return True
+            image_mimes = {
+                ".png": "image/png",
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".gif": "image/gif",
+                ".webp": "image/webp",
+                ".bmp": "image/bmp",
+                ".tif": "image/tiff",
+                ".tiff": "image/tiff",
+            }
+            if ext in image_mimes:
+                if page_no != 1:
+                    raise ValueError("Preview gambar hanya halaman 1")
+                self._bytes(
+                    raw,
+                    image_mimes[ext],
+                    extra={"X-Preview-Page": "1", "X-Preview-Mode": "image"},
+                )
+                return True
+            self._json(
+                {"error": "Preview bbox hanya untuk dokumen PDF/gambar (bukan teks)."},
+                415,
+            )
+            return True
         if path == "/api/jobs":
             with db() as conn:
                 rows = [
@@ -5170,6 +5350,7 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT COUNT(*) FROM shipments WHERE org_id=? AND data_origin='demo'",
                     (ctx["org_id"],),
                 ).fetchone()[0]
+                field_metrics = _field_metrics(conn, ctx["org_id"], origin)
             self._json(
                 {
                     "generated_at": now_iso(),
@@ -5179,12 +5360,14 @@ class Handler(BaseHTTPRequestHandler):
                         verified_evidence=evidence_count,
                         demo_records_excluded=demo_count,
                     ),
+                    "field_metrics": field_metrics,
                     "definitions": {
                         "total": "semua shipment pada data_origin terfilter",
                         "released": "shipment stage >= Released (5)",
                         "pilot_shipments": "shipment dengan baseline_minutes & boxbridge_minutes",
                         "minutes_saved": "jumlah baseline_minutes - boxbridge_minutes",
-                        "definition_version": "metrics-v1",
+                        "field_accuracy_proxy": "1 - override_rate per field; proxy koreksi manual, BUKAN ground truth",
+                        "definition_version": "metrics-v2",
                     },
                 }
             )

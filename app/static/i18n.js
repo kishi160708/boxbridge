@@ -106,6 +106,8 @@
     classTitle: 'Klasifikasi HS & Gate', classEmpty: 'Belum ada riwayat klasifikasi.', gateBlockers: 'Blocker gate',
     commentsTitle: 'Kolaborasi & Komentar', commentLoading: 'Memuat komentar...', commentEmpty: 'Belum ada komentar.',
     commentAdd: 'Tambah komentar', commentSend: 'Kirim', commentSaved: 'Komentar disimpan', commentDeleted: '(dihapus)',
+    previewTitle: 'Pratinjau dokumen', previewBbox: 'Lihat kotak', previewClose: 'Tutup', previewUnsupported: 'Pratinjau hanya untuk PDF/gambar',
+    fieldAccuracyTitle: 'Akurasi field (proxy)', fieldAccuracyDesc: '1 - tingkat override manual per field; bukan ground truth', faDoc: 'Dokumen', faField: 'Field', faCount: 'Terekstrak', faOverrides: 'Override', faOverrideRate: 'Override %', faConfidence: 'Rata-rata confidence', faLowConf: 'Low-conf %', faEmpty: 'Belum ada data field untuk dihitung', faAccuracyProxy: 'Akurasi (proxy)',
 };
 
   const EN = {
@@ -214,6 +216,8 @@
     classTitle: 'HS Classification & Gate', classEmpty: 'No classification history yet.', gateBlockers: 'Gate blockers',
     commentsTitle: 'Collaboration & Comments', commentLoading: 'Loading comments...', commentEmpty: 'No comments yet.',
     commentAdd: 'Add comment', commentSend: 'Send', commentSaved: 'Comment saved', commentDeleted: '(deleted)',
+    previewTitle: 'Document preview', previewBbox: 'Show box', previewClose: 'Close', previewUnsupported: 'Preview only for PDF/images',
+    fieldAccuracyTitle: 'Field accuracy (proxy)', fieldAccuracyDesc: '1 - manual override rate per field; not ground truth', faDoc: 'Document', faField: 'Field', faCount: 'Extracted', faOverrides: 'Overrides', faOverrideRate: 'Override %', faConfidence: 'Avg confidence', faLowConf: 'Low-conf %', faEmpty: 'No field data to compute yet', faAccuracyProxy: 'Accuracy (proxy)',
 };
 
   const ZH = {
@@ -322,6 +326,8 @@
     classTitle: 'HS ?????', classEmpty: '???????', gateBlockers: '?????',
     commentsTitle: '?????', commentLoading: '??????...', commentEmpty: '?????',
     commentAdd: '????', commentSend: '??', commentSaved: '?????', commentDeleted: '?????',
+    previewTitle: '????', previewBbox: '????', previewClose: '??', previewUnsupported: '????? PDF/??',
+    fieldAccuracyTitle: '?????????', fieldAccuracyDesc: '1 - ????????? ground truth', faDoc: '??', faField: '??', faCount: '???', faOverrides: '??', faOverrideRate: '?? %', faConfidence: '?????', faLowConf: '??? %', faEmpty: '?????????', faAccuracyProxy: '???????',
 };
 
   const DICTS = { id: ID, en: EN, zh: ZH };

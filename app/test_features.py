@@ -213,6 +213,26 @@ def main():
         st, det3, _ = c.req("GET", f"/api/shipments/{d3['id']}")
         ovi = det3["audit"]["fields"]["invoice"]["_overrides"]["total"]
         assert ovi["original"] == 50.0 and ovi["value"] == 55, ovi
+        # Preview bbox: teks ditolak 415; PDF valid dirender jadi PNG.
+        st, prev_txt, _ = c.req("GET", f"/api/shipments/{d3['id']}/docs/invoice/preview")
+        assert st == 415, (st, prev_txt)
+        import pymupdf as _pymupdf
+        _pdf = _pymupdf.open(); _pg = _pdf.new_page(); _pg.insert_text((72, 72), "PREVIEW PDF"); _pdf_bytes = _pdf.tobytes(); _pdf.close()
+        st, up_pdf, _ = c.req(
+            "POST", f"/api/upload/{d3['token']}/coo", raw_body=_pdf_bytes,
+            headers={"X-Filename": "coo.pdf"},
+        )
+        assert st == 200, (st, up_pdf)
+        st, prev, hdr = c.req("GET", f"/api/shipments/{d3['id']}/docs/coo/preview?page=1")
+        assert st == 200 and hdr.get("X-Preview-Mode") == "pdf-page", (st, hdr)
+        st, prev_bad, _ = c.req("GET", f"/api/shipments/{d3['id']}/docs/coo/preview?page=99")
+        assert st == 400, (st, prev_bad)
+        # Field metrics proxy: override total invoice tercatat.
+        st, an, _ = c.req("GET", "/api/analytics")
+        fm = {(m["doc_key"], m["field"]): m for m in an.get("field_metrics", [])}
+        assert ("invoice", "total") in fm, fm
+        mt = fm[("invoice", "total")]
+        assert mt["extracted"] >= 1 and mt["overrides"] >= 1 and mt["accuracy_proxy"] < 1.0, mt
 
         # BB-025/026 exchange rate + locale warning
         st, rate, _ = c.req(
@@ -471,7 +491,7 @@ def main():
         assert (
             st == 200
             and a1["metrics"] == a2["metrics"]
-            and a1["definitions"]["definition_version"] == "metrics-v1"
+            and a1["definitions"]["definition_version"] == "metrics-v2"
         ), (a1, a2)
         st, met, _ = c.req("GET", "/api/metrics")
         assert st == 200 and met["uptime_process_metrics"]["requests"] > 5, met

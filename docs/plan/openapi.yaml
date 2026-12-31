@@ -88,6 +88,13 @@ paths:
   /api/aliases:
     get: {summary: "Daftar alias entity", responses: {"200": {description: ok}}}
     post: {summary: "Tambah alias canonical", responses: {"201": {description: ok}}}
+  /api/shipments/{id}/docs/{doc_key}/preview:
+    get:
+      summary: Preview dokumen PDF/gambar untuk overlay bbox OCR (page default 1)
+      security: [{cookieAuth: []}, {apiToken: []}]
+      parameters:
+        - {name: page, in: query, schema: {type: integer, default: 1}}
+      responses: {"200": {description: "image/png atau bytes gambar (header X-Preview-Page/X-Preview-Mode)"}, "404": {description: doc/file tidak ada}, "415": {description: dokumen teks tidak didukung}}
   /api/shipments/{id}/docs/{doc_key}/fields:
     post: {summary: "Manual override field dokumen (nilai OCR asli disimpan)", responses: {"200": {description: ok}}}
   /api/shipments/{id}/remediation:

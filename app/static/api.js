@@ -18,8 +18,9 @@
     return data;
   }
   const me = () => request('/api/auth/me');
-  const login = (token) => request('/api/auth/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+  const login = (token, otp) => request('/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(otp ? { token, otp } : { token }),
   });
   const logout = () => request('/api/auth/logout', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',

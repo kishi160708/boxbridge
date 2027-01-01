@@ -3,7 +3,7 @@
   const ID = {
     skipToContent: 'Lewati ke konten', demoBanner: 'Mode demo publik: data demo dapat direset dan tidak untuk data rahasia.', demoBannerLink: 'Info login',
 
-    navTrack: 'Lacak Paket', navRules: 'Aturan', navLogin: 'Masuk',
+    navTrack: 'Lacak Paket', navRules: 'Aturan', navLogin: 'Masuk', navDemo: 'Demo',
     loginHeroEyebrow: 'Pre-shipment compliance', loginTitle: 'Masuk ke Boxbridge',
     loginLead: 'Masuk dengan token peran yang diberikan administrator untuk mengelola shipment, dokumen, dan kepatuhan impor.',
     loginFeature1: 'Pre-check HS code & permit sebelum kargo berangkat',
@@ -13,7 +13,7 @@
     loginDemoTitle: 'Mode demo publik aktif', loginDemoText: 'Situs ini berjalan dalam mode demo. Anda otomatis masuk sebagai system_admin tanpa token; data demo dapat direset kapan saja.',
     loginDemoContinue: 'Lanjut ke Dashboard demo', loginSignedIn: 'Anda sudah masuk',
     loginGoDashboard: 'Buka Dashboard', loginSwitchHint: 'Token peran diatur oleh administrator server (BOXBRIDGE_ROLE_TOKENS).',
-    loginShow: 'Tampilkan token', loginHide: 'Sembunyikan token',
+    loginShow: 'Tampilkan token', loginHide: 'Sembunyikan token', loginOtp: 'Kode 2FA (jika aktif)', loginOtpHint: 'Masukkan 6 digit kode TOTP dari aplikasi authenticator. Kosongkan jika 2FA tidak aktif.',
 
     navPartners: 'Partners', navNotifications: 'Notifikasi', navHelp: 'Bantuan',
     logoutBtn: 'Keluar', footerRights: 'Pelacak kepatuhan pra-kirim',
@@ -133,7 +133,7 @@
   const EN = {
     skipToContent: 'Skip to content', demoBanner: 'Public demo mode: demo data may reset and must not contain confidential data.', demoBannerLink: 'Login info',
 
-    navTrack: 'Track Package', navRules: 'Rules', navLogin: 'Sign in',
+    navTrack: 'Track Package', navRules: 'Rules', navLogin: 'Sign in', navDemo: 'Demo',
     loginHeroEyebrow: 'Pre-shipment compliance', loginTitle: 'Sign in to Boxbridge',
     loginLead: 'Sign in with the role token issued by your administrator to manage shipments, documents, and import compliance.',
     loginFeature1: 'HS code & permit pre-check before cargo leaves',
@@ -143,7 +143,7 @@
     loginDemoTitle: 'Public demo mode is active', loginDemoText: 'This site runs in demo mode. You are automatically signed in as system_admin without a token; demo data may reset at any time.',
     loginDemoContinue: 'Continue to demo Dashboard', loginSignedIn: 'You are already signed in',
     loginGoDashboard: 'Open Dashboard', loginSwitchHint: 'Role tokens are configured by the server administrator (BOXBRIDGE_ROLE_TOKENS).',
-    loginShow: 'Show token', loginHide: 'Hide token',
+    loginShow: 'Show token', loginHide: 'Hide token', loginOtp: '2FA code (if enabled)', loginOtpHint: 'Enter the 6-digit TOTP code from your authenticator app. Leave blank if 2FA is not enabled.',
 
     navPartners: 'Partners', navNotifications: 'Notifications', navHelp: 'Help',
     logoutBtn: 'Log out', footerRights: 'Pre-shipment compliance tracker',
@@ -263,7 +263,7 @@
   const ZH = {
     skipToContent: '跳到内容', demoBanner: '公共演示模式：演示数据可能重置，请勿填入机密数据。', demoBannerLink: '登录说明',
 
-    navTrack: '货运追踪', navRules: '规则', navLogin: '登录',
+    navTrack: '货运追踪', navRules: '规则', navLogin: '登录', navDemo: '演示',
     loginHeroEyebrow: '发货前合规', loginTitle: '登录 Boxbridge',
     loginLead: '使用管理员分配的角色令牌登录，管理货运、单证和进口合规。',
     loginFeature1: '发货前 HS 编码与许可证预检',
@@ -273,7 +273,7 @@
     loginDemoTitle: '公共演示模式已开启', loginDemoText: '本站运行在演示模式，无需令牌即可自动以 system_admin 登录；演示数据可能随时重置。',
     loginDemoContinue: '继续进入演示仪表盘', loginSignedIn: '您已登录',
     loginGoDashboard: '打开仪表盘', loginSwitchHint: '角色令牌由服务器管理员配置（BOXBRIDGE_ROLE_TOKENS）。',
-    loginShow: '显示令牌', loginHide: '隐藏令牌',
+    loginShow: '显示令牌', loginHide: '隐藏令牌', loginOtp: '两步验证码（如已启用）', loginOtpHint: '输入身份验证器应用中的6位TOTP验证码。未启用两步验证请留空。',
 
     navPartners: '合作伙伴', navNotifications: '通知', navHelp: '帮助',
     logoutBtn: '退出登录', footerRights: '发货前合规追踪工具',

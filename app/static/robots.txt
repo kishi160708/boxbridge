@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Sitemap: https://boxbridge-9nru.onrender.com/sitemap.xml

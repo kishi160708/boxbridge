@@ -144,3 +144,12 @@ gh api -X PUT repos/kishi160708/boxbridge/collaborators/<username> -f permission
 ## Lisensi
 
 Belum ada lisensi open source. Semua hak dipegang owner proyek; jangan mendistribusikan ulang tanpa izin.
+
+## Demo center, user management & integrations (2027-01-02)
+
+- **Demo Center `#/demo`**: status mode demo/penyimpanan, penghitung data, channel notifikasi, simulator shipment (advance / complete / track_event / notify) yang menulis event tracker + notifikasi, daftar gap dan keputusan lanjut, serta penampil outbox notifikasi (`GET /api/demo/outbox`).
+- **User management `#/team`**: admin (`system_admin`) bisa membuat user aplikasi (token sekali tampil, disimpan hash), rotasi token, aktif/nonaktif, dan mengaktifkan 2FA TOTP (secret + otpauth URI). Login memeriksa token env lalu user DB; 2FA wajib saat aktif. Tabel `app_users`, endpoint `/api/users`, `/api/users/<id>/rotate|2fa|active`; login menerima `otp`.
+- **Tracker webhook**: `POST /api/tracking/webhook` (header `X-Boxbridge-Secret` atau Bearer, env `BOXBRIDGE_TRACKING_WEBHOOK_SECRET`; 503 bila belum diset) untuk event kurir/GPS nyata, dedup, `verified=1`. Tracker demo memakai provider `demo-sim`.
+- **Notifikasi**: `app/notify_worker.py --channel outbox|email|whatsapp|auto`; SMTP (`BOXBRIDGE_SMTP_*`) dan WhatsApp Cloud API (`BOXBRIDGE_WHATSAPP_TOKEN/PHONE_ID`) opsional; default tetap outbox JSONL.
+- **SEO halaman publik**: halaman statis `/about`, `/help`, `/privacy`, `/terms`, `/contact` + `/sitemap.xml` dan `robots.txt` dengan Sitemap.
+- **Keputusan yang masih butuh owner**: Render free tidak punya persistent disk dan service live sengaja mode demo publik (auto-login system_admin, data `/tmp` hilang saat redeploy). Untuk produksi: upgrade plan Render + disk persisten atau DB eksternal, set `BOXBRIDGE_ENV=production`, `BOXBRIDGE_DEMO=0`, `BOXBRIDGE_ROLE_TOKENS`, `BOXBRIDGE_SECRET_KEY`, `BOXBRIDGE_ENCRYPTION_KEY`, lalu set secret webhook/SMTP/WhatsApp bila dipakai.

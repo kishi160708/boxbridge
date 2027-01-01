@@ -489,6 +489,34 @@ def decrypt_bytes(data):
     return _keystream_xor(ct, key, nonce)
 
 
+# ---------- TOTP 2FA (RFC 6238, SHA-1, 30 detik, 6 digit) ----------
+def _totp_new_secret():
+    return base64.b32encode(os.urandom(20)).decode("ascii").rstrip("=")
+
+
+def _totp_at(secret, counter):
+    padded = secret + "=" * ((8 - len(secret) % 8) % 8)
+    key = base64.b32decode(padded)
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    off = digest[-1] & 0x0F
+    code = (struct.unpack(">I", digest[off : off + 4])[0] & 0x7FFFFFFF) % 1000000
+    return f"{code:06d}"
+
+
+def _verify_totp(secret, code):
+    code = str(code or "").strip()
+    if not secret or not re.fullmatch(r"\d{6}", code):
+        return False
+    now = int(time.time() // 30)
+    try:
+        return any(
+            hmac.compare_digest(_totp_at(secret, c), code)
+            for c in (now - 1, now, now + 1)
+        )
+    except Exception:
+        return False
+
+
 # ---------- Capability token (256-bit, yang disimpan hanya hash) ----------
 def _new_cap_token():
     return secrets.token_urlsafe(32)
@@ -993,6 +1021,22 @@ def init_db():
                 language TEXT DEFAULT 'id',
                 updated_at TEXT DEFAULT '',
                 PRIMARY KEY (org_id, actor)
+            );
+            CREATE TABLE IF NOT EXISTS app_users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                org_id TEXT NOT NULL DEFAULT 'default',
+                name TEXT NOT NULL,
+                email TEXT NOT NULL,
+                role TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                token_hint TEXT DEFAULT '',
+                active INTEGER NOT NULL DEFAULT 1,
+                twofa_enabled INTEGER NOT NULL DEFAULT 0,
+                twofa_secret TEXT DEFAULT '',
+                last_login_at TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(org_id, email)
             );
         """)
         )
@@ -4835,6 +4879,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._login()
             if path == "/api/auth/logout":
                 return self._logout()
+            if path == "/api/tracking/webhook":
+                return self._tracking_webhook()
             if path.startswith("/api/") and self._feature_post(path, parts, query):
                 return
             is_upload = len(parts) == 4 and parts[1] == "upload" and parts[3]
@@ -4855,15 +4901,36 @@ class Handler(BaseHTTPRequestHandler):
         data = self._json_body()
         token = str(data.get("token") or "").strip()
         role = None
+        actor = None
+        user_id = None
+        org_id = str(data.get("org_id") or "default")[:64]
         for tok, r in _role_tokens().items():
             if secrets.compare_digest(token, tok):
                 role = r
+                actor = r
                 break
+        if not role and token:
+            with db() as conn:
+                u = conn.execute(
+                    "SELECT * FROM app_users WHERE token_hash=?", (_sha256(token),)
+                ).fetchone()
+            if u:
+                if not u["active"]:
+                    time.sleep(0.2)
+                    raise AuthError("Akun nonaktif", 401)
+                if u["twofa_enabled"]:
+                    otp = str(data.get("otp") or "").strip()
+                    if not otp or not _verify_totp(u["twofa_secret"], otp):
+                        time.sleep(0.2)
+                        raise AuthError("Kode 2FA diperlukan atau salah", 401)
+                role = u["role"]
+                actor = u["email"] or u["name"]
+                org_id = u["org_id"] or "default"
+                user_id = u["id"]
         if not role:
             time.sleep(0.2)
             raise AuthError("Token tidak valid", 401)
-        org_id = str(data.get("org_id") or "default")[:64]
-        cookie = _session_cookie(role, org_id, role)
+        cookie = _session_cookie(role, org_id, actor)
         secure = (
             "; Secure"
             if (
@@ -4873,13 +4940,18 @@ class Handler(BaseHTTPRequestHandler):
             else ""
         )
         with db() as conn:
+            if user_id:
+                conn.execute(
+                    "UPDATE app_users SET last_login_at=?, updated_at=? WHERE id=?",
+                    (now_iso(), now_iso(), user_id),
+                )
             audit_append(
                 conn,
                 "auth.login",
-                actor=role,
+                actor=actor,
                 role=role,
                 entity_type="session",
-                entity_id=role,
+                entity_id=actor if user_id else role,
                 org_id=org_id,
             )
             conn.commit()
@@ -4887,12 +4959,80 @@ class Handler(BaseHTTPRequestHandler):
             {
                 "authenticated": True,
                 "role": role,
+                "actor": actor,
                 "org_id": org_id,
                 "csrf_token": _csrf_token(cookie),
             },
             extra={
                 "Set-Cookie": f"bb_session={cookie}; HttpOnly; SameSite=Lax; Path=/{secure}"
             },
+        )
+
+    def _tracking_webhook(self):
+        expected = os.environ.get("BOXBRIDGE_TRACKING_WEBHOOK_SECRET", "").strip()
+        if not expected:
+            return self._json(
+                {"error": "Webhook tracking belum dikonfigurasi (set BOXBRIDGE_TRACKING_WEBHOOK_SECRET)."},
+                503,
+            )
+        got = (self.headers.get("X-Boxbridge-Secret") or "").strip()
+        auth = (self.headers.get("Authorization") or "").strip()
+        if auth.lower().startswith("bearer "):
+            got = auth[7:].strip()
+        if not got or not secrets.compare_digest(got, expected):
+            return self._json({"error": "Secret webhook tidak valid"}, 401)
+        data = self._json_body()
+        ref = str(data.get("ref") or "").strip()
+        if not ref:
+            raise ValueError("ref wajib diisi")
+        provider = str(data.get("provider") or "webhook")[:80]
+        external_id = str(data.get("external_id") or "").strip()[:200]
+        event_type = str(data.get("event_type") or "").strip()[:80]
+        status = str(data.get("status") or "")[:80]
+        occurred_at = str(data.get("occurred_at") or now_iso())[:64]
+        location = str(data.get("location") or "")[:160]
+        payload = data.get("payload") if isinstance(data.get("payload"), dict) else {}
+        if location:
+            payload["location"] = location
+        if not external_id or not event_type:
+            raise ValueError("external_id dan event_type wajib diisi")
+        dedup = _sha256(f"{provider}|{external_id}|{event_type}|{status}|{occurred_at}")
+        with db() as conn:
+            ship = conn.execute(
+                "SELECT id, org_id FROM shipments WHERE ref=? COLLATE NOCASE", (ref,)
+            ).fetchone()
+            if not ship:
+                raise KeyError("Shipment tidak ditemukan")
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO tracking_events(shipment_id, provider, external_id, event_type, status, occurred_at, received_at, payload_json, dedup_hash, verified) VALUES (?,?,?,?,?,?,?,?,?,1)",
+                (
+                    ship["id"],
+                    provider,
+                    external_id,
+                    event_type,
+                    status,
+                    occurred_at,
+                    now_iso(),
+                    json.dumps(payload, ensure_ascii=False),
+                    dedup,
+                ),
+            )
+            inserted = cur.rowcount > 0
+            if inserted:
+                audit_append(
+                    conn,
+                    "tracking.webhook",
+                    actor="webhook",
+                    role="system",
+                    entity_type="shipment",
+                    entity_id=ship["id"],
+                    after={"provider": provider, "event_type": event_type, "status": status},
+                    org_id=ship["org_id"] or "default",
+                )
+            conn.commit()
+        return self._json(
+            {"inserted": inserted, "duplicate": not inserted, "ref": ref},
+            201 if inserted else 200,
         )
 
     def _logout(self):
@@ -5383,6 +5523,88 @@ class Handler(BaseHTTPRequestHandler):
         return ctx
 
     def _feature_get(self, path, parts, query, ctx):
+        if path == "/api/users":
+            if ctx["role"] != "system_admin":
+                return self._json({"error": "Hanya system_admin yang dapat melihat pengguna."}, 403) or True
+            with db() as conn:
+                rows = [
+                    dict(r)
+                    for r in conn.execute(
+                        "SELECT id, org_id, name, email, role, active, twofa_enabled, token_hint, last_login_at, created_at, updated_at FROM app_users WHERE org_id=? ORDER BY id DESC",
+                        (ctx["org_id"],),
+                    )
+                ]
+            return self._json({"users": rows, "roles": list(ROLES)}) or True
+        if path == "/api/demo/status":
+            outbox = os.environ.get("BOXBRIDGE_OUTBOX_FILE") or os.path.join(
+                os.path.dirname(DB_PATH), "notifications.outbox.jsonl"
+            )
+            db_norm = os.path.abspath(DB_PATH).replace("\\", "/")
+            ephemeral = db_norm.startswith("/tmp/") or db_norm.startswith("/var/tmp/")
+            with db() as conn:
+                counts = {
+                    "shipments": conn.execute(
+                        "SELECT COUNT(*) FROM shipments WHERE org_id=?", (ctx["org_id"],)
+                    ).fetchone()[0],
+                    "demo_shipments": conn.execute(
+                        "SELECT COUNT(*) FROM shipments WHERE org_id=? AND data_origin='demo'",
+                        (ctx["org_id"],),
+                    ).fetchone()[0],
+                    "tracking_events": conn.execute(
+                        "SELECT COUNT(*) FROM tracking_events"
+                    ).fetchone()[0],
+                    "notifications": conn.execute(
+                        "SELECT COUNT(*) FROM notifications WHERE org_id=?", (ctx["org_id"],)
+                    ).fetchone()[0],
+                    "users": conn.execute(
+                        "SELECT COUNT(*) FROM app_users WHERE org_id=?", (ctx["org_id"],)
+                    ).fetchone()[0],
+                    "rules": conn.execute("SELECT COUNT(*) FROM hs_rules").fetchone()[0],
+                }
+            return self._json(
+                {
+                    "demo_enabled": DEMO_ENABLED,
+                    "env": APP_ENV,
+                    "auto_login": ctx.get("via") == "dev",
+                    "storage": "ephemeral" if ephemeral else "persistent",
+                    "counts": counts,
+                    "channels": {
+                        "smtp_configured": bool(os.environ.get("BOXBRIDGE_SMTP_HOST")),
+                        "whatsapp_configured": bool(
+                            os.environ.get("BOXBRIDGE_WHATSAPP_TOKEN")
+                            and os.environ.get("BOXBRIDGE_WHATSAPP_PHONE_ID")
+                        ),
+                        "tracking_webhook_configured": bool(
+                            os.environ.get("BOXBRIDGE_TRACKING_WEBHOOK_SECRET")
+                        ),
+                        "outbox_file": os.path.basename(outbox),
+                        "outbox_exists": os.path.isfile(outbox),
+                    },
+                }
+            ) or True
+        if path == "/api/demo/outbox":
+            outbox = os.environ.get("BOXBRIDGE_OUTBOX_FILE") or os.path.join(
+                os.path.dirname(DB_PATH), "notifications.outbox.jsonl"
+            )
+            try:
+                limit = int(query.get("limit") or "50")
+            except ValueError:
+                limit = 50
+            limit = max(1, min(limit, 200))
+            entries = []
+            if os.path.isfile(outbox):
+                with open(outbox, "r", encoding="utf-8", errors="replace") as fh:
+                    lines = collections.deque(fh, maxlen=limit)
+                for line in lines:
+                    try:
+                        entry = json.loads(line)
+                        entry.pop("token", None)
+                        entries.append(entry)
+                    except ValueError:
+                        continue
+            return self._json(
+                {"file": os.path.basename(outbox), "count": len(entries), "entries": entries}
+            ) or True
         if (
             len(parts) == 6
             and parts[1] == "shipments"
@@ -5844,6 +6066,175 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _feature_post(self, path, parts, query):
+        if parts == ["api", "users"]:
+            ctx = self._require_csrf_ctx("admin")
+            if not ctx:
+                return True
+            if ctx["role"] != "system_admin":
+                self._json({"error": "Hanya system_admin yang dapat menambah pengguna."}, 403)
+                return True
+            data = self._json_body()
+            name = str(data.get("name") or "").strip()[:120]
+            email = str(data.get("email") or "").strip().lower()[:160]
+            role = str(data.get("role") or "").strip()
+            if not name or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+                raise ValueError("Nama dan email valid wajib diisi.")
+            if role not in ROLES:
+                raise ValueError("Role tidak dikenal.")
+            token = "bxb_" + secrets.token_urlsafe(24)
+            hint = token[:10] + "..." + token[-4:]
+            try:
+                with db() as conn:
+                    cur = conn.execute(
+                        "INSERT INTO app_users(org_id, name, email, role, token_hash, token_hint, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+                        (ctx["org_id"], name, email, role, _sha256(token), hint, now_iso(), now_iso()),
+                    )
+                    audit_append(
+                        conn,
+                        "user.create",
+                        actor=ctx["actor"],
+                        role=ctx["role"],
+                        entity_type="user",
+                        entity_id=cur.lastrowid,
+                        after={"email": email, "role": role},
+                        org_id=ctx["org_id"],
+                    )
+                    conn.commit()
+                    u = dict(conn.execute("SELECT id, org_id, name, email, role, active, twofa_enabled, token_hint, last_login_at, created_at, updated_at FROM app_users WHERE id=?", (cur.lastrowid,)).fetchone())
+            except sqlite3.IntegrityError:
+                raise ValueError("Email sudah terdaftar di organisasi ini.")
+            self._json({"user": u, "token": token, "token_once": True}, 201)
+            return True
+        if len(parts) == 4 and parts[1] == "users" and parts[3] in ("rotate", "2fa", "active"):
+            ctx = self._require_csrf_ctx("admin")
+            if not ctx:
+                return True
+            if ctx["role"] != "system_admin":
+                self._json({"error": "Hanya system_admin yang dapat mengelola pengguna."}, 403)
+                return True
+            action = parts[3]
+            uid = int(parts[2])
+            data = self._json_body()
+            with db() as conn:
+                u = conn.execute(
+                    "SELECT * FROM app_users WHERE id=? AND org_id=?", (uid, ctx["org_id"])
+                ).fetchone()
+                if not u:
+                    raise KeyError("Pengguna tidak ditemukan")
+                out = {}
+                if action == "rotate":
+                    token = "bxb_" + secrets.token_urlsafe(24)
+                    hint = token[:10] + "..." + token[-4:]
+                    conn.execute(
+                        "UPDATE app_users SET token_hash=?, token_hint=?, updated_at=? WHERE id=?",
+                        (_sha256(token), hint, now_iso(), uid),
+                    )
+                    audit_append(conn, "user.rotate_token", actor=ctx["actor"], role=ctx["role"], entity_type="user", entity_id=uid, org_id=ctx["org_id"])
+                    out = {"id": uid, "token": token, "token_once": True}
+                elif action == "2fa":
+                    enabled = bool(data.get("enabled"))
+                    secret = u["twofa_secret"] or _totp_new_secret()
+                    if not enabled:
+                        secret = ""
+                    conn.execute(
+                        "UPDATE app_users SET twofa_enabled=?, twofa_secret=?, updated_at=? WHERE id=?",
+                        (1 if enabled else 0, secret, now_iso(), uid),
+                    )
+                    audit_append(conn, "user.2fa", actor=ctx["actor"], role=ctx["role"], entity_type="user", entity_id=uid, after={"enabled": enabled}, org_id=ctx["org_id"])
+                    out = {
+                        "id": uid,
+                        "twofa_enabled": enabled,
+                        "twofa_secret": secret,
+                        "otpauth": (
+                            f"otpauth://totp/Boxbridge:{u['email']}?secret={secret}&issuer=Boxbridge"
+                            if enabled
+                            else ""
+                        ),
+                    }
+                else:
+                    active = bool(data.get("active"))
+                    if u["email"] == ctx["actor"] and not active:
+                        raise ValueError("Tidak dapat menonaktifkan akun sendiri.")
+                    conn.execute(
+                        "UPDATE app_users SET active=?, updated_at=? WHERE id=?",
+                        (1 if active else 0, now_iso(), uid),
+                    )
+                    audit_append(conn, "user.active", actor=ctx["actor"], role=ctx["role"], entity_type="user", entity_id=uid, after={"active": active}, org_id=ctx["org_id"])
+                    out = {"id": uid, "active": active}
+                conn.commit()
+            self._json(out)
+            return True
+        if parts == ["api", "demo", "simulate"]:
+            if not DEMO_ENABLED:
+                self._json({"error": "Simulasi hanya tersedia saat BOXBRIDGE_DEMO=1."}, 403)
+                return True
+            ctx = self._require_csrf_ctx("write")
+            if not ctx:
+                return True
+            data = self._json_body()
+            action = str(data.get("action") or "").strip()
+            if action not in ("advance", "complete", "track_event", "notify"):
+                raise ValueError("action harus advance/complete/track_event/notify")
+            try:
+                sid = int(data.get("shipment_id") or 0)
+            except (TypeError, ValueError):
+                raise ValueError("shipment_id tidak valid")
+            with db() as conn:
+                s = self._shipment_for_org(conn, sid, ctx)
+                ref = s["ref"]
+                stage = int(s["stage"] or 0)
+                if action in ("advance", "complete"):
+                    if stage >= 5:
+                        raise ValueError("Shipment sudah Released.")
+                    steps = 1 if action == "advance" else 5 - stage
+                    route = _tracking_route(s)
+                    origin_label = route["origin"]["label"]
+                    dest_label = route["destination"]["label"]
+                    added = 0
+                    for _ in range(steps):
+                        row = conn.execute("SELECT stage FROM shipments WHERE id=?", (sid,)).fetchone()
+                        stage = min(5, int(row["stage"] or 0) + 1)
+                        ts = now_iso()
+                        conn.execute(
+                            "UPDATE shipments SET stage=?, version=version+1, updated_at=? WHERE id=?",
+                            (stage, ts, sid),
+                        )
+                        _event(conn, sid, "demo-sim", f"Simulasi demo: tahap -> {STAGES[stage]}")
+                        loc = origin_label if stage <= 3 else dest_label
+                        dedup = _sha256(f"demo-sim|demo-{sid}-stage-{stage}-{secrets.token_hex(4)}|stage_update|{STAGES[stage]}|{ts}")
+                        conn.execute(
+                            "INSERT OR IGNORE INTO tracking_events(shipment_id, provider, external_id, event_type, status, occurred_at, received_at, payload_json, dedup_hash, verified) VALUES (?,?,?,?,?,?,?,?,?,0)",
+                            (sid, "demo-sim", f"demo-{sid}-{secrets.token_hex(3)}", "stage_update", STAGES[stage], ts, ts, json.dumps({"location": loc, "demo": True}), dedup),
+                        )
+                        conn.execute(
+                            "INSERT OR IGNORE INTO notifications(shipment_id, org_id, kind, recipient, subject, body, dedup_key, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                            (sid, ctx["org_id"], "stage_update", "ops_operator", f"Simulasi tahap {STAGES[stage]}", f"{ref} -> {STAGES[stage]}", f"demo-stage-{sid}-{stage}-{ts}-{secrets.token_hex(2)}", ts),
+                        )
+                        added += 1
+                    conn.commit()
+                    out = {"action": action, "shipment_id": sid, "ref": ref, "stage": stage, "stage_name": STAGES[stage], "steps": added}
+                elif action == "track_event":
+                    ts = now_iso()
+                    route = _tracking_route(s)
+                    loc = route["origin"]["label"] if stage <= 3 else route["destination"]["label"]
+                    ext = f"demo-track-{secrets.token_hex(4)}"
+                    dedup = _sha256(f"demo-sim|{ext}|position|{STAGES[stage]}|{ts}")
+                    conn.execute(
+                        "INSERT OR IGNORE INTO tracking_events(shipment_id, provider, external_id, event_type, status, occurred_at, received_at, payload_json, dedup_hash, verified) VALUES (?,?,?,?,?,?,?,?,?,0)",
+                        (sid, "demo-sim", ext, "position", STAGES[stage], ts, ts, json.dumps({"location": loc, "demo": True}), dedup),
+                    )
+                    conn.commit()
+                    out = {"action": action, "shipment_id": sid, "ref": ref, "external_id": ext, "location": loc, "status": STAGES[stage]}
+                else:
+                    ts = now_iso()
+                    cur = conn.execute(
+                        "INSERT INTO notifications(shipment_id, org_id, kind, recipient, subject, body, dedup_key, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                        (sid, ctx["org_id"], "demo_reminder", "ops_operator", f"Pengingat demo {ref}", f"Shipment {ref} masih di tahap {STAGES[stage]}.", f"demo-notify-{sid}-{secrets.token_hex(6)}", ts),
+                    )
+                    conn.commit()
+                    out = {"action": action, "shipment_id": sid, "ref": ref, "notification_id": cur.lastrowid, "stage_name": STAGES[stage]}
+            self._json(out)
+            return True
         if parts == ["api", "regulatory-updates"]:
             ctx = self._require_csrf_ctx("write")
             if not ctx:
@@ -7065,7 +7456,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------- static ----------
     def _static(self, path):
-        rel = "index.html" if path in ("/", "") else path.lstrip("/")
+        clean_pages = {"/about": "about.html", "/help": "help.html", "/privacy": "privacy.html", "/terms": "terms.html", "/contact": "contact.html"}
+        rel = "index.html" if path in ("/", "") else clean_pages.get(path, path.lstrip("/"))
         static_root = os.path.normpath(STATIC_DIR)
         full = os.path.normpath(os.path.join(static_root, rel))
         if full != static_root and not full.startswith(static_root + os.sep):
@@ -7096,6 +7488,7 @@ class Handler(BaseHTTPRequestHandler):
             ".jpeg": "image/jpeg",
             ".webp": "image/webp",
             ".woff2": "font/woff2",
+            ".xml": "application/xml; charset=utf-8",
         }.get(os.path.splitext(full)[1].lower(), "application/octet-stream")
         with open(full, "rb") as fh:
             body = fh.read()

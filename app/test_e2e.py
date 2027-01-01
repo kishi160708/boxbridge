@@ -236,7 +236,56 @@ def test_prod_login_flow():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_demo_flow():
+    from playwright.sync_api import sync_playwright
+
+    tmp = tempfile.mkdtemp(prefix="boxbridge_e2e_demo_")
+    port = free_port()
+    env = dev_env(tmp, port, BOXBRIDGE_DEMO="1", BOXBRIDGE_SEED_DEMO="1")
+    proc = start_server(env, port)
+    try:
+        with sync_playwright() as p:
+            browser = launch_browser(p)
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page_errors = []
+            page.on("pageerror", lambda e: page_errors.append(str(e)))
+            base = f"http://127.0.0.1:{port}"
+
+            page.goto(base + "/about", wait_until="networkidle")
+            assert page.locator("h1").count() >= 1
+            page.goto(base + "/#/demo", wait_until="networkidle")
+            page.wait_for_selector("#sim-shipment")
+            page.select_option("#sim-shipment", index=0)
+            page.click('[data-sim="advance"]')
+            page.wait_for_selector("#sim-result:not(:empty)", timeout=10000)
+            assert "stage" in page.locator("#sim-result").inner_text().lower()
+            page.goto(base + "/#/team", wait_until="networkidle")
+            page.wait_for_selector("#user-form")
+            check_no_unlabeled_controls(
+                page, "form#user-form input, form#user-form select"
+            )
+            page.fill("#user-name", "Demo Reviewer")
+            page.fill("#user-email", "reviewer@boxbridge.demo")
+            page.select_option("#user-role", "compliance_reviewer")
+            page.click('#user-form button[type="submit"]')
+            page.wait_for_selector("#secret-box", timeout=10000)
+            assert page.locator("#secret-box").is_visible()
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.goto(base + "/#/demo", wait_until="networkidle")
+            overflow = page.evaluate(
+                "document.documentElement.scrollWidth - window.innerWidth"
+            )
+            assert overflow <= 3, f"overflow horizontal mobile demo: {overflow}px"
+            assert not page_errors, page_errors
+            browser.close()
+        print("E2E DEMO FLOW OK")
+    finally:
+        stop(proc)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     test_dev_flow()
     test_prod_login_flow()
+    test_demo_flow()
     print("E2E TESTS OK")

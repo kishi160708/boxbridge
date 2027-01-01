@@ -126,3 +126,14 @@ Status jujur: **DONE** = diimplementasi + diuji; **PARTIAL** = sebagian + disebu
 - Race navigasi: router memakai sequence token; view async lama tidak lagi menimpa halaman baru setelah navigasi cepat (dibuktikan E2E detail -> halaman publik).
 - Privasi tracker: `/api/track` sekarang case-insensitive dan tidak lagi mengembalikan `payload_json` mentah; hanya `location/port` yang sudah disanitasi.
 - Katalog aturan menampilkan 4 aturan kondisional otomatis. Semua test PASS (smoke/rules/security/features/contract/restore/load/website/simulation/e2e) + node check + py_compile.
+
+
+## Ronde 6 — Demo center, user management, tracker webhook, SEO statis, notifikasi channel (2027-01-02)
+
+- Halaman `#/demo` (Pusat Demo & Simulasi): status demo + storage (ephemeral/persistent), counts, channels, simulator `advance/complete/track_event/notify` via `POST /api/demo/simulate` (hanya `BOXBRIDGE_DEMO=1`), outbox viewer `GET /api/demo/outbox`, tabel gap dan panduan langkah.
+- User management UI di `#/team`: list/create user, rotasi token, toggle 2FA TOTP, aktif/nonaktif; backend `app_users`, `/api/users*`, login OTP. Non-admin hanya lihat matriks peran + catatan admin.
+- Tracker: endpoint webhook publik `POST /api/tracking/webhook` dengan shared secret + dedup + `verified=1`, didokumentasikan untuk integrasi API kurir/GPS nyata. Simulasi lokal tetap tersedia.
+- Notifikasi: `notify_worker.py` mendukung channel email SMTP dan WhatsApp Cloud API selain outbox JSONL.
+- SEO: halaman statis `/about`, `/help`, `/privacy`, `/terms`, `/contact`, `/sitemap.xml`, `robots.txt` Sitemap; hash route tetap untuk aplikasi.
+- Keputusan owner yang belum diambil: persistence data Render free (butuh disk berbayar / DB eksternal) dan enforcement login di live (butuh production env + token). Tetap demo publik sampai owner memutuskan.
+- Bukti: `python -X utf8 app/test_demo.py` → DEMO TESTS OK; `app/test_website.py` → WEBSITE TESTS OK; E2E `test_demo_flow` → E2E DEMO FLOW OK; suite lama PASS; CI menambahkan test_demo + node check admin_demo.js.

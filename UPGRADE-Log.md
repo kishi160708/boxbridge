@@ -27,3 +27,11 @@ Log append-only ronde upgrade-loop. Format: `[ronde N] prioritas | item | file:b
 - nav sequence guard mencegah view async menimpa halaman baru; E2E DEV OK.
 - /api/track sanitasi event + case-insensitive; test_website OK.
 - fix encoding Mandarin di i18n.js/pages.js + E2E cek bahasa zh.
+
+## [ronde 6] 2027-01-02 | demo center, user management, tracker webhook, SEO statis, notifikasi channel
+- app/server.py: tabel app_users + TOTP + login DB/OTP + /api/users*; /api/demo/status|outbox|simulate; /api/tracking/webhook; static clean URLs (/about,/help,/privacy,/terms,/contact) + sitemap.xml.
+- app/static/admin_demo.js: halaman #/demo simulator + #/team user management; app/static/app.js login OTP; app/static/api.js login(token,otp); CSS sim/token.
+- app/notify_worker.py: channel outbox|email|whatsapp|auto (SMTP env + WhatsApp Cloud API env); default outbox tetap.
+- app/static/{about,help,privacy,terms,contact,sitemap}.html + robots.txt Sitemap.
+- test_demo.py + CI test_demo + node check; E2E test_demo_flow.
+- Bukti: DEMO TESTS OK; WEBSITE TESTS OK; E2E DEV/a11y OK + E2E PROD LOGIN OK + E2E DEMO FLOW OK; smoke/rules/security/features/contract/restore/load/simulation PASS; py_compile OK.

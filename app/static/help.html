@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Panduan & FAQ — Boxbridge</title>
+  <meta name="description" content="Panduan langkah demi langkah memakai Boxbridge: membuat shipment, upload dokumen lewat magic link, audit otomatis, gate clearance, tracker publik, dan peran pengguna." />
+  <link rel="canonical" href="https://boxbridge-9nru.onrender.com/help" />
+  <meta property="og:title" content="Panduan & FAQ — Boxbridge" />
+  <meta property="og:description" content="Panduan langkah demi langkah memakai Boxbridge: membuat shipment, upload dokumen lewat magic link, audit otomatis, gate clearance, tracker publik, dan peran pengguna." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://boxbridge-9nru.onrender.com/help" />
+  <meta name="theme-color" content="#0a0e0d" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M10 26c4-10 14-16 22-16s18 6 22 16" fill="none" stroke="#e8f0ec" stroke-width="3"/>
+        <path d="M14 36l18-7 18 7-18 7z" fill="#22c55e" stroke="#e8f0ec" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M14 36v9l18 7 18-7v-9" fill="none" stroke="#e8f0ec" stroke-width="2.5" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-name">Box<b>bridge</b></span>
+    </a>
+    <nav class="nav" aria-label="Navigasi situs"><a href="/">Beranda</a><a href="/about">Tentang</a><a href="/help">Panduan</a><a href="/demo">Demo</a><a href="/contact">Kontak</a></nav>
+    <a class="btn sm" href="/">Masuk / Aplikasi</a>
+  </header>
+  <main class="wrap">
+    <article class="public-page">
+      <div class="eyebrow">Panduan</div>
+      <h1>Cara memakai Boxbridge</h1>
+      <p class="public-lead">Alur utama dari membuat shipment sampai barang dinyatakan Released, plus penjelasan setiap fitur yang bisa dicoba di demo.</p>
+      <section class="public-block"><h2>1. Buat shipment</h2><p>Isi buyer, supplier, produk, HS Code, jumlah, nilai, incoterm, asal, dan tujuan di menu Shipment Baru.</p><p>Boxbridge langsung menampilkan aturan izin yang relevan, kondisi tambahan (misalnya fumigasi untuk produk kayu, asuransi untuk CIF/CIP, UN383 untuk baterai), serta daftar dokumen wajib.</p></section><section class="public-block"><h2>2. Upload dokumen</h2><p>Di halaman detail shipment, upload file per dokumen atau bagikan magic link ke pabrik sehingga mereka bisa mengunggah tanpa akun.</p><p>Format yang didukung: PDF, PNG, JPEG, WEBP, BMP, TIFF. PDF discan maksimal 3 halaman per dokumen pada mode demo; dokumen panjang ditandai partial.</p><p>Parser mengekstrak nomor invoice, total, jumlah, berat, port, consignee, dan item. Nilai yang diekstrak bisa dikoreksi lewat override beralasan yang tercatat di audit.</p></section><section class="public-block"><h2>3. Baca hasil audit & gerbang</h2><p>Audit menandai selisih antar dokumen (total invoice, jumlah, berat, package, port, seller/consignee) dengan tingkat error/warning/info.</p><p>Tombol Clean Dispatch dan Advance hanya berhasil bila tidak ada blocker: dokumen wajib lengkap, aturan terverifikasi, tidak ada temuan error, dan klasifikasi sudah ditinjau bila diperlukan.</p><p>Reviewer kepatuhan/broker dapat memberi temuan, waiver, atau menyelesaikan tugas remediasi dengan bukti.</p></section><section class="public-block"><h2>4. Pantau & bagikan</h2><p>Tracker publik di menu Track menampilkan posisi visual rute dan timeline event tanpa membuka data pribadi.</p><p>Report link menampilkan ringkasan siap cetak; komentar internal dan klasifikasi HS tersedia di halaman detail.</p></section><section class="public-block"><h2>FAQ</h2><p>Apakah data saya permanen di demo? Tidak. Demo publik memakai penyimpanan sementara yang dapat direset saat redeploy. Untuk produksi gunakan mode produksi dengan database persisten dan kunci rahasia.</p><p>Apakah Boxbridge menggantikan keputusan broker? Tidak. Hasil audit dan aturan adalah alat bantu; keputusan akhir tetap di tangan broker/otoritas.</p><p>Bagaimana cara login di produksi? Administrator memberikan token peran (atau akun pengguna yang dibuat di menu Peran & Pengguna) dan pengguna masuk lewat halaman Login. 2FA TOTP didukung untuk akun pengguna.</p><p>Apakah notifikasi dikirim langsung? Worker notifikasi mendukung outbox file, SMTP email, dan WhatsApp Cloud API bila kredensial diatur. Di demo, semua notifikasi masuk outbox yang dapat dilihat di Pusat Demo.</p></section>
+      <div class="public-cta"><a class="btn" href="/">Buka demo</a><a class="btn ghost" href="/#/demo">Lihat Pusat Demo</a><a class="btn ghost" href="/privacy">Kebijakan privasi</a></div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span class="muted small">© 2027 Boxbridge — Pre-Shipment Compliance &amp; Live Tracker</span>
+      <div class="footer-links">
+        <a href="/about">Tentang</a><a href="/help">Panduan</a><a href="/privacy">Privasi</a><a href="/terms">Ketentuan</a><a href="/contact">Kontak</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -320,3 +320,10 @@ input:focus, select:focus { outline: none; border-color: var(--green); box-shado
 .demo-banner { background: var(--amber-soft); border-bottom: 1px solid rgba(245, 158, 11, .3); color: #fde68a; font-size: 12.5px; padding: 8px 18px; text-align: center; }
 .demo-banner a { color: var(--amber); font-weight: 700; text-decoration: underline; margin-left: 6px; }
 .demo-banner[hidden] { display: none; }
+
+/* Demo center + user management */
+.sim-bar { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin: 14px 0; }
+.sim-bar .field { flex: 1; min-width: 240px; }
+.token-box { margin-top: 14px; }
+.token-box code { word-break: break-all; }
+.token-row code { flex: 1; font-size: 13px; background: #0c1311; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; display: block; }

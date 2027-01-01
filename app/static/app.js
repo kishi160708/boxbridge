@@ -71,7 +71,7 @@ function syncAccount() {
   if (banner) {
     const show = authed && !!AUTH.demo_enabled;
     banner.hidden = !show;
-    if (show) banner.innerHTML = `<span>${esc(t('demoBanner'))}</span> <a href="#/login">${esc(t('demoBannerLink'))}</a>`;
+    if (show) banner.innerHTML = `<span>${esc(t('demoBanner'))}</span> <a href="#/login">${esc(t('demoBannerLink'))}</a> · <a href="#/demo">${esc(t('navDemo'))}</a>`;
   }
 }
 
@@ -107,6 +107,9 @@ function renderLogin() {
           <input id="login-token" name="token" type="password" autocomplete="current-password" required style="width:100%" />
           <button class="btn ghost sm" type="button" id="toggle-token" aria-label="${esc(t('loginShow'))}">${esc(t('loginShow'))}</button>
         </div>
+        <label for="login-otp" style="margin-top:10px">${esc(t('loginOtp'))}</label>
+        <input id="login-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="login-otp-hint" />
+        <span class="hint" id="login-otp-hint">${esc(t('loginOtpHint'))}</span>
         <button class="btn" type="submit" style="margin-top:10px">${esc(t('navLogin'))}</button>
       </form>
       <p class="hint" style="margin-top:14px">${esc(t('loginSwitchHint'))}</p>
@@ -129,8 +132,10 @@ function renderLogin() {
   document.getElementById('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const token = new FormData(e.target).get('token') || '';
-      const out = await window.BXApi.login(token);
+      const fd = new FormData(e.target);
+      const token = fd.get('token') || '';
+      const otp = (fd.get('otp') || '').trim();
+      const out = await window.BXApi.login(token, otp);
       CSRF = out.csrf_token; AUTH = out; window.BXApi.setCsrf(CSRF); META = null;
       if (location.hash === '#/login') location.hash = '#/'; else router();
     } catch (err) { toast(BX.msg(err.message), true); }

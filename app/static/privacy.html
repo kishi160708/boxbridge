@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kebijakan Privasi — Boxbridge</title>
+  <meta name="description" content="Kebijakan privasi Boxbridge: data apa yang diproses, untuk apa, berapa lama disimpan, dan hak pengguna atas data shipment dan dokumen." />
+  <link rel="canonical" href="https://boxbridge-9nru.onrender.com/privacy" />
+  <meta property="og:title" content="Kebijakan Privasi — Boxbridge" />
+  <meta property="og:description" content="Kebijakan privasi Boxbridge: data apa yang diproses, untuk apa, berapa lama disimpan, dan hak pengguna atas data shipment dan dokumen." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://boxbridge-9nru.onrender.com/privacy" />
+  <meta name="theme-color" content="#0a0e0d" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M10 26c4-10 14-16 22-16s18 6 22 16" fill="none" stroke="#e8f0ec" stroke-width="3"/>
+        <path d="M14 36l18-7 18 7-18 7z" fill="#22c55e" stroke="#e8f0ec" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M14 36v9l18 7 18-7v-9" fill="none" stroke="#e8f0ec" stroke-width="2.5" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-name">Box<b>bridge</b></span>
+    </a>
+    <nav class="nav" aria-label="Navigasi situs"><a href="/">Beranda</a><a href="/about">Tentang</a><a href="/help">Panduan</a><a href="/demo">Demo</a><a href="/contact">Kontak</a></nav>
+    <a class="btn sm" href="/">Masuk / Aplikasi</a>
+  </header>
+  <main class="wrap">
+    <article class="public-page">
+      <div class="eyebrow">Legal</div>
+      <h1>Kebijakan Privasi</h1>
+      <p class="public-lead">Ringkasan cara Boxbridge menangani data pada demo publik dan mode produksi.</p>
+      <section class="public-block"><h2>Data yang diproses</h2><p>Data shipment: referensi, nama buyer/supplier, produk, HS Code, jumlah, nilai, incoterm, asal/tujuan, dan status tahap.</p><p>Dokumen yang diunggah (invoice, packing list, BL, COO, API, izin) beserta hasil ekstraksi dan metadata audit.</p><p>Data akun: nama, email, peran, organisasi, waktu login, dan preferensi profil yang diisi pengguna.</p><p>Log teknis: alamat IP untuk rate limit, ID permintaan, dan log audit tindakan sensitif.</p></section><section class="public-block"><h2>Penggunaan data</h2><p>Menjalankan fitur kepatuhan, audit dokumen, gerbang clearance, notifikasi, dan dukungan operasional.</p><p>Tidak menjual data pelanggan. Pada mode demo, data bersifat contoh dan dapat dihapus tanpa pemberitahuan.</p></section><section class="public-block"><h2>Penyimpanan & keamanan</h2><p>Mode produksi mewajibkan HTTPS di belakang reverse proxy, cookie sesi HttpOnly/SameSite, CSRF token, rate limit, enkripsi file dokumen saat istirahat (at-rest), serta audit log berantai hash.</p><p>Lokasi penyimpanan mengikuti konfigurasi operator. Di demo publik Render, data berada di penyimpanan sementara kontainer.</p><p>Retensi mengikuti kebijakan operator; endpoint purge tersedia untuk token kedaluwarsa dan data demo.</p></section><section class="public-block"><h2>Hak & kontak</h2><p>Pemilik data dapat meminta ekspor atau penghapusan shipment melalui menu detail/ekspor atau menghubungi operator Boxbridge.</p><p>Pertanyaan privasi dapat dikirim lewat kanal kontak yang tercantum di halaman Kontak.</p></section>
+      <div class="public-cta"><a class="btn" href="/">Kembali ke aplikasi</a><a class="btn ghost" href="/terms">Syarat & Ketentuan</a></div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span class="muted small">© 2027 Boxbridge — Pre-Shipment Compliance &amp; Live Tracker</span>
+      <div class="footer-links">
+        <a href="/about">Tentang</a><a href="/help">Panduan</a><a href="/privacy">Privasi</a><a href="/terms">Ketentuan</a><a href="/contact">Kontak</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

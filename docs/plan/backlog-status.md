@@ -108,3 +108,11 @@ Status jujur: **DONE** = diimplementasi + diuji; **PARTIAL** = sebagian + disebu
 - Halaman terautentikasi: `#/profile` (profil+preferensi, API `GET/PUT /api/profile`, tabel `user_profiles`), `#/team` (`GET /api/roles` matriks RBAC), `#/search` (`GET /api/search?q=`, shipment+partner+aturan HS, wildcard `%`/`_` di-escape), `#/notifications` (outbox + retry), `#/partners` (tambah/verifikasi/duplikat), dan halaman 404.
 - Header: menu Partners/Notifikasi/Bantuan, akun+logout (cookie dibersihkan, CSRF di-reset), nav wrap mobile (overflow 390px = 0). Footer legal links. Semua label baru diterjemahkan ID/EN/ZH.
 - Bukti: `python -X utf8 app/test_website.py` ? WEBSITE TESTS OK; `python -X utf8 app/test_e2e.py` ? E2E DEV/a11y OK + E2E PROD LOGIN OK; seluruh suite lama PASS.
+
+
+## Ronde 4 ? Login page, map tracker, aturan lebih lengkap (2027-01-01)
+
+- Halaman login `#/login` yang dedikasi (form token + toggle tampil token, demo notice, signed-in notice, link publik) dan `/api/auth/me` mengembalikan `env`/`demo_enabled`/`via`; login tetap via cookie HttpOnly + CSRF.
+- Map tracker publik `#/track`: cari berdasarkan nomor ref, endpoint publik `GET /api/track?ref=` (hanya ref, rute, stage, event; tanpa buyer/supplier/token/PII), peta rute SVG inline (fallback offline) + tombol peta interaktif OpenStreetMap/Leaflet yang dimuat on-demand, timeline tracking event atau fallback tahap shipment. Tombol "Lacak Paket" ditambahkan di detail shipment; seed demo punya tracking event contoh.
+- Aturan HS diperluas dari 12 -> 24 kode (tekstil, mainan, elektronik/SDPPI, plastik, keramik, kopi/teh/minuman, beras) + permit `SDPPI`; requirement kondisional v2: asuransi kargo untuk CIF/CIP dan UN38.3/MSDS untuk baterai lithium. Halaman `#/rules` menampilkan katalog aturan, izin, dokumen wajib, catatan, status verifikasi, bisa difilter.
+- Demo seed s1 (CIF) kini mengunggah dokumen kondisional asuransi; `test_smoke` parsed 8. Bukti: `test_website.py` WEBSITE TESTS OK, `test_rules.py` RULES TESTS OK, `test_smoke.py` PASS, `test_e2e.py` E2E DEV/a11y + PROD LOGIN OK, seluruh suite lain PASS.

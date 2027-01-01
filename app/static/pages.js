@@ -35,7 +35,7 @@
             <p class="sub public-lead">${e(c.lead)}</p>
             ${blocks}
             <div class="public-cta">
-              <a class="btn" href="#/">${e(ui().ctaLogin)}</a>
+              <a class="btn" href="#/login">${e(ui().ctaLogin)}</a>
               <a class="btn ghost" href="#/about">${e(ui().ctaAbout)}</a>
             </div>
           </article>`;
@@ -44,10 +44,14 @@
     });
   };
 
-  const PUBLIC = ['about', 'help', 'privacy', 'terms', 'contact'];
+  const PUBLIC = ['about', 'help', 'privacy', 'terms', 'contact', 'track'];
 
   async function handlePublic(hash) {
     const path = (hash || '').split('?')[0];
+    if (path === '#/track') {
+      if (typeof window.setNav === 'function') window.setNav('track');
+      return viewTrack(hash);
+    }
     const m = path.match(/^#\/(about|help|privacy|terms|contact)$/);
     if (!m) return false;
     if (typeof window.setNav === 'function') window.setNav(m[1] === 'help' ? 'help' : 'public');
@@ -339,6 +343,265 @@
     return true;
   }
 
+
+  /* ---------------- Public package tracker ---------------- */
+  function trackRef(hash) {
+    const i = (hash || '').indexOf('?');
+    if (i < 0) return '';
+    return (new URLSearchParams(hash.slice(i + 1)).get('ref') || '').trim();
+  }
+
+  function mapProject(lat, lon) {
+    const x = ((lon - 95) / 45) * 800;
+    const y = ((45 - lat) / 57) * 360;
+    return [Math.max(34, Math.min(766, x)), Math.max(24, Math.min(336, y))];
+  }
+
+  function fallbackMapSvg(data, u) {
+    const o = data.origin_coords || { lat: 22.54, lon: 114.06, label: 'Shenzhen, CN' };
+    const d = data.destination_coords || { lat: -6.1, lon: 106.88, label: 'Tanjung Priok, ID' };
+    const p0 = mapProject(o.lat, o.lon);
+    const p1 = mapProject(d.lat, d.lon);
+    const cx = (p0[0] + p1[0]) / 2 + (p1[1] - p0[1]) * 0.16;
+    const cy = (p0[1] + p1[1]) / 2 - (p1[0] - p0[0]) * 0.10;
+    const t = Math.max(0, Math.min(1, Number(data.progress || 0)));
+    const px = (1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * cx + t * t * p1[0];
+    const py = (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * cy + t * t * p1[1];
+    const poly = (pts) => pts.map(([lon, lat]) => mapProject(lat, lon).join(',')).join(' ');
+    const land = [
+      [[97, 22], [99, 29], [105, 36], [114, 41], [123, 41], [125, 33], [122, 25], [118, 22], [111, 21], [105, 19], [100, 20]],
+      [[95, 5], [99, 2], [103, -2], [106, -6], [104, -6], [100, -2], [96, 2]],
+      [[105, -6], [114, -7], [115, -9], [106, -8]],
+      [[109, 2], [116, 5], [118, -1], [116, -4], [109, -3]],
+      [[119, 1], [125, 1], [124, -5], [120, -5]],
+      [[131, -1], [141, -3], [141, -9], [133, -8]],
+      [[120, 18], [124, 18], [126, 11], [123, 6], [120, 12]],
+    ].map(pts => `<polygon points="${poly(pts)}" fill="#11241d" stroke="#24483a" stroke-width="1"/>`).join('');
+    const grid = [100, 110, 120, 130].map(lon => { const x = mapProject(0, lon)[0]; return `<line x1="${x}" y1="0" x2="${x}" y2="360" stroke="rgba(143,163,154,.12)" stroke-dasharray="4 6"/>`; }).join('')
+      + [0, 10, 20, 30, 40].map(lat => { const y = mapProject(lat, 100)[1]; return `<line x1="0" y1="${y}" x2="800" y2="${y}" stroke="rgba(143,163,154,.12)" stroke-dasharray="4 6"/>`; }).join('');
+    return `<svg viewBox="0 0 800 360" class="track-svg" role="img" aria-label="${e(u.trackMapAria)}">
+      <rect width="800" height="360" fill="#0b1512"/>
+      ${grid}${land}
+      <path d="M ${p0[0]} ${p0[1]} Q ${cx} ${cy} ${p1[0]} ${p1[1]}" fill="none" stroke="rgba(34,197,94,.45)" stroke-width="3" stroke-dasharray="7 9" stroke-linecap="round"/>
+      <path d="M ${p0[0]} ${p0[1]} Q ${cx} ${cy} ${p1[0]} ${p1[1]}" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="${(t * 100).toFixed(1)} 100"/>
+      <circle cx="${p0[0]}" cy="${p0[1]}" r="7" fill="#0ea5e9" stroke="#e8f0ec" stroke-width="2"/>
+      <circle cx="${p1[0]}" cy="${p1[1]}" r="7" fill="#f59e0b" stroke="#e8f0ec" stroke-width="2"/>
+      <circle cx="${px}" cy="${py}" r="10" fill="rgba(34,197,94,.22)"/>
+      <circle cx="${px}" cy="${py}" r="5.5" fill="#22c55e" stroke="#04130a" stroke-width="2"/>
+      <text x="${p0[0] + 12}" y="${p0[1] - 8}" fill="#e8f0ec" font-size="12" font-family="Segoe UI, sans-serif">${e(o.label)}</text>
+      <text x="${p1[0] + 12}" y="${p1[1] - 8}" fill="#e8f0ec" font-size="12" font-family="Segoe UI, sans-serif">${e(d.label)}</text>
+    </svg>`;
+  }
+
+  function trackTimeline(data, u) {
+    const evs = data.tracking_events || [];
+    if (evs.length) {
+      return evs.map(ev => {
+        let loc = '';
+        try {
+          const payload = JSON.parse(ev.payload_json || '{}');
+          loc = payload.location || payload.port || payload.note || '';
+        } catch (_) { /* ignore */ }
+        return `<div class="track-event">
+          <span class="track-event-dot"></span>
+          <div>
+            <div class="row-between"><strong>${e(ev.event_type)}</strong><span class="badge ${ev.verified ? 'green' : 'gray'} small">${e(ev.verified ? u.trackVerified : u.trackUnverified)}</span></div>
+            <div class="muted small">${e(ev.provider)} ? ${e(ev.status || '')}${loc ? ' ? ' + e(loc) : ''} ? ${e(fmtDate(ev.occurred_at))}</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    const stages = data.stages || [];
+    const cur = Number(data.stage || 0);
+    return stages.map((s, i) => `<div class="track-event ${i < cur ? 'done' : i === cur ? 'current' : ''}">
+      <span class="track-event-dot"></span><div><strong>${e(BX.stageName(s))}</strong> <span class="muted small">${i < cur ? '?' : i === cur ? '?' : ''}</span></div></div>`).join('');
+  }
+
+  function arcPoints(a, b, n) {
+    const mid = [(a[0] + b[0]) / 2 + (b[1] - a[1]) * 0.14, (a[1] + b[1]) / 2 - (b[0] - a[0]) * 0.10];
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      pts.push([
+        (1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * mid[0] + t * t * b[0],
+        (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * mid[1] + t * t * b[1],
+      ]);
+    }
+    return pts;
+  }
+
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      document.head.appendChild(css);
+      const sc = document.createElement('script');
+      sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      sc.async = true;
+      sc.onload = () => resolve(!!window.L);
+      sc.onerror = () => resolve(false);
+      document.head.appendChild(sc);
+      setTimeout(() => resolve(!!window.L), 5000);
+    });
+  }
+
+  async function activateLiveMap(data) {
+    const el = document.getElementById('track-map');
+    if (!el) return;
+    const u = ui();
+    const btn = document.getElementById('track-live-map');
+    if (btn) { btn.disabled = true; btn.textContent = u.trackLiveLoading; }
+    const ok = await loadLeaflet();
+    if (!ok || !window.L || !document.body.contains(el)) {
+      if (btn) { btn.disabled = false; btn.textContent = u.trackLiveMap; }
+      toast(u.trackLiveFail, true);
+      return;
+    }
+    el.innerHTML = '';
+    const o = data.origin_coords || { lat: 22.54, lon: 114.06, label: 'Shenzhen, CN' };
+    const d = data.destination_coords || { lat: -6.1, lon: 106.88, label: 'Tanjung Priok, ID' };
+    const map = window.L.map(el, { scrollWheelZoom: false });
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 10, attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+    const pts = arcPoints([o.lat, o.lon], [d.lat, d.lon], 40);
+    window.L.polyline(pts, { color: '#22c55e', weight: 3, opacity: 0.45, dashArray: '6 8' }).addTo(map);
+    const idx = Math.max(1, Math.min(pts.length - 1, Math.round((pts.length - 1) * Number(data.progress || 0))));
+    window.L.polyline(pts.slice(0, idx + 1), { color: '#22c55e', weight: 4 }).addTo(map);
+    window.L.circleMarker([o.lat, o.lon], { radius: 7, color: '#e8f0ec', weight: 2, fillColor: '#0ea5e9', fillOpacity: 1 }).addTo(map).bindPopup(e(o.label));
+    window.L.circleMarker([d.lat, d.lon], { radius: 7, color: '#e8f0ec', weight: 2, fillColor: '#f59e0b', fillOpacity: 1 }).addTo(map).bindPopup(e(d.label));
+    window.L.circleMarker(pts[idx], { radius: 8, color: '#04130a', weight: 2, fillColor: '#22c55e', fillOpacity: 1 }).addTo(map).bindPopup(data.ref);
+    map.fitBounds(window.L.latLngBounds([[o.lat, o.lon], [d.lat, d.lon]]), { padding: [40, 40] });
+    setTimeout(() => map.invalidateSize(), 120);
+    if (btn) btn.style.display = 'none';
+  }
+
+  function trackResultHtml(data, u) {
+    const pct = Math.round((data.progress || 0) * 100);
+    const o = data.origin_coords || { label: data.origin || '-' };
+    const d = data.destination_coords || { label: data.destination || '-' };
+    return `<div class="grid grid-2" style="margin-top:18px">
+      <div class="card track-map-card">
+        <div class="row-between">
+          <h2>${e(u.trackRoute)}</h2>
+          <span class="badge ${data.stage >= 5 ? 'green' : data.stage >= 3 ? 'amber' : 'gray'}">${e(BX.stageName(data.stage_name))}</span>
+        </div>
+        <div id="track-map" class="track-map" role="img" aria-label="${e(u.trackMapAria)}">${fallbackMapSvg(data, u)}</div>
+        <div class="track-legend">
+          <span><i class="dot origin"></i>${e(u.trackOrigin)}: <b>${e(data.origin || o.label)}</b></span>
+          <span><i class="dot current"></i>${e(u.trackProgress)} ${pct}%</span>
+          <span><i class="dot dest"></i>${e(u.trackDestination)}: <b>${e(data.destination || d.label)}</b></span>
+        </div>
+        <button class="btn ghost sm" type="button" id="track-live-map" style="margin-top:10px">${e(u.trackLiveMap)}</button>
+      </div>
+      <div class="card">
+        <h2>${e(u.trackSummary)}</h2>
+        <dl class="kv">
+          <dt>${e(u.trackRef)}</dt><dd class="mono">${e(data.ref)}</dd>
+          <dt>${e(u.status)}</dt><dd><span class="badge ${data.stage >= 5 ? 'green' : data.stage >= 3 ? 'amber' : 'gray'}">${e(BX.stageName(data.stage_name))}</span></dd>
+          <dt>${e(u.trackProgress)}</dt><dd><div class="bar" style="max-width:220px"><i style="width:${pct}%"></i></div><span class="small muted">${pct}%</span></dd>
+          <dt>${e(u.trackUpdated)}</dt><dd class="small">${e(fmtDate(data.updated_at))}</dd>
+        </dl>
+        <h2 style="margin-top:18px">${e(u.trackEvents)}</h2>
+        <div class="track-timeline">${trackTimeline(data, u)}</div>
+      </div>
+    </div>`;
+  }
+
+  async function viewTrack(hash) {
+    const u = ui();
+    const ref = trackRef(hash);
+    let data = null;
+    let err = '';
+    if (ref) {
+      try { data = await api('/api/track?ref=' + encodeURIComponent(ref)); }
+      catch (ex) { err = (window.BX && window.BX.msg) ? window.BX.msg(ex.message) : ex.message; }
+    }
+    app().innerHTML = `
+      <section class="track-page">
+        <div class="track-head">
+          <div>
+            <div class="eyebrow">${e(u.trackEyebrow)}</div>
+            <h1>${e(u.trackTitle)}</h1>
+            <p class="sub">${e(u.trackSub)}</p>
+          </div>
+          <form id="track-form" class="track-search" role="search">
+            <label class="sr-only" for="track-ref">${e(u.trackLabel)}</label>
+            <input id="track-ref" name="ref" placeholder="${e(u.trackPlaceholder)}" value="${e(ref)}" maxlength="60" autocomplete="off" />
+            <button class="btn" type="submit">${e(u.trackBtn)}</button>
+          </form>
+        </div>
+        ${err ? `<div class="card track-error" role="alert"><h2>${e(u.trackNotFound)}</h2><p class="muted">${e(err)}</p></div>` : ''}
+        ${!ref && !err ? `<div class="card track-empty"><h2>${e(u.trackEmptyTitle)}</h2><p class="muted">${e(u.trackEmpty)}</p><p class="hint">${e(u.trackExample)}</p></div>` : ''}
+        ${data ? trackResultHtml(data, u) : ''}
+      </section>`;
+    const form = document.getElementById('track-form');
+    if (form) form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const val = (document.getElementById('track-ref').value || '').trim();
+      location.hash = '#/track' + (val ? '?ref=' + encodeURIComponent(val) : '');
+    });
+    const live = document.getElementById('track-live-map');
+    if (live && data) live.addEventListener('click', () => activateLiveMap(data));
+    return true;
+  }
+
+  /* ---------------- HS rules catalog ---------------- */
+  async function viewRules() {
+    const u = ui();
+    const meta = await api('/api/meta');
+    const rules = meta.rules || [];
+    const rows = rules.map(r => {
+      const docs = (r.docs || []).map(d => `<span class="badge gray small">${e(d.label)}</span>`).join(' ');
+      const permits = (r.permits || []).map(p => `<span class="badge green small">${e(p)}</span>`).join(' ');
+      const status = r.verification_status === 'broker-verified'
+        ? `<span class="badge green">${e(u.ruleVerified)}</span>`
+        : `<span class="badge amber">${e(u.ruleUnverified)}</span>`;
+      const hay = [r.hs_code, r.description, r.category, (r.permits || []).join(' '), r.notes || ''].join(' ').toLowerCase();
+      return `<tr data-rule-row data-search="${e(hay)}">
+        <td class="mono">${e(r.hs_code)}<div class="muted small">v${e(r.version || 1)}</div></td>
+        <td><strong>${e(r.description)}</strong><div class="muted small">${e(r.notes || '')}</div></td>
+        <td>${e(BX.categoryName(r.category))}</td>
+        <td>${permits || '<span class="muted">-</span>'}</td>
+        <td class="small">${docs || '-'}</td>
+        <td>${status}<div class="muted small">${e(r.verified_by || '')}</div></td>
+      </tr>`;
+    }).join('');
+    app().innerHTML = `
+      <div class="eyebrow">${e(u.rulesEyebrow)}</div>
+      <h1>${e(u.rulesTitle)}</h1>
+      <p class="sub">${e(u.rulesSub)}</p>
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px">
+          <div class="search-bar" style="flex:1;margin:0">
+            <label class="sr-only" for="rules-search">${e(u.rulesSearch)}</label>
+            <input id="rules-search" type="search" placeholder="${e(u.rulesSearch)}" />
+          </div>
+          <span class="muted small" id="rules-count">${e(u.rulesCount.replace('{n}', String(rules.length)))}</span>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>HS Code</th><th>${e(u.rulesDesc)}</th><th>${e(u.category)}</th><th>Permit</th><th>${e(u.rulesDocs)}</th><th>${e(u.status)}</th></tr></thead>
+          <tbody id="rules-tbody">${rows}</tbody>
+        </table></div>
+        <p class="hint" style="margin-top:12px">${e(u.rulesHint)}</p>
+      </div>`;
+    const input = document.getElementById('rules-search');
+    if (input) input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      let n = 0;
+      app().querySelectorAll('[data-rule-row]').forEach(tr => {
+        const show = !q || (tr.dataset.search || '').includes(q);
+        tr.style.display = show ? '' : 'none';
+        if (show) n++;
+      });
+      const cnt = document.getElementById('rules-count');
+      if (cnt) cnt.textContent = u.rulesCount.replace('{n}', String(n));
+    });
+    return true;
+  }
+
   async function handleAuthed(hash) {
     const path = (hash || '').split('?')[0];
     if (path === '#/profile') { if (typeof window.setNav === 'function') window.setNav('profile'); return viewProfile(); }
@@ -346,12 +609,24 @@
     if (path === '#/search') { if (typeof window.setNav === 'function') window.setNav('search'); return viewSearch(hash); }
     if (path === '#/notifications') { if (typeof window.setNav === 'function') window.setNav('notifications'); return viewNotifications(); }
     if (path === '#/partners') { if (typeof window.setNav === 'function') window.setNav('partners'); return viewPartners(); }
+    if (path === '#/rules') { if (typeof window.setNav === 'function') window.setNav('rules'); return viewRules(); }
     return false;
   }
 
   const PAGES_UI = {
     id: {
       ctaLogin: 'Masuk ke Dashboard', ctaAbout: 'Tentang Boxbridge',
+      trackEyebrow: 'Pelacakan Publik', trackTitle: 'Lacak Paket', trackSub: 'Masukkan nomor referensi shipment untuk melihat posisi rute, status clearance, dan riwayat perjalanan paket.',
+      trackLabel: 'Nomor referensi', trackPlaceholder: 'Contoh: BX-12345-ID', trackBtn: 'Lacak', trackEmptyTitle: 'Mulai lacak paket',
+      trackEmpty: 'Nomor referensi bisa ditemukan di dashboard shipment, laporan, atau tautan dari supplier.', trackExample: 'Format umum: BX-12345-ID',
+      trackNotFound: 'Data tidak ditemukan', trackRoute: 'Peta Rute', trackOrigin: 'Asal', trackDestination: 'Tujuan', trackProgress: 'Progres perjalanan',
+      trackSummary: 'Ringkasan Paket', trackRef: 'Nomor referensi', trackUpdated: 'Terakhir diperbarui', trackEvents: 'Riwayat perjalanan',
+      trackVerified: 'Terverifikasi', trackUnverified: 'Belum diverifikasi', trackLiveMap: 'Muat peta interaktif (OpenStreetMap)',
+      trackLiveLoading: 'Memuat peta...', trackLiveFail: 'Peta interaktif gagal dimuat; menampilkan peta ringkas.', trackMapAria: 'Peta rute pengiriman dari asal ke tujuan',
+      rulesEyebrow: 'Basis Aturan', rulesTitle: 'Katalog Aturan Impor', rulesSub: 'Daftar aturan HS, izin yang dibutuhkan, dokumen wajib, dan status verifikasi broker.',
+      rulesSearch: 'Cari HS code, kategori, izin, atau catatan', rulesCount: '{n} aturan', rulesDesc: 'Deskripsi & catatan', rulesDocs: 'Dokumen wajib',
+      rulesHint: 'Aturan awal adalah referensi, bukan keputusan resmi. Verifikasi ke broker/PPJK berlisensi sebelum dispatch.', ruleVerified: 'Terverifikasi broker', ruleUnverified: 'Belum diverifikasi',
+
       notFoundTitle: 'Halaman tidak ditemukan', notFoundSub: 'Tautan mungkin salah ketik atau halaman sudah dipindahkan.', backHome: 'Kembali ke beranda',
       profileEyebrow: 'Akun', profileTitle: 'Profil & Preferensi', profileSub: 'Atur identitas tampilan dan preferensi kerja Anda. Peran dan izin diatur oleh administrator organisasi.',
       sessionTitle: 'Sesi & Akses', actor: 'Aktor', role: 'Peran', org: 'Organisasi', via: 'Metode', perms: 'Izin',
@@ -367,6 +642,17 @@
     },
     en: {
       ctaLogin: 'Sign in to Dashboard', ctaAbout: 'About Boxbridge',
+      trackEyebrow: 'Public Tracking', trackTitle: 'Track Package', trackSub: 'Enter a shipment reference number to see route position, clearance status, and journey history.',
+      trackLabel: 'Reference number', trackPlaceholder: 'e.g. BX-12345-ID', trackBtn: 'Track', trackEmptyTitle: 'Start tracking a package',
+      trackEmpty: 'Reference numbers appear on the shipment dashboard, report, or supplier link.', trackExample: 'Typical format: BX-12345-ID',
+      trackNotFound: 'No data found', trackRoute: 'Route Map', trackOrigin: 'Origin', trackDestination: 'Destination', trackProgress: 'Journey progress',
+      trackSummary: 'Package Summary', trackRef: 'Reference number', trackUpdated: 'Last updated', trackEvents: 'Journey history',
+      trackVerified: 'Verified', trackUnverified: 'Unverified', trackLiveMap: 'Load interactive map (OpenStreetMap)',
+      trackLiveLoading: 'Loading map...', trackLiveFail: 'Interactive map failed to load; showing compact map.', trackMapAria: 'Shipment route map from origin to destination',
+      rulesEyebrow: 'Rule Base', rulesTitle: 'Import Rules Catalog', rulesSub: 'HS rules, required permits, mandatory documents, and broker verification status.',
+      rulesSearch: 'Search HS code, category, permit, or notes', rulesCount: '{n} rules', rulesDesc: 'Description & notes', rulesDocs: 'Required documents',
+      rulesHint: 'Initial rules are references, not official decisions. Verify with a licensed broker before dispatch.', ruleVerified: 'Broker verified', ruleUnverified: 'Unverified',
+
       notFoundTitle: 'Page not found', notFoundSub: 'The link may be mistyped or the page has moved.', backHome: 'Back to home',
       profileEyebrow: 'Account', profileTitle: 'Profile & Preferences', profileSub: 'Set your display identity and working preferences. Roles and permissions are managed by your organization administrator.',
       sessionTitle: 'Session & Access', actor: 'Actor', role: 'Role', org: 'Organization', via: 'Method', perms: 'Permissions',
@@ -382,6 +668,17 @@
     },
     zh: {
       ctaLogin: '登录仪表盘', ctaAbout: '关于 Boxbridge',
+      trackEyebrow: '????', trackTitle: '????', trackSub: '????????????????????????',
+      trackLabel: '???', trackPlaceholder: '?? BX-12345-ID', trackBtn: '??', trackEmptyTitle: '??????',
+      trackEmpty: '???????????????????????', trackExample: '?????BX-12345-ID',
+      trackNotFound: '?????', trackRoute: '????', trackOrigin: '???', trackDestination: '???', trackProgress: '????',
+      trackSummary: '????', trackRef: '???', trackUpdated: '????', trackEvents: '????',
+      trackVerified: '???', trackUnverified: '???', trackLiveMap: '???????OpenStreetMap?',
+      trackLiveLoading: '?????...', trackLiveFail: '????????????????', trackMapAria: '??????????????',
+      rulesEyebrow: '???', rulesTitle: '??????', rulesSub: 'HS ??????????????????????',
+      rulesSearch: '?? HS ????????????', rulesCount: '{n} ???', rulesDesc: '?????', rulesDocs: '????',
+      rulesHint: '?????????????????????????????', ruleVerified: '??????', ruleUnverified: '???',
+
       notFoundTitle: '页面未找到', notFoundSub: '链接可能有误，或页面已移动。', backHome: '返回首页',
       profileEyebrow: '账户', profileTitle: '个人资料与偏好', profileSub: '设置显示身份和工作偏好。角色与权限由组织管理员配置。',
       sessionTitle: '会话与访问', actor: '操作者', role: '角色', org: '组织', via: '方式', perms: '权限',

@@ -136,6 +136,31 @@ def test_dev_flow():
             page.wait_for_selector("h1")
             page.goto(base + "/#/tidak-ada", wait_until="networkidle")
             page.wait_for_selector(".notfound")
+            # Halaman login, tracker peta, dan katalog aturan
+            page.goto(base + "/#/login", wait_until="networkidle")
+            page.wait_for_selector("#login-form")
+            page.wait_for_selector(".login-shell")
+            check_no_unlabeled_controls(page, "#login-form input")
+            page.click("#toggle-token")
+            assert page.locator("#login-token").get_attribute("type") == "text"
+            page.goto(base + "/#/track", wait_until="networkidle")
+            page.wait_for_selector("#track-form")
+            page.wait_for_selector(".track-empty")
+            check_no_unlabeled_controls(page, "#track-form input")
+            ref = page.evaluate(
+                "fetch('/api/shipments').then(r => r.json()).then(d => d.shipments[0].ref)"
+            )
+            page.goto(base + "/#/track?ref=" + ref, wait_until="networkidle")
+            page.wait_for_selector("#track-map .track-svg")
+            assert page.locator("#track-live-map").count() == 1
+            page.goto(base + "/#/rules", wait_until="networkidle")
+            page.wait_for_selector("#rules-search")
+            assert page.locator("[data-rule-row]").count() == 24
+            page.fill("#rules-search", "8517")
+            page.wait_for_function(
+                "[...document.querySelectorAll('[data-rule-row]')].filter(r => r.style.display !== 'none').length === 1"
+            )
+            assert "SDPPI" in page.locator("[data-rule-row]:visible").first.inner_text()
             # Mobile layout tidak overflow horizontal
             page.goto(base + "/#/", wait_until="networkidle")
             page.set_viewport_size({"width": 390, "height": 844})

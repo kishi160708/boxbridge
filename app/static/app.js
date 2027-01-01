@@ -58,30 +58,74 @@ async function refreshAuth() {
 
 function syncAccount() {
   const box = document.getElementById('account');
-  if (!box) return;
   const authed = !!(AUTH && AUTH.authenticated);
-  box.hidden = !authed;
-  const nm = document.getElementById('account-name');
-  if (nm && authed) nm.textContent = `${AUTH.actor || AUTH.role || ''} · ${AUTH.role || ''}`;
+  if (box) {
+    box.hidden = !authed;
+    const nm = document.getElementById('account-name');
+    if (nm && authed) nm.textContent = `${AUTH.actor || AUTH.role || ''} · ${AUTH.role || ''}`;
+  }
+  const loginLink = document.getElementById('login-link');
+  if (loginLink) loginLink.hidden = authed;
 }
 
 function renderLogin() {
-  setNav('dashboard');
+  setNav('login');
   syncAccount();
-  $app.innerHTML = `<div class="card" style="max-width:460px;margin:60px auto">
-    <h1>${esc(t('dashTitle'))}</h1>
-    <p class="sub">${esc(t('loginPrompt'))}</p>
-    <form id="login-form" class="field">
-      <label for="login-token">${esc(t('tokenLabel'))}</label><input id="login-token" name="token" type="password" autocomplete="current-password" required style="width:100%" />
-      <button class="btn" type="submit" style="margin-top:10px">Login</button>
-    </form></div>`;
+  const authed = !!(AUTH && AUTH.authenticated);
+  const demo = !!(authed && AUTH.demo_enabled);
+  const check = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="rgba(34,197,94,.16)"/><path d="M7.5 12.5l3 3 6-7" fill="none" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const features = ['loginFeature1', 'loginFeature2', 'loginFeature3', 'loginFeature4']
+    .map(k => `<li>${check}<span>${esc(t(k))}</span></li>`).join('');
+  $app.innerHTML = `<section class="login-shell">
+    <div class="login-hero">
+      <div class="eyebrow">${esc(t('loginHeroEyebrow'))}</div>
+      <h1>${esc(t('loginTitle'))}</h1>
+      <p class="login-lead">${esc(t('loginLead'))}</p>
+      <ul class="login-features">${features}</ul>
+      <div class="login-hero-links">
+        <a href="#/about">${esc(t('footerAbout'))}</a>
+        <a href="#/help">${esc(t('footerHelp'))}</a>
+        <a href="#/privacy">${esc(t('footerPrivacy'))}</a>
+      </div>
+    </div>
+    <div class="card login-card">
+      <div class="eyebrow">Boxbridge</div>
+      <h1>${esc(t('navLogin'))}</h1>
+      <p class="sub">${esc(t('loginPrompt'))}</p>
+      ${demo ? `<div class="notice demo" role="status"><strong>${esc(t('loginDemoTitle'))}</strong><p>${esc(t('loginDemoText'))}</p><a class="btn sm" href="#/">${esc(t('loginDemoContinue'))}</a></div>` : ''}
+      ${authed && !demo ? `<div class="notice" role="status"><strong>${esc(t('loginSignedIn'))}</strong><p>${esc(AUTH.actor || '')} · ${esc(AUTH.role || '')}</p><a class="btn sm ghost" href="#/">${esc(t('loginGoDashboard'))}</a></div>` : ''}
+      <form id="login-form" class="field">
+        <label for="login-token">${esc(t('tokenLabel'))}</label>
+        <div class="token-row">
+          <input id="login-token" name="token" type="password" autocomplete="current-password" required style="width:100%" />
+          <button class="btn ghost sm" type="button" id="toggle-token" aria-label="${esc(t('loginShow'))}">${esc(t('loginShow'))}</button>
+        </div>
+        <button class="btn" type="submit" style="margin-top:10px">${esc(t('navLogin'))}</button>
+      </form>
+      <p class="hint" style="margin-top:14px">${esc(t('loginSwitchHint'))}</p>
+      <div class="login-card-links">
+        <a href="#/track">${esc(t('navTrack'))}</a>
+        <a href="#/help">${esc(t('footerHelp'))}</a>
+        <a href="#/contact">${esc(t('footerContact'))}</a>
+      </div>
+    </div>
+  </section>`;
+  const tokenInput = document.getElementById('login-token');
+  const toggle = document.getElementById('toggle-token');
+  if (toggle && tokenInput) toggle.addEventListener('click', () => {
+    const show = tokenInput.type === 'password';
+    tokenInput.type = show ? 'text' : 'password';
+    toggle.textContent = t(show ? 'loginHide' : 'loginShow');
+    toggle.setAttribute('aria-label', t(show ? 'loginHide' : 'loginShow'));
+    toggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+  });
   document.getElementById('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
       const token = new FormData(e.target).get('token') || '';
       const out = await window.BXApi.login(token);
       CSRF = out.csrf_token; AUTH = out; window.BXApi.setCsrf(CSRF); META = null;
-      router();
+      if (location.hash === '#/login') location.hash = '#/'; else router();
     } catch (err) { toast(BX.msg(err.message), true); }
   });
 }
@@ -118,8 +162,8 @@ async function router() {
     }
     const me = await refreshAuth();
     syncAccount();
+    if (hash === '#/login') return renderLogin();
     if (!me || !me.authenticated) return renderLogin();
-    if (hash === '#/login') { setNav('dashboard'); return await viewDashboard(); }
     if (window.BXPages && await window.BXPages.handleAuthed(hash)) return;
     if (hash === '#/new') { setNav('new'); return await viewNew(); }
     const m = hash.match(/^#\/shipment\/(\d+)/);
@@ -409,6 +453,7 @@ async function viewDetail(id) {
         <div class="muted small">${esc(t('activeStage'))}: <b style="color:var(--text)">${esc(BX.stageName(d.stage_name))}</b> · HS <span class="mono">${esc(d.hs_code)}</span> · ${esc(t('unitValueLine', { qty: d.qty, value: fmtNum(d.total_value) }))}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <a class="btn ghost" href="#/report/${esc(d.share_token)}" target="_blank" rel="noopener">${esc(t('reportPdf'))}</a>
+          <a class="btn ghost" href="#/track?ref=${encodeURIComponent(d.ref)}">${esc(t('navTrack'))}</a>
           <button class="btn ghost" id="btn-dispatch" ${d.stage >= 2 || d.readiness < 100 || audit.findings.some(f => f.level === 'error') ? 'disabled' : ''}>${esc(t('cleanDispatch'))}</button>
           <button class="btn" id="btn-advance" ${d.stage >= d.stage_max ? 'disabled' : ''}>${esc(t('advanceStage'))}</button>
         </div>

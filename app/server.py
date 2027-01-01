@@ -173,6 +173,90 @@ HS_RULES = [
         ["SNI", "LARTAS"],
         "SNI panel surya + persetujuan impor.",
     ),
+    (
+        "6109.10.00",
+        "T-shirts, singlets and other vests of cotton (knitted)",
+        "Tekstil & Pakaian",
+        ["SNI", "LARTAS"],
+        "SNI tekstil dan pakaian jadi; cek ketentuan impor LARTAS dan label.",
+    ),
+    (
+        "6204.62.00",
+        "Women's or girls' trousers and shorts of cotton",
+        "Tekstil & Pakaian",
+        ["SNI", "LARTAS"],
+        "SNI pakaian jadi; verifikasi label komposisi dan asal bahan.",
+    ),
+    (
+        "9503.00.90",
+        "Toys, scale models and puzzles (mainan anak)",
+        "Mainan Anak",
+        ["SNI", "LARTAS"],
+        "SNI mainan anak dan persetujuan impor LARTAS; cek label usia dan bahan.",
+    ),
+    (
+        "8517.12.00",
+        "Cellular telephones (telepon seluler)",
+        "Elektronik",
+        ["SNI", "SDPPI", "LARTAS"],
+        "SNI, sertifikat SDPPI/Postel untuk perangkat seluler, dan persetujuan impor.",
+    ),
+    (
+        "8471.30.00",
+        "Portable automatic data processing machines (laptop)",
+        "Elektronik",
+        ["SNI", "SDPPI", "LARTAS"],
+        "SNI perangkat komputer, sertifikat SDPPI bila radio/WiFi, dan persetujuan impor.",
+    ),
+    (
+        "8504.40.90",
+        "Other static converters (charger/power adapter)",
+        "Elektronik",
+        ["SNI", "LARTAS"],
+        "SNI kelistrikan dan persetujuan impor; cek kompatibilitas plug Indonesia.",
+    ),
+    (
+        "3926.90.99",
+        "Other articles of plastics",
+        "Plastik",
+        ["SNI", "LARTAS"],
+        "Cek standar SNI plastik dan persetujuan impor LARTAS.",
+    ),
+    (
+        "6912.00.00",
+        "Ceramic tableware and kitchenware",
+        "Keramik",
+        ["SNI", "LARTAS"],
+        "SNI keramik; cek batas migrasi timbal/kadmium untuk peralatan makan.",
+    ),
+    (
+        "0901.21.00",
+        "Roasted coffee, not decaffeinated",
+        "Pangan Olahan",
+        ["BPOM-ML", "HALAL", "KARANTINA"],
+        "Pangan olahan impor: izin edar ML, halal, dan karantina.",
+    ),
+    (
+        "0902.30.00",
+        "Black tea in immediate packings",
+        "Pangan Olahan",
+        ["BPOM-ML", "HALAL", "KARANTINA"],
+        "Izin edar ML, sertifikat halal, dan karantina pertanian.",
+    ),
+    (
+        "2202.10.00",
+        "Waters, including mineral and aerated, with added sugar",
+        "Pangan Olahan",
+        ["BPOM-ML", "HALAL", "KARANTINA"],
+        "Minuman berpemanis: izin edar ML, halal, karantina, dan label gizi.",
+    ),
+    (
+        "1006.30.99",
+        "Semi-milled or wholly milled rice",
+        "Pangan Olahan",
+        ["BPOM-ML", "HALAL", "KARANTINA", "LARTAS"],
+        "Beras impor: izin edar ML, halal, karantina, dan persetujuan impor LARTAS.",
+    ),
 ]
 
 BASE_DOCS = [
@@ -191,9 +275,72 @@ PERMIT_DOCS = {
     "HALAL": ("Sertifikat Halal BPJPH", "Sertifikat halal"),
     "KARANTINA": ("Sertifikat Karantina", "Karantina pertanian/ikan"),
     "LARTAS": ("Persetujuan Impor (PI) / LARTAS", "Persetujuan impor barang terbatas"),
+    "SDPPI": ("Sertifikat SDPPI / Postel", "Sertifikasi perangkat telekomunikasi"),
 }
 # Registry kode izin: import/rule yang memakai kode di luar daftar ini ditolak.
 PERMIT_REGISTRY = frozenset(PERMIT_DOCS)
+
+# Koordinat titik rute umum koridor Tiongkok -> Indonesia untuk peta tracker.
+# Referensi tampilan saja; bukan data navigasi.
+TRACK_PLACES = [
+    ("shenzhen", 22.54, 114.06, "Shenzhen, CN"),
+    ("guangzhou", 23.13, 113.26, "Guangzhou, CN"),
+    ("dongguan", 23.02, 113.75, "Dongguan, CN"),
+    ("foshan", 23.02, 113.12, "Foshan, CN"),
+    ("hangzhou", 30.27, 120.15, "Hangzhou, CN"),
+    ("yiwu", 29.31, 120.08, "Yiwu, CN"),
+    ("ningbo", 29.87, 121.55, "Ningbo, CN"),
+    ("shanghai", 31.23, 121.47, "Shanghai, CN"),
+    ("xiamen", 24.48, 118.09, "Xiamen, CN"),
+    ("qingdao", 36.07, 120.38, "Qingdao, CN"),
+    ("tianjin", 39.13, 117.20, "Tianjin, CN"),
+    ("hong kong", 22.32, 114.17, "Hong Kong, CN"),
+    ("tanjung priok", -6.10, 106.88, "Tanjung Priok, ID"),
+    ("jakarta", -6.21, 106.85, "Jakarta, ID"),
+    ("tanjung perak", -7.20, 112.73, "Tanjung Perak, ID"),
+    ("surabaya", -7.25, 112.75, "Surabaya, ID"),
+    ("belawan", 3.79, 98.69, "Belawan, ID"),
+    ("medan", 3.59, 98.67, "Medan, ID"),
+    ("tanjung emas", -6.95, 110.43, "Tanjung Emas, ID"),
+    ("semarang", -6.97, 110.42, "Semarang, ID"),
+    ("makassar", -5.14, 119.43, "Makassar, ID"),
+    ("batam", 1.12, 104.04, "Batam, ID"),
+    ("denpasar", -8.65, 115.22, "Denpasar, ID"),
+    ("bali", -8.65, 115.22, "Bali, ID"),
+    ("balikpapan", -1.24, 116.85, "Balikpapan, ID"),
+    ("pontianak", -0.03, 109.34, "Pontianak, ID"),
+    ("manado", 1.48, 124.84, "Manado, ID"),
+    ("palembang", -2.99, 104.76, "Palembang, ID"),
+]
+STAGE_PROGRESS = {0: 0.05, 1: 0.12, 2: 0.30, 3: 0.62, 4: 0.86, 5: 1.0}
+
+
+def _resolve_place(text, fallback):
+    raw = (text or "").strip().lower()
+    if raw:
+        for key, lat, lon, label in TRACK_PLACES:
+            if key in raw:
+                return {"label": label, "lat": lat, "lon": lon}
+    key, lat, lon, label = fallback
+    return {"label": label, "lat": lat, "lon": lon}
+
+
+def _tracking_route(s):
+    origin = _resolve_place(s["origin"], TRACK_PLACES[0])
+    destination = _resolve_place(s["destination"], TRACK_PLACES[12])
+    try:
+        stage = int(s["stage"] or 0)
+    except (TypeError, ValueError):
+        stage = 0
+    progress = STAGE_PROGRESS.get(max(0, min(stage, len(STAGES) - 1)), 0.05)
+    return {
+        "origin": origin,
+        "destination": destination,
+        "progress": progress,
+        "stage": stage,
+        "stage_name": STAGES[max(0, min(stage, len(STAGES) - 1))],
+        "stages": STAGES,
+    }
 
 
 def now_iso():
@@ -1123,7 +1270,14 @@ def _seed_demo(conn):
     conn.commit()
     folder = os.path.join(UPLOAD_DIR, str(s1["id"]))
     os.makedirs(folder, exist_ok=True)
-    for key, _label, _required in _required_docs(_get_rule(conn, "8541.43.00")):
+    s1_rule = _get_rule(conn, "8541.43.00")
+    s1_row = dict(
+        conn.execute("SELECT * FROM shipments WHERE id=?", (s1["id"],)).fetchone()
+    )
+    for req in _evaluate_requirements(conn, s1_row, s1_rule):
+        if not req.get("required") or req.get("status") == "not_applicable":
+            continue
+        key = req["doc_key"]
         raw = _demo_doc_text(
             key, "PT Sinar Nusantara", "8541.43.00", 100, 18000.0
         ).encode("utf-8")
@@ -1259,6 +1413,51 @@ def _seed_demo(conn):
     )
     conn.commit()
     _extract_doc(conn, s2["id"], "packing_list")
+    demo_events = {
+        s1["id"]: [
+            (
+                "demo-sim",
+                "SZX-001",
+                "departed",
+                "Export cleared Shenzhen",
+                "2026-12-28T08:00:00Z",
+            ),
+            (
+                "demo-sim",
+                "SZX-002",
+                "arrived",
+                "Consolidated at Shenzhen port",
+                "2026-12-29T10:30:00Z",
+            ),
+        ],
+        s2["id"]: [
+            (
+                "demo-sim",
+                "GZ-001",
+                "booking",
+                "Booking confirmed at Guangzhou",
+                "2026-12-30T09:00:00Z",
+            ),
+        ],
+    }
+    for sid, events in demo_events.items():
+        for provider, ext, etype, status, occurred in events:
+            dedup = _sha256(f"{provider}|{ext}|{etype}|{status}|{occurred}")
+            conn.execute(
+                "INSERT OR IGNORE INTO tracking_events(shipment_id, provider, external_id, event_type, status, occurred_at, received_at, payload_json, dedup_hash, verified) VALUES (?,?,?,?,?,?,?,?,?,0)",
+                (
+                    sid,
+                    provider,
+                    ext,
+                    etype,
+                    status,
+                    occurred,
+                    now_iso(),
+                    json.dumps({"demo": True}, ensure_ascii=False),
+                    dedup,
+                ),
+            )
+    conn.commit()
 
 
 def _get_rule(conn, hs_code):
@@ -1319,6 +1518,30 @@ def _conditional_requirements(s, rule):
                 "rule_version": "conditional-v1",
             }
         )
+    if (s["incoterm"] or "").upper() in ("CIF", "CIP"):
+        out.append(
+            {
+                "doc_key": "insurance",
+                "label": "Sertifikat Asuransi Kargo",
+                "reason": f"Incoterm {s['incoterm']} mewajibkan penjual menanggung asuransi pengiriman.",
+                "source": "BOXBRIDGE-CONDITIONAL-RULES",
+                "effective_date": "2026-01-01",
+                "rule_version": "conditional-v2",
+            }
+        )
+    if hs.startswith("8507") or any(
+        k in product for k in ("baterai", "battery", "lithium", "power bank")
+    ):
+        out.append(
+            {
+                "doc_key": "un383",
+                "label": "Laporan Uji UN38.3 / MSDS",
+                "reason": "Baterai lithium membutuhkan laporan UN38.3 dan MSDS untuk pengangkutan.",
+                "source": "BOXBRIDGE-CONDITIONAL-RULES",
+                "effective_date": "2026-01-01",
+                "rule_version": "conditional-v2",
+            }
+        )
     if (s["incoterm"] or "").upper() in ("DDP", "DAP"):
         out.append(
             {
@@ -1327,7 +1550,7 @@ def _conditional_requirements(s, rule):
                 "reason": f"Incoterm {s['incoterm']} menempatkan kewajiban kepabeanan pada penjual.",
                 "source": "BOXBRIDGE-CONDITIONAL-RULES",
                 "effective_date": "2026-01-01",
-                "rule_version": "conditional-v1",
+                "rule_version": "conditional-v2",
             }
         )
     return out
@@ -4184,18 +4407,63 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     return self._json({"status": "not_ready"}, 503)
             if path == "/api/auth/me":
+                cfg = {"env": APP_ENV, "demo_enabled": DEMO_ENABLED}
                 ctx = self._auth()
                 if not ctx:
-                    return self._json({"authenticated": False})
+                    return self._json({"authenticated": False, **cfg})
                 out = {
                     "authenticated": True,
                     "role": ctx["role"],
                     "actor": ctx["actor"],
                     "org_id": ctx["org_id"],
+                    "via": ctx.get("via", ""),
+                    **cfg,
                 }
                 if ctx.get("via") == "cookie":
                     out["csrf_token"] = _csrf_token(ctx.get("cookie") or "")
                 return self._json(out)
+            if path == "/api/track":
+                ref = str(query.get("ref") or "").strip()
+                if not ref:
+                    return self._json(
+                        {"error": "Nomor referensi/resi wajib diisi."}, 400
+                    )
+                with db() as conn:
+                    s = conn.execute(
+                        "SELECT * FROM shipments WHERE ref=?", (ref,)
+                    ).fetchone()
+                    if not s:
+                        return self._json(
+                            {"error": "Nomor referensi/resi tidak ditemukan."}, 404
+                        )
+                    events = [
+                        dict(r)
+                        for r in conn.execute(
+                            "SELECT provider, external_id, event_type, status, occurred_at, received_at, verified, payload_json "
+                            "FROM tracking_events WHERE shipment_id=? ORDER BY occurred_at DESC, id DESC",
+                            (s["id"],),
+                        ).fetchall()
+                    ]
+                route = _tracking_route(s)
+                return self._json(
+                    {
+                        "ref": s["ref"],
+                        "stage": route["stage"],
+                        "stage_name": route["stage_name"],
+                        "stages": route["stages"],
+                        "origin": s["origin"] if "origin" in s.keys() else "",
+                        "destination": s["destination"]
+                        if "destination" in s.keys()
+                        else "",
+                        "origin_coords": route["origin"],
+                        "destination_coords": route["destination"],
+                        "progress": route["progress"],
+                        "tracking_events": events,
+                        "updated_at": s["updated_at"]
+                        if "updated_at" in s.keys()
+                        else "",
+                    }
+                )
             if path.startswith("/api/report/"):
                 return self._get_report(parts)
             if path.startswith("/api/review/"):

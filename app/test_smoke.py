@@ -114,7 +114,7 @@ def main():
         _c.commit()
         _c.close()
         st, meta = req(port, "GET", "/api/meta")
-        assert st == 200 and len(meta["stages"]) == 6 and len(meta["rules"]) == 12, meta
+        assert st == 200 and len(meta["stages"]) == 6 and len(meta["rules"]) == 24, meta
 
         st, html = req(port, "GET", "/")
         assert st == 200 and "Boxbridge" in html
@@ -742,7 +742,7 @@ def check_demo_seed():
         assert len(seeded) == 1, data["shipments"]
         s1 = seeded[0]
         assert s1["stage"] == 1 and s1["readiness"] == 100, s1
-        assert s1["audit"]["summary"] == {"parsed": 7, "need_ocr": 0, "findings": 0}, (
+        assert s1["audit"]["summary"] == {"parsed": 8, "need_ocr": 0, "findings": 0}, (
             s1["audit"]
         )
         assert s1["baseline_minutes"] == 45 and s1["boxbridge_minutes"] == 12, s1

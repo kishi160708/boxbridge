@@ -1,6 +1,18 @@
 /* Boxbridge trilingual layer: bahasa Indonesia (default), English, 简体中文. */
 (function () {
   const ID = {
+    navTrack: 'Lacak Paket', navRules: 'Aturan', navLogin: 'Masuk',
+    loginHeroEyebrow: 'Pre-shipment compliance', loginTitle: 'Masuk ke Boxbridge',
+    loginLead: 'Masuk dengan token peran yang diberikan administrator untuk mengelola shipment, dokumen, dan kepatuhan impor.',
+    loginFeature1: 'Pre-check HS code & permit sebelum kargo berangkat',
+    loginFeature2: 'Audit dokumen otomatis + review broker',
+    loginFeature3: 'Peta pelacakan paket real-time untuk tim & partner',
+    loginFeature4: 'Jejak audit, peran granular, dan data terenkripsi',
+    loginDemoTitle: 'Mode demo publik aktif', loginDemoText: 'Situs ini berjalan dalam mode demo. Anda otomatis masuk sebagai system_admin tanpa token; data demo dapat direset kapan saja.',
+    loginDemoContinue: 'Lanjut ke Dashboard demo', loginSignedIn: 'Anda sudah masuk',
+    loginGoDashboard: 'Buka Dashboard', loginSwitchHint: 'Token peran diatur oleh administrator server (BOXBRIDGE_ROLE_TOKENS).',
+    loginShow: 'Tampilkan token', loginHide: 'Sembunyikan token',
+
     navPartners: 'Partners', navNotifications: 'Notifikasi', navHelp: 'Bantuan',
     logoutBtn: 'Keluar', footerRights: 'Pelacak kepatuhan pra-kirim',
     footerAbout: 'Tentang', footerHelp: 'Bantuan', footerPrivacy: 'Privasi', footerTerms: 'Ketentuan', footerContact: 'Kontak',
@@ -117,6 +129,18 @@
 };
 
   const EN = {
+    navTrack: 'Track Package', navRules: 'Rules', navLogin: 'Sign in',
+    loginHeroEyebrow: 'Pre-shipment compliance', loginTitle: 'Sign in to Boxbridge',
+    loginLead: 'Sign in with the role token issued by your administrator to manage shipments, documents, and import compliance.',
+    loginFeature1: 'HS code & permit pre-check before cargo leaves',
+    loginFeature2: 'Automated document audit + broker review',
+    loginFeature3: 'Live package tracking map for teams & partners',
+    loginFeature4: 'Audit trail, granular roles, and encrypted data',
+    loginDemoTitle: 'Public demo mode is active', loginDemoText: 'This site runs in demo mode. You are automatically signed in as system_admin without a token; demo data may reset at any time.',
+    loginDemoContinue: 'Continue to demo Dashboard', loginSignedIn: 'You are already signed in',
+    loginGoDashboard: 'Open Dashboard', loginSwitchHint: 'Role tokens are configured by the server administrator (BOXBRIDGE_ROLE_TOKENS).',
+    loginShow: 'Show token', loginHide: 'Hide token',
+
     navPartners: 'Partners', navNotifications: 'Notifications', navHelp: 'Help',
     logoutBtn: 'Log out', footerRights: 'Pre-shipment compliance tracker',
     footerAbout: 'About', footerHelp: 'Help', footerPrivacy: 'Privacy', footerTerms: 'Terms', footerContact: 'Contact',
@@ -233,6 +257,18 @@
 };
 
   const ZH = {
+    navTrack: '????', navRules: '??', navLogin: '??',
+    loginHeroEyebrow: '?????', loginTitle: '?? Boxbridge',
+    loginLead: '????????????????????????????',
+    loginFeature1: '??? HS ????????',
+    loginFeature2: '?????? + ????',
+    loginFeature3: '??????????????????',
+    loginFeature4: '???????????????',
+    loginDemoTitle: '?????????', loginDemoText: '??????????????????? system_admin ??????????????',
+    loginDemoContinue: '?????????', loginSignedIn: '????',
+    loginGoDashboard: '?????', loginSwitchHint: '??????????????BOXBRIDGE_ROLE_TOKENS??',
+    loginShow: '????', loginHide: '????',
+
     navPartners: '????', navNotifications: '??', navHelp: '??',
     logoutBtn: '????', footerRights: '?????????',
     footerAbout: '??', footerHelp: '??', footerPrivacy: '??', footerTerms: '??', footerContact: '??',

@@ -21,18 +21,30 @@ TMP_DIR = ""
 ENV = {}
 EXPECTED_HEADER = ["hs_code", "description", "category", "permits", "notes"]
 SEED_HS = [
+    "0901.21.00",
+    "0902.30.00",
+    "1006.30.99",
+    "1904.10.00",
+    "2106.90.99",
+    "2202.10.00",
     "3304.10.00",
     "3304.99.00",
     "3401.30.00",
-    "2106.90.99",
-    "1904.10.00",
+    "3926.90.99",
+    "6109.10.00",
+    "6204.62.00",
+    "6403.99.90",
+    "6912.00.00",
+    "7214.20.00",
+    "8471.30.00",
+    "8504.40.90",
+    "8507.60.90",
+    "8517.12.00",
+    "8541.43.00",
+    "8544.42.99",
     "9018.90.90",
     "9019.10.00",
-    "8507.60.90",
-    "8544.42.99",
-    "7214.20.00",
-    "6403.99.90",
-    "8541.43.00",
+    "9503.00.90",
 ]
 ISO_TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
@@ -106,7 +118,7 @@ def write_csv(path, rows, header=None):
 def test_seed_list():
     proc = ok("rule_admin.py", "list", "--json")
     rules = json.loads(proc.stdout)
-    assert len(rules) == 12, f"expected 12 seeded rules, got {len(rules)}"
+    assert len(rules) == len(SEED_HS), f"expected {len(SEED_HS)} seeded rules, got {len(rules)}"
     codes = [rule["hs_code"] for rule in rules]
     assert codes == sorted(SEED_HS), f"seed HS list mismatch: {codes}"
     for rule in rules:
@@ -222,7 +234,7 @@ def test_unverify_resets():
 
 def test_csv_import_valid_idempotent_and_preserves_verification():
     start_count = len(query("SELECT hs_code FROM hs_rules"))
-    assert start_count == 12, start_count
+    assert start_count == len(SEED_HS), start_count
     csv_path = os.path.join(TMP_DIR, "valid_rules.csv")
     write_csv(
         csv_path,
@@ -264,7 +276,7 @@ def test_csv_import_valid_idempotent_and_preserves_verification():
         assert row["verified_by"] == "", row
         assert row["verified_at"] == "", row
         assert row["source"] == source, row
-    assert len(query("SELECT hs_code FROM hs_rules")) == 14
+    assert len(query("SELECT hs_code FROM hs_rules")) == len(SEED_HS) + 2
 
     before_second = db_snapshot()
     proc = ok("import_rules.py", "--csv", csv_path, "--source", source, "--json")
@@ -273,7 +285,7 @@ def test_csv_import_valid_idempotent_and_preserves_verification():
     assert summary["updated"] == 0, summary
     assert summary["verified_preserved"] == 0, summary
     assert db_snapshot() == before_second, "idempotent re-import changed data"
-    assert len(query("SELECT hs_code FROM hs_rules")) == 14
+    assert len(query("SELECT hs_code FROM hs_rules")) == len(SEED_HS) + 2
 
     ok(
         "rule_admin.py",

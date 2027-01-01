@@ -104,6 +104,65 @@ def main():
         # Notifications list remains available for the page
         st, notes, _ = c.req("GET", "/api/notifications")
         assert st == 200 and isinstance(notes["notifications"], list)
+
+        # Auth config fields + public package tracking endpoint (no cookie/login needed)
+        st, me, _ = c.req("GET", "/api/auth/me")
+        assert st == 200 and {"env", "demo_enabled"} <= set(me), me
+        st, trk_err, _ = c.req("GET", "/api/track")
+        assert st == 400, (st, trk_err)
+        st, trk_404, _ = c.req("GET", "/api/track?ref=BX-NOT-FOUND")
+        assert st == 404, (st, trk_404)
+        track_ship = create(
+            c,
+            buyer="PT Track",
+            product="Produk Lacak",
+            origin="Shenzhen, CN",
+            destination="Tanjung Perak, Surabaya, ID",
+            incoterm="CIF",
+        )
+        st, det_track, _ = c.req("GET", f"/api/shipments/{track_ship['id']}")
+        keys_track = {d["doc_key"] for d in det_track["docs"]}
+        assert "insurance" in keys_track, keys_track
+        st, evt, _ = c.req(
+            "POST",
+            f"/api/shipments/{track_ship['id']}/tracking-events",
+            {
+                "provider": "demo-carrier",
+                "external_id": "TRK-1",
+                "event_type": "arrived",
+                "status": "At Surabaya port",
+                "occurred_at": "2026-12-30T10:00:00Z",
+                "payload": {"location": "Surabaya"},
+            },
+        )
+        assert st == 201, (st, evt)
+        st, trk, _ = c.req(
+            "GET", "/api/track?ref=" + urllib.parse.quote(track_ship["ref"])
+        )
+        assert st == 200 and trk["ref"] == track_ship["ref"], (st, trk)
+        assert abs(trk["origin_coords"]["lat"] - 22.54) < 0.01, trk
+        assert "Tanjung Perak" in trk["destination_coords"]["label"], trk
+        assert trk["progress"] == 0.05 and trk["stage_name"] == "Pre-Check", trk
+        assert (
+            len(trk["tracking_events"]) == 1
+            and trk["tracking_events"][0]["provider"] == "demo-carrier"
+        ), trk
+        assert "buyer" not in trk and "token" not in trk, trk
+
+        # Expanded rules catalog + battery conditional requirement
+        st, meta, _ = c.req("GET", "/api/meta")
+        assert st == 200 and len(meta["rules"]) == 24, len(meta["rules"])
+        rule_phone = [r for r in meta["rules"] if r["hs_code"] == "8517.12.00"][0]
+        assert "SDPPI" in rule_phone["permits"] and rule_phone["docs"], rule_phone
+        bat = create(
+            c,
+            buyer="PT Baterai",
+            product="Lithium Battery Pack",
+            hs_code="8507.60.90",
+            incoterm="FOB",
+        )
+        st, det_bat, _ = c.req("GET", f"/api/shipments/{bat['id']}")
+        assert "un383" in {d["doc_key"] for d in det_bat["docs"]}, det_bat["docs"]
         print("WEBSITE TESTS OK")
     finally:
         stop(proc)

@@ -31,6 +31,7 @@ tools/                      Reproducible local OCR benchmark script
 
 - Public website pages (About, Help, Privacy, Terms, Contact) and authenticated profile, roles/team, global search, notifications, and partners pages; trilingual ID/EN/ZH; account menu + logout and 404 page.
 - Dedicated login page (`#/login`), public package tracker with route map (`#/track`, `/api/track`), rules catalog (`#/rules`), 24 HS rules, conditional cargo insurance and lithium-battery UN38.3/MSDS rules.
+- Hardened web shell: CSP-safe vendored Leaflet map, favicon/robots/meta/OG, skip link, `aria-current`, demo-mode banner, async navigation race guard, sanitized public tracking events, 404 for missing static assets.
 
 - **Pre-check** — HS code, product, qty, value, origin/destination, incoterm. The 12 reference rules map HS codes to permit types (BPOM-NA, BPOM-ML, Kemenkes Alkes, SNI, Halal, Karantina, LARTAS) and generate the required-document checklist plus automatic issues. Unknown HS codes are flagged, never guessed. Every rule carries `verification_status` (`unverified` / `broker-verified`), `verified_by`, `verified_at`, and `source`, shown as a badge in the UI.
 - **Factory magic link** — login-free upload page (`#/upload/<token>`) stores real files under `uploads/<token>/` and updates the buyer dashboard. File names are sanitized, uploads are capped at 10 MB, and path traversal is blocked.

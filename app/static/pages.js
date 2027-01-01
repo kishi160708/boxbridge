@@ -20,8 +20,10 @@
   };
   const doc = (key) => {
     const c = content()[key];
+    const seq = window.__bxNavSeq || 0;
     return new Promise((resolve) => {
       setTimeout(() => {
+        if (seq !== (window.__bxNavSeq || 0)) { resolve(true); return; }
         const blocks = (c.blocks || []).map(b => `
           <section class="public-block">
             <h2>${e(b.h)}</h2>
@@ -71,9 +73,11 @@
 
   /* ---------------- Profile ---------------- */
   async function viewProfile() {
+    const seq = window.__bxNavSeq || 0;
     const data = await api('/api/profile');
     const p = data.profile;
     const u = ui();
+    if (seq !== (window.__bxNavSeq || 0)) return false;
     app().innerHTML = `
       <div class="eyebrow">${e(u.profileEyebrow)}</div>
       <h1>${e(u.profileTitle)}</h1>
@@ -129,6 +133,7 @@
 
   /* ---------------- Team / roles ---------------- */
   async function viewTeam() {
+    const seq = window.__bxNavSeq || 0;
     const data = await api('/api/roles');
     const u = ui();
     const rows = data.roles.map(r => `
@@ -137,6 +142,7 @@
         <td>${r.permissions.map(p => `<span class="badge ${p === 'admin' || p === 'delete' ? 'amber' : 'gray'} small">${e(u['perm_' + p] || p)}</span>`).join(' ')}</td>
         <td>${r.role === data.current_role ? `<span class="badge green">${e(u.currentRole)}</span>` : '<span class="muted">-</span>'}</td>
       </tr>`).join('');
+    if (seq !== (window.__bxNavSeq || 0)) return false;
     app().innerHTML = `
       <div class="eyebrow">${e(u.teamEyebrow)}</div>
       <h1>${e(u.teamTitle)}</h1>
@@ -167,6 +173,7 @@
   }
 
   async function viewSearch(hash) {
+    const seq = window.__bxNavSeq || 0;
     const u = ui();
     const q = searchQuery(hash);
     let data = null;
@@ -206,6 +213,7 @@
         body = shipHtml + partnerHtml + ruleHtml;
       }
     }
+    if (seq !== (window.__bxNavSeq || 0)) return false;
     app().innerHTML = `
       <div class="eyebrow">${e(u.searchEyebrow)}</div>
       <h1>${e(u.searchTitle)}</h1>
@@ -232,6 +240,7 @@
 
   /* ---------------- Notifications ---------------- */
   async function viewNotifications() {
+    const seq = window.__bxNavSeq || 0;
     const u = ui();
     const data = await api('/api/notifications');
     const rows = (data.notifications || []).map(n => `
@@ -242,6 +251,7 @@
         <td><span class="badge ${n.status === 'sent' ? 'green' : n.status === 'failed' ? 'red' : 'amber'}">${e(n.status || 'pending')}</span>${n.error ? `<div class="muted small">${e(n.error)}</div>` : ''}<div class="muted small">${e(u.attempts)}: ${e(n.attempts ?? 0)}</div></td>
         <td>${n.status !== 'sent' ? `<button class="btn ghost sm" type="button" data-retry="${n.id}">${e(u.retry)}</button>` : '<span class="muted small">-</span>'}</td>
       </tr>`).join('');
+    if (seq !== (window.__bxNavSeq || 0)) return false;
     app().innerHTML = `
       <div class="eyebrow">${e(u.notifEyebrow)}</div>
       <h1>${e(u.notifTitle)}</h1>
@@ -268,6 +278,7 @@
 
   /* ---------------- Partners ---------------- */
   async function viewPartners() {
+    const seq = window.__bxNavSeq || 0;
     const u = ui();
     const [data, dups] = await Promise.all([api('/api/partners'), api('/api/partners/duplicates')]);
     const partners = data.partners || [];
@@ -289,6 +300,7 @@
       ? `<div class="card"><h2>${e(u.duplicatesTitle)}</h2><p class="muted small">${e(u.duplicatesSub)}</p>
           <ul class="plain-list">${dups.duplicates.map(d => `<li><strong>${e(d.a.name)}</strong> ↔ <strong>${e(d.b.name)}</strong> <span class="muted small">(${e(u.score)} ${Math.round(d.score * 100)}%, ${e(u.notMerged)})</span></li>`).join('')}</ul></div>`
       : '';
+    if (seq !== (window.__bxNavSeq || 0)) return false;
     app().innerHTML = `
       <div class="eyebrow">${e(u.partnersEyebrow)}</div>
       <h1>${e(u.partnersTitle)}</h1>
@@ -406,7 +418,7 @@
           <span class="track-event-dot"></span>
           <div>
             <div class="row-between"><strong>${e(ev.event_type)}</strong><span class="badge ${ev.verified ? 'green' : 'gray'} small">${e(ev.verified ? u.trackVerified : u.trackUnverified)}</span></div>
-            <div class="muted small">${e(ev.provider)} ? ${e(ev.status || '')}${loc ? ' ? ' + e(loc) : ''} ? ${e(fmtDate(ev.occurred_at))}</div>
+            <div class="muted small">${e(ev.provider)} · ${e(ev.status || '')}${loc ? ' · ' + e(loc) : ''} · ${e(fmtDate(ev.occurred_at))}</div>
           </div>
         </div>`;
       }).join('');
@@ -414,7 +426,7 @@
     const stages = data.stages || [];
     const cur = Number(data.stage || 0);
     return stages.map((s, i) => `<div class="track-event ${i < cur ? 'done' : i === cur ? 'current' : ''}">
-      <span class="track-event-dot"></span><div><strong>${e(BX.stageName(s))}</strong> <span class="muted small">${i < cur ? '?' : i === cur ? '?' : ''}</span></div></div>`).join('');
+      <span class="track-event-dot"></span><div><strong>${e(BX.stageName(s))}</strong> <span class="muted small">${i < cur ? '✓' : i === cur ? '•' : ''}</span></div></div>`).join('');
   }
 
   function arcPoints(a, b, n) {
@@ -435,10 +447,10 @@
     return new Promise((resolve) => {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      css.href = '/vendor/leaflet.css';
       document.head.appendChild(css);
       const sc = document.createElement('script');
-      sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      sc.src = '/vendor/leaflet.js';
       sc.async = true;
       sc.onload = () => resolve(!!window.L);
       sc.onerror = () => resolve(false);
@@ -511,6 +523,7 @@
   }
 
   async function viewTrack(hash) {
+    const seq = window.__bxNavSeq || 0;
     const u = ui();
     const ref = trackRef(hash);
     let data = null;
@@ -519,6 +532,7 @@
       try { data = await api('/api/track?ref=' + encodeURIComponent(ref)); }
       catch (ex) { err = (window.BX && window.BX.msg) ? window.BX.msg(ex.message) : ex.message; }
     }
+    if (seq !== (window.__bxNavSeq || 0)) return false;
     app().innerHTML = `
       <section class="track-page">
         <div class="track-head">
@@ -550,9 +564,11 @@
 
   /* ---------------- HS rules catalog ---------------- */
   async function viewRules() {
+    const seq = window.__bxNavSeq || 0;
     const u = ui();
     const meta = await api('/api/meta');
     const rules = meta.rules || [];
+    const condRows = (meta.conditional_rules || []).map(c => `<tr><td><span class="mono">${e(c.id)}</span></td><td>${e(c.when)}</td><td>${e(c.doc)}</td><td class="mono small">${e(c.version || '')}</td></tr>`).join('');
     const rows = rules.map(r => {
       const docs = (r.docs || []).map(d => `<span class="badge gray small">${e(d.label)}</span>`).join(' ');
       const permits = (r.permits || []).map(p => `<span class="badge green small">${e(p)}</span>`).join(' ');
@@ -569,6 +585,7 @@
         <td>${status}<div class="muted small">${e(r.verified_by || '')}</div></td>
       </tr>`;
     }).join('');
+    if (seq !== (window.__bxNavSeq || 0)) return false;
     app().innerHTML = `
       <div class="eyebrow">${e(u.rulesEyebrow)}</div>
       <h1>${e(u.rulesTitle)}</h1>
@@ -586,6 +603,14 @@
           <tbody id="rules-tbody">${rows}</tbody>
         </table></div>
         <p class="hint" style="margin-top:12px">${e(u.rulesHint)}</p>
+      </div>
+      <div class="card" style="margin-top:18px">
+        <h2>${e(u.rulesConditionalTitle)}</h2>
+        <p class="muted small">${e(u.rulesConditionalSub)}</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Kode</th><th>${e(u.rulesWhen)}</th><th>${e(u.rulesDoc)}</th><th>Versi</th></tr></thead>
+          <tbody>${condRows}</tbody>
+        </table></div>
       </div>`;
     const input = document.getElementById('rules-search');
     if (input) input.addEventListener('input', () => {
@@ -626,6 +651,7 @@
       rulesEyebrow: 'Basis Aturan', rulesTitle: 'Katalog Aturan Impor', rulesSub: 'Daftar aturan HS, izin yang dibutuhkan, dokumen wajib, dan status verifikasi broker.',
       rulesSearch: 'Cari HS code, kategori, izin, atau catatan', rulesCount: '{n} aturan', rulesDesc: 'Deskripsi & catatan', rulesDocs: 'Dokumen wajib',
       rulesHint: 'Aturan awal adalah referensi, bukan keputusan resmi. Verifikasi ke broker/PPJK berlisensi sebelum dispatch.', ruleVerified: 'Terverifikasi broker', ruleUnverified: 'Belum diverifikasi',
+      rulesConditionalTitle: 'Aturan Kondisional Otomatis', rulesConditionalSub: 'Dokumen tambahan yang diwajibkan berdasarkan incoterm, produk, atau HS code shipment.', rulesWhen: 'Berlaku bila', rulesDoc: 'Dokumen tambahan',
 
       notFoundTitle: 'Halaman tidak ditemukan', notFoundSub: 'Tautan mungkin salah ketik atau halaman sudah dipindahkan.', backHome: 'Kembali ke beranda',
       profileEyebrow: 'Akun', profileTitle: 'Profil & Preferensi', profileSub: 'Atur identitas tampilan dan preferensi kerja Anda. Peran dan izin diatur oleh administrator organisasi.',
@@ -652,6 +678,7 @@
       rulesEyebrow: 'Rule Base', rulesTitle: 'Import Rules Catalog', rulesSub: 'HS rules, required permits, mandatory documents, and broker verification status.',
       rulesSearch: 'Search HS code, category, permit, or notes', rulesCount: '{n} rules', rulesDesc: 'Description & notes', rulesDocs: 'Required documents',
       rulesHint: 'Initial rules are references, not official decisions. Verify with a licensed broker before dispatch.', ruleVerified: 'Broker verified', ruleUnverified: 'Unverified',
+      rulesConditionalTitle: 'Automatic Conditional Rules', rulesConditionalSub: 'Additional documents required by incoterm, product, or shipment HS code.', rulesWhen: 'Applies when', rulesDoc: 'Additional document',
 
       notFoundTitle: 'Page not found', notFoundSub: 'The link may be mistyped or the page has moved.', backHome: 'Back to home',
       profileEyebrow: 'Account', profileTitle: 'Profile & Preferences', profileSub: 'Set your display identity and working preferences. Roles and permissions are managed by your organization administrator.',
@@ -668,29 +695,17 @@
     },
     zh: {
       ctaLogin: '登录仪表盘', ctaAbout: '关于 Boxbridge',
-      trackEyebrow: '????', trackTitle: '????', trackSub: '????????????????????????',
-      trackLabel: '???', trackPlaceholder: '?? BX-12345-ID', trackBtn: '??', trackEmptyTitle: '??????',
-      trackEmpty: '???????????????????????', trackExample: '?????BX-12345-ID',
-      trackNotFound: '?????', trackRoute: '????', trackOrigin: '???', trackDestination: '???', trackProgress: '????',
-      trackSummary: '????', trackRef: '???', trackUpdated: '????', trackEvents: '????',
-      trackVerified: '???', trackUnverified: '???', trackLiveMap: '???????OpenStreetMap?',
-      trackLiveLoading: '?????...', trackLiveFail: '????????????????', trackMapAria: '??????????????',
-      rulesEyebrow: '???', rulesTitle: '??????', rulesSub: 'HS ??????????????????????',
-      rulesSearch: '?? HS ????????????', rulesCount: '{n} ???', rulesDesc: '?????', rulesDocs: '????',
-      rulesHint: '?????????????????????????????', ruleVerified: '??????', ruleUnverified: '???',
-
-      notFoundTitle: '页面未找到', notFoundSub: '链接可能有误，或页面已移动。', backHome: '返回首页',
-      profileEyebrow: '账户', profileTitle: '个人资料与偏好', profileSub: '设置显示身份和工作偏好。角色与权限由组织管理员配置。',
-      sessionTitle: '会话与访问', actor: '操作者', role: '角色', org: '组织', via: '方式', perms: '权限',
-      prefsTitle: '资料详情', displayName: '显示名称', email: '邮箱', company: '公司', jobTitle: '职位', timezone: '时区', language: '语言', save: '保存资料',
-      profileHint: '资料按组织与操作者保存，并记录到审计日志。', teamLink: '角色与权限', notifLink: '通知',
-      teamEyebrow: '访问控制', teamTitle: '角色与权限', teamSub: 'Boxbridge 内置权限矩阵。角色令牌由管理员通过服务器环境变量配置。',
-      rolesTitle: '角色矩阵', currentRole: '您的角色', status: '状态', authTitle: '认证方式', authNote: '用户使用管理员分配的角色令牌登录。会话保存在 HMAC 签名的 HttpOnly Cookie 中，写操作必须携带 CSRF 令牌。', teamNote: '当前界面不提供用户管理；令牌变更/轮换在服务器配置中完成并写入审计日志。', profileLink: '打开个人资料',
-      role_system_admin: '系统管理员', role_ops_operator: '运营人员', role_compliance_reviewer: '合规审核员', role_broker_reviewer: '报关审核员', role_read_only: '只读',
-      perm_read: '读取', perm_write: '写入', perm_advance: '推进阶段', perm_review: '审核', perm_delete: '删除', perm_admin: '管理',
-      searchEyebrow: '搜索', searchTitle: '全局搜索', searchSub: '按参考号、名称、产品或 HS 编码搜索货运、合作伙伴与 HS 规则。', searchPlaceholder: '例如 INV、serum、3304、PT Ekspor', searchBtn: '搜索', searchNoQuery: '输入关键词开始搜索。', noResults: '没有匹配结果。', resultsShipments: '货运', resultsPartners: '合作伙伴', resultsRules: 'HS 规则', product: '产品', buyer: '买家', category: '类别',
-      notifEyebrow: '发件箱', notifTitle: '通知', notifSub: '期限与提醒通知队列。失败的通知可重新放回发件箱。', notifEmpty: '暂无通知。', notifWhen: '时间', notifSubject: '通知', notifRecipient: '接收人', notifActions: '操作', attempts: '尝试次数', retry: '重试', retried: '通知已重新入队',
-      partnersEyebrow: '主数据', partnersTitle: '合作伙伴', partnersSub: '管理供应商、进口商、报关行和合作伙伴主数据。验证合作伙伴需要提供来源。', addPartner: '添加合作伙伴', partnerKind: '类型', partnerName: '名称', addBtn: '保存合作伙伴', partnerList: '合作伙伴列表', partnerEmpty: '暂无合作伙伴。', status: '状态', verified: '已验证', pending: '未验证', verifySource: '验证来源', verifyBtn: '验证', verifiedToast: '合作伙伴已验证', partnerAdded: '合作伙伴已添加', duplicatesTitle: '重复候选', duplicatesSub: '名称相似度超过 60%；不会自动合并。', score: '分数', notMerged: '未合并',
+      trackEyebrow: '公开追踪', trackTitle: '货运追踪', trackSub: '输入货运参考号查看路线位置、清关状态和行程历史。',
+      trackLabel: '参考号', trackPlaceholder: '例如 BX-12345-ID', trackBtn: '追踪', trackEmptyTitle: '开始追踪货运',
+      trackEmpty: '参考号可在货运仪表盘、报告或供应商链接中找到。', trackExample: '常见格式：BX-12345-ID',
+      trackNotFound: '未找到数据', trackRoute: '路线地图', trackOrigin: '起运地', trackDestination: '目的地', trackProgress: '行程进度',
+      trackSummary: '货运摘要', trackRef: '参考号', trackUpdated: '最后更新', trackEvents: '行程历史',
+      trackVerified: '已验证', trackUnverified: '未验证', trackLiveMap: '加载交互地图（OpenStreetMap）',
+      trackLiveLoading: '加载地图中...', trackLiveFail: '交互地图加载失败；显示简版地图。', trackMapAria: '从起运地到目的地的货运路线图',
+      rulesEyebrow: '规则库', rulesTitle: '进口规则目录', rulesSub: 'HS 规则、所需许可证、强制单证及报关行验证状态。',
+      rulesSearch: '搜索 HS 编码、类别、许可证或备注', rulesCount: '{n} 条规则', rulesDesc: '描述与备注', rulesDocs: '所需单证',
+      rulesHint: '初始规则仅供参考，不是官方决定。发货前请由持牌报关行验证。', ruleVerified: '报关行已验证', ruleUnverified: '未验证',
+      rulesConditionalTitle: '自动条件规则', rulesConditionalSub: '根据贸易术语、产品或货运 HS 编码要求的附加单证。', rulesWhen: '适用条件', rulesDoc: '附加单证',
     },
   };
 

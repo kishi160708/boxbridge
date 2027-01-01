@@ -313,6 +313,32 @@ TRACK_PLACES = [
     ("palembang", -2.99, 104.76, "Palembang, ID"),
 ]
 STAGE_PROGRESS = {0: 0.05, 1: 0.12, 2: 0.30, 3: 0.62, 4: 0.86, 5: 1.0}
+CONDITIONAL_RULE_CATALOG = [
+    {
+        "id": "fumigation",
+        "when": "Produk/kategori berbahan kayu atau furniture",
+        "doc": "Sertifikat Fumigasi",
+        "version": "conditional-v2",
+    },
+    {
+        "id": "insurance",
+        "when": "Incoterm CIF atau CIP",
+        "doc": "Sertifikat Asuransi Kargo",
+        "version": "conditional-v2",
+    },
+    {
+        "id": "un383",
+        "when": "HS 8507 / produk baterai lithium",
+        "doc": "Laporan Uji UN38.3 / MSDS",
+        "version": "conditional-v2",
+    },
+    {
+        "id": "import_declaration",
+        "when": "Incoterm DDP atau DAP",
+        "doc": "Draft Pemberitahuan Impor (PIB)",
+        "version": "conditional-v2",
+    },
+]
 
 
 def _resolve_place(text, fallback):
@@ -4085,8 +4111,20 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        if self.headers.get("X-Forwarded-Proto", "").lower() == "https" or hasattr(
+            self.connection, "cipher"
+        ):
+            self.send_header(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+        self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+            "default-src 'self'; base-uri 'self'; form-action 'self'; "
+            "script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
+            "font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
         )
         for k, v in (extra or {}).items():
             self.send_header(k, v)
@@ -4430,20 +4468,39 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 with db() as conn:
                     s = conn.execute(
-                        "SELECT * FROM shipments WHERE ref=?", (ref,)
+                        "SELECT * FROM shipments WHERE ref=? COLLATE NOCASE", (ref,)
                     ).fetchone()
                     if not s:
                         return self._json(
                             {"error": "Nomor referensi/resi tidak ditemukan."}, 404
                         )
-                    events = [
-                        dict(r)
-                        for r in conn.execute(
-                            "SELECT provider, external_id, event_type, status, occurred_at, received_at, verified, payload_json "
-                            "FROM tracking_events WHERE shipment_id=? ORDER BY occurred_at DESC, id DESC",
-                            (s["id"],),
-                        ).fetchall()
-                    ]
+                    events = []
+                    for r in conn.execute(
+                        "SELECT provider, external_id, event_type, status, occurred_at, received_at, verified, payload_json "
+                        "FROM tracking_events WHERE shipment_id=? ORDER BY occurred_at DESC, id DESC",
+                        (s["id"],),
+                    ).fetchall():
+                        try:
+                            payload = json.loads(r["payload_json"] or "{}")
+                            if not isinstance(payload, dict):
+                                payload = {}
+                        except (TypeError, ValueError):
+                            payload = {}
+                        loc = str(
+                            payload.get("location") or payload.get("port") or ""
+                        ).strip()[:120]
+                        events.append(
+                            {
+                                "provider": r["provider"],
+                                "external_id": r["external_id"],
+                                "event_type": r["event_type"],
+                                "status": r["status"],
+                                "occurred_at": r["occurred_at"],
+                                "received_at": r["received_at"],
+                                "verified": r["verified"],
+                                "location": loc,
+                            }
+                        )
                 route = _tracking_route(s)
                 return self._json(
                     {
@@ -4655,6 +4712,7 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "stages": STAGES,
                     "rules": rules,
+                    "conditional_rules": CONDITIONAL_RULE_CATALOG,
                     "stats": stats,
                     "env": APP_ENV,
                     "demo_enabled": DEMO_ENABLED,
@@ -7013,12 +7071,31 @@ class Handler(BaseHTTPRequestHandler):
         if full != static_root and not full.startswith(static_root + os.sep):
             return self._json({"error": "Forbidden"}, 403)
         if not os.path.isfile(full):
-            full = os.path.join(STATIC_DIR, "index.html")
+            if rel == "favicon.ico":
+                full = os.path.join(STATIC_DIR, "favicon.svg")
+            elif os.path.splitext(rel)[1]:
+                self.send_response(404)
+                self.send_header("Content-Type", "application/json")
+                self._headers()
+                self.end_headers()
+                self.wfile.write(b'{"error":"Aset tidak ditemukan"}')
+                return
+            else:
+                full = os.path.join(STATIC_DIR, "index.html")
         ctype = {
             ".html": "text/html; charset=utf-8",
             ".css": "text/css; charset=utf-8",
             ".js": "application/javascript; charset=utf-8",
             ".svg": "image/svg+xml",
+            ".json": "application/json; charset=utf-8",
+            ".webmanifest": "application/manifest+json; charset=utf-8",
+            ".txt": "text/plain; charset=utf-8",
+            ".ico": "image/x-icon",
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".webp": "image/webp",
+            ".woff2": "font/woff2",
         }.get(os.path.splitext(full)[1].lower(), "application/octet-stream")
         with open(full, "rb") as fh:
             body = fh.read()

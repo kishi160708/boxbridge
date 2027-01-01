@@ -7,6 +7,7 @@ let META = null;
 let timer = null;
 let CSRF = null;
 let AUTH = null;
+window.__bxNavSeq = 0;
 
 const locale = () => (BX.lang === 'zh' ? 'zh-CN' : BX.lang === 'en' ? 'en-US' : 'id-ID');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => (
@@ -66,6 +67,12 @@ function syncAccount() {
   }
   const loginLink = document.getElementById('login-link');
   if (loginLink) loginLink.hidden = authed;
+  const banner = document.getElementById('demo-banner');
+  if (banner) {
+    const show = authed && !!AUTH.demo_enabled;
+    banner.hidden = !show;
+    if (show) banner.innerHTML = `<span>${esc(t('demoBanner'))}</span> <a href="#/login">${esc(t('demoBannerLink'))}</a>`;
+  }
 }
 
 function renderLogin() {
@@ -90,7 +97,7 @@ function renderLogin() {
     </div>
     <div class="card login-card">
       <div class="eyebrow">Boxbridge</div>
-      <h1>${esc(t('navLogin'))}</h1>
+      <h2>${esc(t('navLogin'))}</h2>
       <p class="sub">${esc(t('loginPrompt'))}</p>
       ${demo ? `<div class="notice demo" role="status"><strong>${esc(t('loginDemoTitle'))}</strong><p>${esc(t('loginDemoText'))}</p><a class="btn sm" href="#/">${esc(t('loginDemoContinue'))}</a></div>` : ''}
       ${authed && !demo ? `<div class="notice" role="status"><strong>${esc(t('loginSignedIn'))}</strong><p>${esc(AUTH.actor || '')} · ${esc(AUTH.role || '')}</p><a class="btn sm ghost" href="#/">${esc(t('loginGoDashboard'))}</a></div>` : ''}
@@ -131,7 +138,11 @@ function renderLogin() {
 }
 
 function setNav(route) {
-  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.route === route));
+  document.querySelectorAll('#nav a').forEach(a => {
+    const active = a.dataset.route === route;
+    a.classList.toggle('active', active);
+    if (active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   document.getElementById('nav').style.display = (route === 'upload' || route === 'report' || route === 'review') ? 'none' : '';
 }
 
@@ -143,6 +154,8 @@ async function ensureMeta() {
 /* ---------------- Router ---------------- */
 async function router() {
   const hash = location.hash || '#/';
+  window.__bxNavSeq = (window.__bxNavSeq || 0) + 1;
+  const seq = window.__bxNavSeq;
   BX.chrome();
   try {
     if (window.BXPages && await window.BXPages.handlePublic(hash)) { syncAccount(); return; }
@@ -161,6 +174,7 @@ async function router() {
       return await viewReview(hash.slice('#/review/'.length));
     }
     const me = await refreshAuth();
+    if (seq !== window.__bxNavSeq) return;
     syncAccount();
     if (hash === '#/login') return renderLogin();
     if (!me || !me.authenticated) return renderLogin();
@@ -203,6 +217,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 /* ---------------- Dashboard ---------------- */
 async function viewDashboard() {
+  const seq = window.__bxNavSeq || 0;
   const [meta, { shipments }, analytics] = await Promise.all([ensureMeta(), api('/api/shipments'), api('/api/analytics')]);
   const fieldMetrics = (analytics && analytics.field_metrics) || [];
   const pctText = (v) => v == null ? '-' : `${(Number(v) * 100).toFixed(1)}%`;
@@ -222,6 +237,7 @@ async function viewDashboard() {
         </div>
       </td>
     </tr>`).join('');
+  if (seq !== (window.__bxNavSeq || 0)) return;
   $app.innerHTML = `
     <div class="row-between" style="margin-bottom:18px">
       <div>
@@ -268,11 +284,13 @@ async function viewDashboard() {
 
 /* ---------------- New shipment ---------------- */
 async function viewNew() {
+  const seq = window.__bxNavSeq || 0;
   const meta = await ensureMeta();
   const opts = meta.rules.map(r => {
     const ri = BX.ruleInfo(r);
     return `<option value="${r.hs_code}">${r.hs_code} — ${esc(ri.description)} (${esc(BX.categoryName(r.category))})</option>`;
   }).join('');
+  if (seq !== (window.__bxNavSeq || 0)) return;
   $app.innerHTML = `
     <a class="back" href="#/">${esc(t('backDashboard'))}</a>
     <div class="eyebrow">Pre-Check</div>
@@ -385,6 +403,7 @@ function bindUploads(root, urlForDoc, after) {
 }
 
 async function viewDetail(id) {
+  const seq = window.__bxNavSeq || 0;
   await ensureMeta();
   const d = await api(`/api/shipments/${id}`);
   try {
@@ -434,6 +453,7 @@ async function viewDetail(id) {
   };
   const interestOpts = ['lead', 'pilot', 'paid', 'loi', 'churn'].map(v =>
     `<option value="${v}" ${pilotValues.interest === v ? 'selected' : ''}>${esc(t('interest_' + v))}</option>`).join('');
+  if (seq !== (window.__bxNavSeq || 0)) return;
   $app.innerHTML = `
     <a class="back" href="#/">${esc(t('backDashboard'))}</a>
     <div class="row-between">
@@ -669,6 +689,7 @@ async function openPreview(shipmentId, docKey, page, bbox, field) {
 
 /* ---------------- Printable audit report (read-only share link) ---------------- */
 async function viewReport(token) {
+  const seq = window.__bxNavSeq || 0;
   await ensureMeta();
   const d = await api(`/api/report/${encodeURIComponent(token)}`);
   const audit = d.audit || { fields: {}, findings: [], summary: { parsed: 0, need_ocr: 0 } };
@@ -698,6 +719,7 @@ async function viewReport(token) {
       }))}</p>
       <p class="report-note">${esc(t('reportPilotNote'))}</p>
     </section>` : '';
+  if (seq !== (window.__bxNavSeq || 0)) return;
   $app.innerHTML = `
   <div class="report-toolbar no-print">
     ${AUTH && AUTH.authenticated ? `<a class="btn ghost" href="#/shipment/${d.id}">${esc(t('backToShipment'))}</a>` : ''}
@@ -744,6 +766,7 @@ async function viewReport(token) {
 
 /* ---------------- Broker / PPJK review (token-only, no upload) ---------------- */
 async function viewReview(token) {
+  const seq = window.__bxNavSeq || 0;
   await ensureMeta();
   const d = await api(`/api/review/${encodeURIComponent(token)}`);
   const audit = d.audit || { fields: {}, findings: [], summary: { parsed: 0, need_ocr: 0 } };
@@ -780,6 +803,7 @@ async function viewReview(token) {
     </form>`;
   }).join('') : `<div class="empty"><p>${esc(t('reviewNoFindings'))}</p></div>`;
 
+  if (seq !== (window.__bxNavSeq || 0)) return;
   $app.innerHTML = `
     <div class="upload-shell review-shell">
       <div class="eyebrow">${esc(t('reviewEyebrow'))}</div>
@@ -840,8 +864,10 @@ async function viewReview(token) {
 
 /* ---------------- Factory uploader (magic link) ---------------- */
 async function viewUpload(token) {
+  const seq = window.__bxNavSeq || 0;
   const d = await api(`/api/upload/${token}`);
   const done = d.docs.filter(x => x.received).length;
+  if (seq !== (window.__bxNavSeq || 0)) return;
   $app.innerHTML = `
     <div class="upload-shell">
       <div class="eyebrow">${esc(t('uploadEyebrow'))}</div>

@@ -33,6 +33,30 @@ def main():
         assert st == 200 and "BXPages" in js and "handlePublic" in js
         st, css, _ = c.req("GET", "/style.css")
         assert st == 200 and ".site-footer" in css
+        st, fav, hdr = c.req("GET", "/favicon.svg")
+        assert (
+            st == 200
+            and "svg" in fav
+            and "image/svg+xml" in (hdr.get("Content-Type") or "")
+        )
+        st, favico, hdr = c.req("GET", "/favicon.ico")
+        assert st == 200 and "image/svg+xml" in (hdr.get("Content-Type") or "")
+        st, robots, hdr = c.req("GET", "/robots.txt")
+        assert (
+            st == 200
+            and "Disallow: /api/" in robots
+            and "text/plain" in (hdr.get("Content-Type") or "")
+        )
+        st, leaf, _ = c.req("GET", "/vendor/leaflet.js")
+        assert st == 200 and "Leaflet" in leaf
+        st, leafcss, _ = c.req("GET", "/vendor/leaflet.css")
+        assert st == 200 and ".leaflet-container" in leafcss
+        st, missed, _ = c.req("GET", "/missing-asset.js")
+        assert st == 404, st
+        st, idx, hdr = c.req("GET", "/")
+        csp = hdr.get("Content-Security-Policy") or ""
+        assert "tile.openstreetmap.org" in csp and "frame-ancestors 'none'" in csp, csp
+        assert "Permissions-Policy" in hdr, dict(hdr)
 
         # Profile defaults + update + validation + audit
         st, prof, _ = c.req("GET", "/api/profile")
@@ -137,7 +161,7 @@ def main():
         )
         assert st == 201, (st, evt)
         st, trk, _ = c.req(
-            "GET", "/api/track?ref=" + urllib.parse.quote(track_ship["ref"])
+            "GET", "/api/track?ref=" + urllib.parse.quote(track_ship["ref"].lower())
         )
         assert st == 200 and trk["ref"] == track_ship["ref"], (st, trk)
         assert abs(trk["origin_coords"]["lat"] - 22.54) < 0.01, trk
@@ -146,12 +170,17 @@ def main():
         assert (
             len(trk["tracking_events"]) == 1
             and trk["tracking_events"][0]["provider"] == "demo-carrier"
+            and trk["tracking_events"][0]["location"] == "Surabaya"
+            and "payload_json" not in trk["tracking_events"][0]
         ), trk
         assert "buyer" not in trk and "token" not in trk, trk
 
         # Expanded rules catalog + battery conditional requirement
         st, meta, _ = c.req("GET", "/api/meta")
         assert st == 200 and len(meta["rules"]) == 24, len(meta["rules"])
+        assert len(meta.get("conditional_rules") or []) == 4, meta.get(
+            "conditional_rules"
+        )
         rule_phone = [r for r in meta["rules"] if r["hs_code"] == "8517.12.00"][0]
         assert "SDPPI" in rule_phone["permits"] and rule_phone["docs"], rule_phone
         bat = create(

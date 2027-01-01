@@ -1,6 +1,8 @@
 /* Boxbridge trilingual layer: bahasa Indonesia (default), English, 简体中文. */
 (function () {
   const ID = {
+    skipToContent: 'Lewati ke konten', demoBanner: 'Mode demo publik: data demo dapat direset dan tidak untuk data rahasia.', demoBannerLink: 'Info login',
+
     navTrack: 'Lacak Paket', navRules: 'Aturan', navLogin: 'Masuk',
     loginHeroEyebrow: 'Pre-shipment compliance', loginTitle: 'Masuk ke Boxbridge',
     loginLead: 'Masuk dengan token peran yang diberikan administrator untuk mengelola shipment, dokumen, dan kepatuhan impor.',
@@ -129,6 +131,8 @@
 };
 
   const EN = {
+    skipToContent: 'Skip to content', demoBanner: 'Public demo mode: demo data may reset and must not contain confidential data.', demoBannerLink: 'Login info',
+
     navTrack: 'Track Package', navRules: 'Rules', navLogin: 'Sign in',
     loginHeroEyebrow: 'Pre-shipment compliance', loginTitle: 'Sign in to Boxbridge',
     loginLead: 'Sign in with the role token issued by your administrator to manage shipments, documents, and import compliance.',
@@ -257,23 +261,25 @@
 };
 
   const ZH = {
-    navTrack: '????', navRules: '??', navLogin: '??',
-    loginHeroEyebrow: '?????', loginTitle: '?? Boxbridge',
-    loginLead: '????????????????????????????',
-    loginFeature1: '??? HS ????????',
-    loginFeature2: '?????? + ????',
-    loginFeature3: '??????????????????',
-    loginFeature4: '???????????????',
-    loginDemoTitle: '?????????', loginDemoText: '??????????????????? system_admin ??????????????',
-    loginDemoContinue: '?????????', loginSignedIn: '????',
-    loginGoDashboard: '?????', loginSwitchHint: '??????????????BOXBRIDGE_ROLE_TOKENS??',
-    loginShow: '????', loginHide: '????',
+    skipToContent: '跳到内容', demoBanner: '公共演示模式：演示数据可能重置，请勿填入机密数据。', demoBannerLink: '登录说明',
 
-    navPartners: '????', navNotifications: '??', navHelp: '??',
-    logoutBtn: '????', footerRights: '?????????',
-    footerAbout: '??', footerHelp: '??', footerPrivacy: '??', footerTerms: '??', footerContact: '??',
-    loggedOut: '?????', publicLogin: '?????', backHome: '????',
-    roleLabel: '??', orgLabel: '??', profileSaved: '???????',
+    navTrack: '货运追踪', navRules: '规则', navLogin: '登录',
+    loginHeroEyebrow: '发货前合规', loginTitle: '登录 Boxbridge',
+    loginLead: '使用管理员分配的角色令牌登录，管理货运、单证和进口合规。',
+    loginFeature1: '发货前 HS 编码与许可证预检',
+    loginFeature2: '自动单证审计 + 报关审核',
+    loginFeature3: '面向团队和合作伙伴的实时货运追踪地图',
+    loginFeature4: '审计轨迹、细粒度角色与加密数据',
+    loginDemoTitle: '公共演示模式已开启', loginDemoText: '本站运行在演示模式，无需令牌即可自动以 system_admin 登录；演示数据可能随时重置。',
+    loginDemoContinue: '继续进入演示仪表盘', loginSignedIn: '您已登录',
+    loginGoDashboard: '打开仪表盘', loginSwitchHint: '角色令牌由服务器管理员配置（BOXBRIDGE_ROLE_TOKENS）。',
+    loginShow: '显示令牌', loginHide: '隐藏令牌',
+
+    navPartners: '合作伙伴', navNotifications: '通知', navHelp: '帮助',
+    logoutBtn: '退出登录', footerRights: '发货前合规追踪工具',
+    footerAbout: '关于', footerHelp: '帮助', footerPrivacy: '隐私', footerTerms: '条款', footerContact: '联系',
+    loggedOut: '已退出登录', publicLogin: '登录仪表盘', backHome: '返回首页',
+    roleLabel: '角色', orgLabel: '组织', profileSaved: '个人资料已保存',
 
     tagline: '出货前合规 · 中国—印尼走廊',
     navDashboard: '看板', navNew: '新建货运',
@@ -375,13 +381,13 @@
     levelError: '错误', levelWarn: '警告', levelInfo: '提示',
     invalidResponse: '响应无效',
     notFound: '未找到',
-    loginPrompt: '???????', tokenLabel: '????',
-    trackingTitle: '????', trackingEmpty: '?????????', trackingUnverified: '???',
-    classTitle: 'HS ?????', classEmpty: '???????', gateBlockers: '?????',
-    commentsTitle: '?????', commentLoading: '??????...', commentEmpty: '?????',
-    commentAdd: '????', commentSend: '??', commentSaved: '?????', commentDeleted: '?????',
-    previewTitle: '????', previewBbox: '????', previewClose: '??', previewUnsupported: '????? PDF/??',
-    fieldAccuracyTitle: '?????????', fieldAccuracyDesc: '1 - ????????? ground truth', faDoc: '??', faField: '??', faCount: '???', faOverrides: '??', faOverrideRate: '?? %', faConfidence: '?????', faLowConf: '??? %', faEmpty: '?????????', faAccuracyProxy: '???????',
+    loginPrompt: '请输入访问令牌', tokenLabel: '访问令牌',
+    trackingTitle: '追踪', trackingEmpty: '暂无外部追踪事件。', trackingUnverified: '未验证',
+    classTitle: 'HS 分类与闸门', classEmpty: '暂无分类历史。', gateBlockers: '闸门阻塞项',
+    commentsTitle: '协作与评论', commentLoading: '正在加载评论...', commentEmpty: '暂无评论。',
+    commentAdd: '添加评论', commentSend: '发送', commentSaved: '评论已保存', commentDeleted: '（已删除）',
+    previewTitle: '单证预览', previewBbox: '查看框选', previewClose: '关闭', previewUnsupported: '预览仅支持 PDF/图片',
+    fieldAccuracyTitle: '字段准确率（代理）', fieldAccuracyDesc: '1 - 每个字段的人工覆盖比例；并非真实基准', faDoc: '单证', faField: '字段', faCount: '已提取', faOverrides: '覆盖', faOverrideRate: '覆盖 %', faConfidence: '平均置信度', faLowConf: '低置信度 %', faEmpty: '暂无可计算的字段数据', faAccuracyProxy: '准确率（代理）',
 };
 
   const DICTS = { id: ID, en: EN, zh: ZH };

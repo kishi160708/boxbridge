@@ -105,6 +105,14 @@ def test_dev_flow():
             # Halaman publik, profil, partner, pencarian, notifikasi, 404
             page.goto(base + "/#/about", wait_until="networkidle")
             page.wait_for_selector(".public-page h1")
+            page.click('#lang-switch button[data-lang="zh"]')
+            page.wait_for_function(
+                "document.querySelector('#nav a[data-route=track]').textContent === '货运追踪'"
+            )
+            page.click('#lang-switch button[data-lang="id"]')
+            page.wait_for_function(
+                "document.querySelector('#nav a[data-route=track]').textContent === 'Lacak Paket'"
+            )
             page.goto(base + "/#/help", wait_until="networkidle")
             page.wait_for_selector(".public-page h1")
             page.goto(base + "/#/profile", wait_until="networkidle")
@@ -153,6 +161,8 @@ def test_dev_flow():
             page.goto(base + "/#/track?ref=" + ref, wait_until="networkidle")
             page.wait_for_selector("#track-map .track-svg")
             assert page.locator("#track-live-map").count() == 1
+            page.click("#track-live-map")
+            page.wait_for_selector("#track-map.leaflet-container", timeout=10000)
             page.goto(base + "/#/rules", wait_until="networkidle")
             page.wait_for_selector("#rules-search")
             assert page.locator("[data-rule-row]").count() == 24

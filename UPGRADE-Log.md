@@ -20,3 +20,10 @@ Log append-only ronde upgrade-loop. Format: `[ronde N] prioritas | item | file:b
 - login page: app/static/app.js renderLogin + /api/auth/me env/demo_enabled + CSS; E2E PROD LOGIN OK.
 - tracker: app/server.py /api/track + _tracking_route + seed demo tracking events; app/static/pages.js viewTrack/fallbackMapSvg/live map; test_website + E2E DEV OK.
 - rules: HS_RULES 12 -> 24 + SDPPI + conditional v2 (insurance CIF/CIP, un383 battery); test_rules RULES TESTS OK, test_smoke SMOKE OK.
+
+## [ronde 5] 2027-01-01 | audit kualitas web: CSP peta, aset hilang, a11y, race navigasi, encoding
+- CSP + vendor Leaflet lokal + tile OSM allowlist; test_website + E2E live-map OK.
+- static 404 aset hilang + favicon/robots/meta + HSTS/Permissions-Policy; test_website OK.
+- nav sequence guard mencegah view async menimpa halaman baru; E2E DEV OK.
+- /api/track sanitasi event + case-insensitive; test_website OK.
+- fix encoding Mandarin di i18n.js/pages.js + E2E cek bahasa zh.

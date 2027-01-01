@@ -116,3 +116,13 @@ Status jujur: **DONE** = diimplementasi + diuji; **PARTIAL** = sebagian + disebu
 - Map tracker publik `#/track`: cari berdasarkan nomor ref, endpoint publik `GET /api/track?ref=` (hanya ref, rute, stage, event; tanpa buyer/supplier/token/PII), peta rute SVG inline (fallback offline) + tombol peta interaktif OpenStreetMap/Leaflet yang dimuat on-demand, timeline tracking event atau fallback tahap shipment. Tombol "Lacak Paket" ditambahkan di detail shipment; seed demo punya tracking event contoh.
 - Aturan HS diperluas dari 12 -> 24 kode (tekstil, mainan, elektronik/SDPPI, plastik, keramik, kopi/teh/minuman, beras) + permit `SDPPI`; requirement kondisional v2: asuransi kargo untuk CIF/CIP dan UN38.3/MSDS untuk baterai lithium. Halaman `#/rules` menampilkan katalog aturan, izin, dokumen wajib, catatan, status verifikasi, bisa difilter.
 - Demo seed s1 (CIF) kini mengunggah dokumen kondisional asuransi; `test_smoke` parsed 8. Bukti: `test_website.py` WEBSITE TESTS OK, `test_rules.py` RULES TESTS OK, `test_smoke.py` PASS, `test_e2e.py` E2E DEV/a11y + PROD LOGIN OK, seluruh suite lain PASS.
+
+
+## Ronde 5 — Audit kualitas web & perbaikan temuan (2027-01-01)
+
+- CSP sebelumnya memblokir peta interaktif (Leaflet CDN + tile OSM). Leaflet 1.9.4 sekarang di-vendor di `app/static/vendor/`, CSP diperluas hanya untuk tile OpenStreetMap, ditambah `base-uri`, `form-action`, `Permissions-Policy`, dan HSTS saat HTTPS. E2E mengklik muat peta dan memverifikasi `.leaflet-container`.
+- Aset publik: `favicon.svg` (plus fallback `/favicon.ico`), `robots.txt`, meta description/OG/theme-color; static server mengembalikan 404 untuk aset berekstensi yang hilang (sebelumnya `/favicon.ico` dan file hilang dibalas 200 HTML). Tipe konten `.txt/.json/.webmanifest/.png/.jpg/.webp/.woff2` ditambahkan.
+- UI/a11y: skip link, `aria-current` pada nav aktif, demo banner di dalam aplikasi, heading login tidak lagi ganda (h1+h1), perbaikan encoding karakter Mandarin yang sebelumnya rusak menjadi `?` pada UI tambahan.
+- Race navigasi: router memakai sequence token; view async lama tidak lagi menimpa halaman baru setelah navigasi cepat (dibuktikan E2E detail -> halaman publik).
+- Privasi tracker: `/api/track` sekarang case-insensitive dan tidak lagi mengembalikan `payload_json` mentah; hanya `location/port` yang sudah disanitasi.
+- Katalog aturan menampilkan 4 aturan kondisional otomatis. Semua test PASS (smoke/rules/security/features/contract/restore/load/website/simulation/e2e) + node check + py_compile.

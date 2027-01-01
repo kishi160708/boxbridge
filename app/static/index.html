@@ -4,9 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Boxbridge — Pre-Shipment Compliance &amp; Live Tracker</title>
+  <meta name="description" content="Boxbridge membantu importir dan broker memeriksa kepatuhan dokumen serta izin impor barang teregulasi dari Tiongkok ke Indonesia sebelum kargo berangkat." />
+  <meta name="theme-color" content="#0a0e0d" />
+  <meta property="og:title" content="Boxbridge — Pre-Shipment Compliance &amp; Live Tracker" />
+  <meta property="og:description" content="Pre-check HS code, izin impor, audit dokumen, dan pelacakan paket untuk koridor Tiongkok–Indonesia." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
+  <a class="skip-link" href="#app" data-i18n="skipToContent">Lewati ke konten</a>
   <header class="topbar">
     <a class="brand" href="#/">
       <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
@@ -40,7 +47,8 @@
     </div>
     <a id="login-link" class="nav-login" href="#/login" data-i18n="navLogin">Masuk</a>
   </header>
-  <main id="app" class="wrap"></main>
+  <div id="demo-banner" class="demo-banner" hidden></div>
+  <main id="app" class="wrap" tabindex="-1"></main>
   <footer class="site-footer">
     <div class="site-footer-inner">
       <span class="muted small">© 2026 Boxbridge · <span data-i18n="footerRights">Pre-shipment compliance tracker</span></span>

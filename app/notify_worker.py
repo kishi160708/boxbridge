@@ -10,7 +10,7 @@ Usage:
 import argparse
 import json
 import os
-import random
+import secrets
 import smtplib
 import ssl
 import sys
@@ -119,7 +119,7 @@ def send_whatsapp(n):
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - URL https Graph API konstan
         raw = resp.read().decode("utf-8", "replace")
     try:
         parsed = json.loads(raw)
@@ -246,7 +246,7 @@ def main(argv=None):
                     dead += 1
                 else:
                     delay = min(3600, 30 * (2 ** (attempts - 1)))
-                    delay += random.randint(0, max(1, delay // 5))
+                    delay += secrets.randbelow(max(1, delay // 5) + 1)
                     nxt = now_iso(datetime.now(timezone.utc) + timedelta(seconds=delay))
                     conn.execute(
                         "UPDATE notifications SET status='failed', attempts=?, error=?, next_attempt_at=?, locked_until='', worker_id=? WHERE id=?",

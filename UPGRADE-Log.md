@@ -35,3 +35,9 @@ Log append-only ronde upgrade-loop. Format: `[ronde N] prioritas | item | file:b
 - app/static/{about,help,privacy,terms,contact,sitemap}.html + robots.txt Sitemap.
 - test_demo.py + CI test_demo + node check; E2E test_demo_flow.
 - Bukti: DEMO TESTS OK; WEBSITE TESTS OK; E2E DEV/a11y OK + E2E PROD LOGIN OK + E2E DEMO FLOW OK; smoke/rules/security/features/contract/restore/load/simulation PASS; py_compile OK.
+
+## 2027-01-02 — Deep audit response
+
+- P0: lease/role demo least-privilege, isolasi tenant, session versioning, TOTP terenkripsi + recovery/replay, webhook HMAC+nonce+allowlist, token tracking publik opaque, outbox demo redacted, regulatory global hanya platform_admin, jobs scoped, test multi-tenant.
+- P1 sebagian: readyz detail, evidence pack ZIP, registry izin + expiry, classification relabel, worker lease/backoff/dead_letter/in-process, Graph version.
+- CI: bandit report artifact, pip-audit requirements.lock, Trivy exit-code 1 + artifact.

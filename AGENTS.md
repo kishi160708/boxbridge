@@ -29,3 +29,4 @@ Stack: Python stdlib + SQLite + static SPA (no framework, no new dependencies un
 - Don't commit secrets, uploads, or local DB files.
 
 - Simulation: `python -X utf8 app/simulate_hangzhou.py --reset --serve --port 8791` (data fiktif Hangzhou, `sim/` ignored); guide `docs/plan/simulation-hangzhou.md`; test `python -X utf8 app/test_simulation.py`
+- `python -X utf8 app/test_audit.py` → `AUDIT TESTS OK` (negative multi-tenant + audit regressions)

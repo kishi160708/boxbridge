@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
 """Worker notifikasi Boxbridge: outbox JSONL (default), SMTP email, atau WhatsApp Cloud API.
 
+Status: pending -> processing (lease) -> sent | failed (backoff) | dead_letter.
+Dedup under concurrent workers via BEGIN IMMEDIATE claim + locked_until.
 Usage:
   python -X utf8 app/notify_worker.py --outbox notifications.outbox.jsonl [--db path] [--limit 50]
-  BOXBRIDGE_NOTIFY_CHANNEL=email python -X utf8 app/notify_worker.py
-  BOXBRIDGE_NOTIFY_CHANNEL=whatsapp python -X utf8 app/notify_worker.py
-
-Channel `auto` memilih email/WhatsApp bila kredensial tersedia, jika tidak jatuh ke outbox.
-Status di DB: pending -> sent (atau failed bila pengiriman gagal). Tidak ada token/dokumen sensitif di payload.
 """
 
 import argparse
 import json
 import os
+import random
 import smtplib
 import ssl
 import sys
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -26,14 +24,15 @@ if BASE not in sys.path:
 import server  # noqa: E402
 
 
-def now_iso():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def now_iso(dt=None):
+    return (dt or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def send_outbox(payload, args):
     os.makedirs(os.path.dirname(os.path.abspath(args.outbox)), exist_ok=True)
     with open(args.outbox, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    return ""
 
 
 def send_email(n):
@@ -57,14 +56,15 @@ def send_email(n):
         with smtplib.SMTP_SSL(host, port, timeout=15, context=ctx) as smtp:
             if user:
                 smtp.login(user, password)
-            smtp.send_message(msg)
+            res = smtp.send_message(msg)
     else:
         with smtplib.SMTP(host, port, timeout=15) as smtp:
             if os.environ.get("BOXBRIDGE_SMTP_TLS", "1") == "1":
                 smtp.starttls(context=ctx)
             if user:
                 smtp.login(user, password)
-            smtp.send_message(msg)
+            res = smtp.send_message(msg)
+    return json.dumps(res, default=str) if res else "{}"
 
 
 def send_whatsapp(n):
@@ -77,16 +77,41 @@ def send_whatsapp(n):
         )
     if not recipient:
         raise RuntimeError("Recipient WhatsApp kosong")
-    body = json.dumps(
-        {
+    if os.environ.get("BOXBRIDGE_WHATSAPP_OPT_IN", "1") != "1":
+        raise RuntimeError("Recipient belum opt-in WhatsApp")
+    version = os.environ.get("BOXBRIDGE_META_GRAPH_VERSION", "v21.0").strip() or "v21.0"
+    template = os.environ.get("BOXBRIDGE_WHATSAPP_TEMPLATE", "").strip()
+    if template:
+        body_obj = {
+            "messaging_product": "whatsapp",
+            "to": recipient,
+            "type": "template",
+            "template": {
+                "name": template,
+                "language": {
+                    "code": os.environ.get("BOXBRIDGE_WHATSAPP_TEMPLATE_LANG", "id")
+                },
+                "components": [
+                    {
+                        "type": "body",
+                        "parameters": [
+                            {"type": "text", "text": (n["subject"] or "")[:200]},
+                            {"type": "text", "text": (n["body"] or "")[:500]},
+                        ],
+                    }
+                ],
+            },
+        }
+    else:
+        body_obj = {
             "messaging_product": "whatsapp",
             "to": recipient,
             "type": "text",
             "text": {"body": f"{n['subject']}\n{n['body']}"},
         }
-    ).encode("utf-8")
+    body = json.dumps(body_obj).encode("utf-8")
     req = urllib.request.Request(
-        f"https://graph.facebook.com/v20.0/{phone_id}/messages",
+        f"https://graph.facebook.com/{version}/{phone_id}/messages",
         data=body,
         headers={
             "Authorization": f"Bearer {token}",
@@ -95,7 +120,13 @@ def send_whatsapp(n):
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=15) as resp:
-        resp.read()
+        raw = resp.read().decode("utf-8", "replace")
+    try:
+        parsed = json.loads(raw)
+        msg_id = ((parsed.get("messages") or [{}])[0] or {}).get("id", "")
+    except ValueError:
+        msg_id = ""
+    return json.dumps({"message_id": msg_id, "response": raw[:800]})
 
 
 def choose_channel(n, requested):
@@ -113,14 +144,14 @@ def choose_channel(n, requested):
 def deliver(n, payload, args):
     channel = choose_channel(n, args.channel)
     if channel == "outbox":
-        send_outbox(payload, args)
+        raw = send_outbox(payload, args)
     elif channel == "email":
-        send_email(n)
+        raw = send_email(n)
     elif channel == "whatsapp":
-        send_whatsapp(n)
+        raw = send_whatsapp(n)
     else:
         raise RuntimeError(f"Channel tidak dikenal: {channel}")
-    return channel
+    return channel, raw or ""
 
 
 def main(argv=None):
@@ -140,16 +171,35 @@ def main(argv=None):
         "--channel", default=os.environ.get("BOXBRIDGE_NOTIFY_CHANNEL", "outbox")
     )
     ap.add_argument("--limit", type=int, default=50)
+    ap.add_argument(
+        "--max-attempts",
+        type=int,
+        default=int(os.environ.get("BOXBRIDGE_NOTIFY_MAX_ATTEMPTS", "5")),
+    )
+    ap.add_argument("--worker-id", default=f"worker-{os.getpid()}")
     args = ap.parse_args(argv)
     server.DB_PATH = args.db
     server.init_db()
     conn = server.db()
+    sent = failed = dead = 0
     try:
+        lease_until = now_iso(datetime.now(timezone.utc) + timedelta(seconds=60))
+        now = now_iso()
+        conn.execute("BEGIN IMMEDIATE")
         rows = conn.execute(
-            "SELECT id, shipment_id FROM notifications WHERE status='pending' ORDER BY id LIMIT ?",
-            (args.limit,),
+            "SELECT id, shipment_id FROM notifications "
+            "WHERE (status='pending' OR (status='failed' AND attempts<?)) "
+            "AND (next_attempt_at='' OR next_attempt_at<=?) "
+            "AND (locked_until='' OR locked_until<?) "
+            "ORDER BY id LIMIT ?",
+            (args.max_attempts, now, now, args.limit),
         ).fetchall()
-        sent, failed = 0, 0
+        for row in rows:
+            conn.execute(
+                "UPDATE notifications SET status='processing', worker_id=?, locked_until=? WHERE id=?",
+                (args.worker_id, lease_until, row["id"]),
+            )
+        conn.commit()
         for row in rows:
             s = conn.execute(
                 "SELECT ref FROM shipments WHERE id=?", (row["shipment_id"],)
@@ -167,22 +217,46 @@ def main(argv=None):
                 "created_at": n["created_at"],
             }
             try:
-                channel = deliver(n, payload, args)
+                channel, raw = deliver(n, payload, args)
+                msg_id = ""
+                try:
+                    p = json.loads(raw)
+                    msg_id = p.get("message_id") or ""
+                except (ValueError, AttributeError):
+                    pass
                 conn.execute(
-                    "UPDATE notifications SET status='sent', attempts=attempts+1, sent_at=?, error=? WHERE id=?",
-                    (now_iso(), f"channel={channel}", row["id"]),
+                    "UPDATE notifications SET status='sent', attempts=attempts+1, sent_at=?, error=?, provider_message_id=?, provider_status='accepted', last_response=?, locked_until='', worker_id=? WHERE id=?",
+                    (
+                        now_iso(),
+                        f"channel={channel}",
+                        msg_id,
+                        raw[:500],
+                        args.worker_id,
+                        row["id"],
+                    ),
                 )
                 sent += 1
             except Exception as exc:
-                conn.execute(
-                    "UPDATE notifications SET status='failed', attempts=attempts+1, error=? WHERE id=?",
-                    (str(exc)[:200], row["id"]),
-                )
-                failed += 1
-        conn.commit()
+                attempts = int(n["attempts"] or 0) + 1
+                if attempts >= args.max_attempts:
+                    conn.execute(
+                        "UPDATE notifications SET status='dead_letter', attempts=?, error=?, last_response=?, locked_until='', worker_id=? WHERE id=?",
+                        (attempts, str(exc)[:500], "", args.worker_id, row["id"]),
+                    )
+                    dead += 1
+                else:
+                    delay = min(3600, 30 * (2 ** (attempts - 1)))
+                    delay += random.randint(0, max(1, delay // 5))
+                    nxt = now_iso(datetime.now(timezone.utc) + timedelta(seconds=delay))
+                    conn.execute(
+                        "UPDATE notifications SET status='failed', attempts=?, error=?, next_attempt_at=?, locked_until='', worker_id=? WHERE id=?",
+                        (attempts, str(exc)[:500], nxt, args.worker_id, row["id"]),
+                    )
+                    failed += 1
+            conn.commit()
     finally:
         conn.close()
-    print(f"NOTIFY OK sent={sent} failed={failed}")
+    print(f"NOTIFY OK sent={sent} failed={failed} dead={dead}")
     return 0
 
 

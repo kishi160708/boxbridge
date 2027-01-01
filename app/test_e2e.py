@@ -155,10 +155,14 @@ def test_dev_flow():
             page.wait_for_selector("#track-form")
             page.wait_for_selector(".track-empty")
             check_no_unlabeled_controls(page, "#track-form input")
-            ref = page.evaluate(
-                "fetch('/api/shipments').then(r => r.json()).then(d => d.shipments[0].ref)"
+            tid = page.evaluate(
+                "fetch('/api/shipments').then(r => r.json()).then(d => d.shipments[0].id)"
             )
-            page.goto(base + "/#/track?ref=" + ref, wait_until="networkidle")
+            tok = page.evaluate(
+                "id => fetch('/api/shipments/' + id + '/tracking-token', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'}).then(r => r.json()).then(x => x.token)",
+                tid,
+            )
+            page.goto(base + "/#/track?token=" + tok, wait_until="networkidle")
             page.wait_for_selector("#track-map .track-svg")
             assert page.locator("#track-live-map").count() == 1
             page.click("#track-live-map")
@@ -241,7 +245,14 @@ def test_demo_flow():
 
     tmp = tempfile.mkdtemp(prefix="boxbridge_e2e_demo_")
     port = free_port()
-    env = dev_env(tmp, port, BOXBRIDGE_DEMO="1", BOXBRIDGE_SEED_DEMO="1")
+    env = dev_env(
+        tmp,
+        port,
+        BOXBRIDGE_DEMO="1",
+        BOXBRIDGE_SEED_DEMO="1",
+        BOXBRIDGE_ROLE_TOKENS=json.dumps({"system_admin": "adm-e2e-token"}),
+        BOXBRIDGE_ROLE_ORGS=json.dumps({"system_admin": "demo"}),
+    )
     proc = start_server(env, port)
     try:
         with sync_playwright() as p:
@@ -259,6 +270,9 @@ def test_demo_flow():
             page.click('[data-sim="advance"]')
             page.wait_for_selector("#sim-result:not(:empty)", timeout=10000)
             assert "stage" in page.locator("#sim-result").inner_text().lower()
+            page.evaluate(
+                "fetch('/api/auth/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({token:'adm-e2e-token'})}).then(r => r.json())"
+            )
             page.goto(base + "/#/team", wait_until="networkidle")
             page.wait_for_selector("#user-form")
             check_no_unlabeled_controls(

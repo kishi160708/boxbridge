@@ -348,6 +348,7 @@ def seed(db_path, upload_dir, manifest_path):
                     "origin": "Ningbo, CN",
                     "destination": "Tanjung Priok, ID",
                     "data_origin": "demo",
+                    "org_id": "demo",
                     "pilot_id": sc["pilot_id"],
                 },
                 actor="simulation",

@@ -360,7 +360,7 @@
   function trackRef(hash) {
     const i = (hash || '').indexOf('?');
     if (i < 0) return '';
-    return (new URLSearchParams(hash.slice(i + 1)).get('ref') || '').trim();
+    return (new URLSearchParams(hash.slice(i + 1)).get('token') || '').trim();
   }
 
   function mapProject(lat, lon) {
@@ -529,7 +529,7 @@
     let data = null;
     let err = '';
     if (ref) {
-      try { data = await api('/api/track?ref=' + encodeURIComponent(ref)); }
+      try { data = await api('/api/track?token=' + encodeURIComponent(ref)); }
       catch (ex) { err = (window.BX && window.BX.msg) ? window.BX.msg(ex.message) : ex.message; }
     }
     if (seq !== (window.__bxNavSeq || 0)) return false;
@@ -543,7 +543,7 @@
           </div>
           <form id="track-form" class="track-search" role="search">
             <label class="sr-only" for="track-ref">${e(u.trackLabel)}</label>
-            <input id="track-ref" name="ref" placeholder="${e(u.trackPlaceholder)}" value="${e(ref)}" maxlength="60" autocomplete="off" />
+            <input id="track-ref" name="token" placeholder="${e(u.trackPlaceholder)}" value="${e(ref)}" maxlength="120" autocomplete="off" />
             <button class="btn" type="submit">${e(u.trackBtn)}</button>
           </form>
         </div>
@@ -555,7 +555,7 @@
     if (form) form.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const val = (document.getElementById('track-ref').value || '').trim();
-      location.hash = '#/track' + (val ? '?ref=' + encodeURIComponent(val) : '');
+      location.hash = '#/track' + (val ? '?token=' + encodeURIComponent(val) : '');
     });
     const live = document.getElementById('track-live-map');
     if (live && data) live.addEventListener('click', () => activateLiveMap(data));
@@ -641,9 +641,9 @@
   const PAGES_UI = {
     id: {
       ctaLogin: 'Masuk ke Dashboard', ctaAbout: 'Tentang Boxbridge',
-      trackEyebrow: 'Pelacakan Publik', trackTitle: 'Lacak Paket', trackSub: 'Masukkan nomor referensi shipment untuk melihat posisi rute, status clearance, dan riwayat perjalanan paket.',
-      trackLabel: 'Nomor referensi', trackPlaceholder: 'Contoh: BX-12345-ID', trackBtn: 'Lacak', trackEmptyTitle: 'Mulai lacak paket',
-      trackEmpty: 'Nomor referensi bisa ditemukan di dashboard shipment, laporan, atau tautan dari supplier.', trackExample: 'Format umum: BX-12345-ID',
+      trackEyebrow: 'Pelacakan Publik', trackTitle: 'Lacak Paket', trackSub: 'Masukkan token tracking shipment untuk melihat rute skematis, status clearance, dan riwayat perjalanan paket.',
+      trackLabel: 'Token tracking', trackPlaceholder: 'Tempel token tracking (trk_...)', trackBtn: 'Lacak', trackEmptyTitle: 'Mulai lacak paket',
+      trackEmpty: 'Token tracking dibuat dari halaman detail shipment (tombol Lacak) atau tautan dari supplier. Token bisa dicabut dan kedaluwarsa.', trackExample: 'Rute bersifat skematis per tahap, bukan GPS real-time.',
       trackNotFound: 'Data tidak ditemukan', trackRoute: 'Peta Rute', trackOrigin: 'Asal', trackDestination: 'Tujuan', trackProgress: 'Progres perjalanan',
       trackSummary: 'Ringkasan Paket', trackRef: 'Nomor referensi', trackUpdated: 'Terakhir diperbarui', trackEvents: 'Riwayat perjalanan',
       trackVerified: 'Terverifikasi', trackUnverified: 'Belum diverifikasi', trackLiveMap: 'Muat peta interaktif (OpenStreetMap)',
@@ -668,9 +668,9 @@
     },
     en: {
       ctaLogin: 'Sign in to Dashboard', ctaAbout: 'About Boxbridge',
-      trackEyebrow: 'Public Tracking', trackTitle: 'Track Package', trackSub: 'Enter a shipment reference number to see route position, clearance status, and journey history.',
-      trackLabel: 'Reference number', trackPlaceholder: 'e.g. BX-12345-ID', trackBtn: 'Track', trackEmptyTitle: 'Start tracking a package',
-      trackEmpty: 'Reference numbers appear on the shipment dashboard, report, or supplier link.', trackExample: 'Typical format: BX-12345-ID',
+      trackEyebrow: 'Public Tracking', trackTitle: 'Track Package', trackSub: 'Enter a shipment tracking token to see the schematic route, clearance status, and journey history.',
+      trackLabel: 'Tracking token', trackPlaceholder: 'Paste tracking token (trk_...)', trackBtn: 'Track', trackEmptyTitle: 'Start tracking a package',
+      trackEmpty: 'Tracking tokens are issued from the shipment detail page (Track button) or a supplier link. Tokens can be revoked and expire.', trackExample: 'Route is schematic by stage, not real-time GPS.',
       trackNotFound: 'No data found', trackRoute: 'Route Map', trackOrigin: 'Origin', trackDestination: 'Destination', trackProgress: 'Journey progress',
       trackSummary: 'Package Summary', trackRef: 'Reference number', trackUpdated: 'Last updated', trackEvents: 'Journey history',
       trackVerified: 'Verified', trackUnverified: 'Unverified', trackLiveMap: 'Load interactive map (OpenStreetMap)',

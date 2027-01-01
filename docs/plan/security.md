@@ -118,3 +118,15 @@ BB-020/021, E2E/a11y, load test, modul frontend, fitur kolaborasi, dan BB-054..0
   menjalankan seluruh test, bandit, pip-audit, docker build + trivy scan; staging service di `render.yaml`.
 - Sisa eksternal jujur: BB-054..BB-060 butuh data/pilot/partner nyata (lihat `external-evidence-tracker.md`); Docker/Render belum
   dijalankan nyata di environment authoring; pengiriman notifikasi memakai outbox file (belum provider email/WA).
+
+## Ronde 12 — Deep Audit 2027-01-02 (DA-001..DA-043)
+
+- Peran demo least-privilege (`demo_viewer`, `demo_operator`) org `demo`; auto-login demo non-prod hanya role demo. Token role terikat org via `BOXBRIDGE_ROLE_ORGS`; `X-Org-Id`/body `org_id` diabaikan.
+- Sesi memuat `uid`/`sver`/`sid`/`iat`; rotasi token, aktif/nonaktif, ganti role, dan 2FA menaikkan `session_version` (cookie lama 401). Cookie invalid tidak jatuh ke fallback dev/demo.
+- 2FA: secret TOTP terenkripsi field (`enc1:`), enrollment pending + konfirmasi wajib, secret hanya tampil sekali, recovery code hash-only sekali pakai, replay counter (`last_totp_counter`) ditolak.
+- Webhook tracking: HMAC-SHA256 atas `timestamp.body`, toleransi 300 dtk, nonce anti-replay, allowlist provider, `source_authenticated=1` tetapi `verified=0` (tidak pernah otomatis Released).
+- Token tracking publik opaque `trk_...` (hash di DB, expiry/revoke/use_count), `ref` ditolak untuk akses track.
+- `/api/demo/outbox` hanya role demo, org demo, proyek tanpa PII; `/api/demo/simulate` hanya `demo_operator` dan hanya fixture `data_origin=demo`.
+- Regulatory update global hanya disetujui `platform_admin`; tenant admin tidak bisa membuat `system_admin`.
+- `/api/jobs` dan `/api/jobs/{id}` di-scope join organisasi (+ assignment broker).
+- Regression test negatif lintas-tenant: `app/test_audit.py`. Detail status per task: `docs/plan/audit-2027-01-02-response.md`.

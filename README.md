@@ -153,3 +153,11 @@ Belum ada lisensi open source. Semua hak dipegang owner proyek; jangan mendistri
 - **Notifikasi**: `app/notify_worker.py --channel outbox|email|whatsapp|auto`; SMTP (`BOXBRIDGE_SMTP_*`) dan WhatsApp Cloud API (`BOXBRIDGE_WHATSAPP_TOKEN/PHONE_ID`) opsional; default tetap outbox JSONL.
 - **SEO halaman publik**: halaman statis `/about`, `/help`, `/privacy`, `/terms`, `/contact` + `/sitemap.xml` dan `robots.txt` dengan Sitemap.
 - **Keputusan yang masih butuh owner**: Render free tidak punya persistent disk dan service live sengaja mode demo publik (auto-login system_admin, data `/tmp` hilang saat redeploy). Untuk produksi: upgrade plan Render + disk persisten atau DB eksternal, set `BOXBRIDGE_ENV=production`, `BOXBRIDGE_DEMO=0`, `BOXBRIDGE_ROLE_TOKENS`, `BOXBRIDGE_SECRET_KEY`, `BOXBRIDGE_ENCRYPTION_KEY`, lalu set secret webhook/SMTP/WhatsApp bila dipakai.
+
+### Deep audit hardening (2027-01-02)
+
+- Demo publik sekarang berjalan sebagai `demo_operator` (org `demo`, data `data_origin=demo`), bukan `system_admin`; aksi admin butuh token `system_admin`/`platform_admin`.
+- Sesi tervalidasi versi (revoke on rotate/deactivate/2FA), 2FA TOTP terenkripsi + recovery codes, token tracking publik opaque (tombol **Lacak** di detail membuat token `trk_...`), webhook tracking HMAC+timestamp+nonce, outbox demo bebas PII.
+- Endpoint baru: `POST /api/shipments/{id}/tracking-token`, `GET /api/shipments/{id}/evidence-pack` (ZIP), `GET/POST /api/permits`, `POST /api/users/{id}/role`, `POST /api/users/{id}/2fa/confirm`; `/readyz` kini detail check.
+- Worker notifikasi: lease atomik, backoff+jitter, `dead_letter`, in-process via `BOXBRIDGE_NOTIFY_INPROCESS=1`; WhatsApp Graph version/template opsional.
+- Test baru: `python -X utf8 app/test_audit.py`; status lengkap: `docs/plan/audit-2027-01-02-response.md`.

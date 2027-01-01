@@ -376,7 +376,7 @@
         } else {
           demoResult = `${L('simDone')}: ${ref} · notification #${out.notification_id || ''}`;
         }
-        if (ref) demoResult += ` — ${L('simRouting')}: #/track?ref=${encodeURIComponent(ref)}`;
+        if (ref) demoResult += ` — ${L('simRouting')}: #/track (buat token tracking dari detail shipment)`;
         toastMsg(L('simDone'));
         await viewDemo();
       } catch (err) {

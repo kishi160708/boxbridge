@@ -49,10 +49,14 @@ def test_simulation_http():
         BOXBRIDGE_DB=db,
         BOXBRIDGE_UPLOADS=uploads,
         BOXBRIDGE_PORT=str(port),
+        BOXBRIDGE_ROLE_TOKENS=json.dumps({"system_admin": "adm-sim-token"}),
+        BOXBRIDGE_ROLE_ORGS=json.dumps({"system_admin": "demo"}),
     )
     proc = start_server(env, port)
     try:
         c = Client(port)
+        adm = Client(port)
+        adm.login("adm-sim-token")
         st, out, _ = c.req("GET", "/api/shipments")
         assert st == 200 and out["total"] == 6 and out["data_origin"] == "demo", (
             st,
@@ -126,40 +130,84 @@ def test_simulation_http():
         # Skenario E: ikuti langkah guide sampai gate allow.
         e_ship = next(s for s in manifest["shipments"] if s["key"] == "E")
         p_rule = subprocess.run(
-            [sys.executable, os.path.join(BASE, "rule_admin.py"), "verify", "--hs", "9018.90.90",
-             "--by", "Broker Simulasi", "--source", "Simulasi internal", "--note", "uji"],
-            env=dict(os.environ, BOXBRIDGE_DB=db, BOXBRIDGE_UPLOADS=uploads, BOXBRIDGE_DEMO="0", PYTHONIOENCODING="utf-8"),
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            [
+                sys.executable,
+                os.path.join(BASE, "rule_admin.py"),
+                "verify",
+                "--hs",
+                "9018.90.90",
+                "--by",
+                "Broker Simulasi",
+                "--source",
+                "Simulasi internal",
+                "--note",
+                "uji",
+            ],
+            env=dict(
+                os.environ,
+                BOXBRIDGE_DB=db,
+                BOXBRIDGE_UPLOADS=uploads,
+                BOXBRIDGE_DEMO="0",
+                PYTHONIOENCODING="utf-8",
+            ),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
         )
         assert p_rule.returncode == 0, (p_rule.stdout, p_rule.stderr)
-        st, up_e, _ = c.req("POST", f"/api/upload/{e_ship['token']}/permit_kemenkes_ak", raw_body=b"CERTIFICATE KEMENKES-AK", headers={"X-Filename": "permit_kemenkes_ak.txt"})
+        st, up_e, _ = c.req(
+            "POST",
+            f"/api/upload/{e_ship['token']}/permit_kemenkes_ak",
+            raw_body=b"CERTIFICATE KEMENKES-AK",
+            headers={"X-Filename": "permit_kemenkes_ak.txt"},
+        )
         assert st == 200, (st, up_e)
         st, rev_e, _ = c.req("GET", f"/api/review/{e_ship['review_token']}")
         assert st == 200, (st, rev_e)
-        findings = [f for f in rev_e["audit"]["findings"] if f["level"] in ("error", "warn")]
+        findings = [
+            f for f in rev_e["audit"]["findings"] if f["level"] in ("error", "warn")
+        ]
         assert findings, rev_e["audit"]["findings"]
         for fnd in findings:
-            st, rv, _ = c.req("POST", f"/api/review/{e_ship['review_token']}/review", {
-                "finding_text": fnd["text"], "decision": "dismiss", "note": "bukan selisih material (simulasi)",
-                "reviewer": "Budi PPJK (simulasi)",
-            })
+            st, rv, _ = c.req(
+                "POST",
+                f"/api/review/{e_ship['review_token']}/review",
+                {
+                    "finding_text": fnd["text"],
+                    "decision": "dismiss",
+                    "note": "bukan selisih material (simulasi)",
+                    "reviewer": "Budi PPJK (simulasi)",
+                },
+            )
             assert st == 200, (st, rv)
         st, det_e, _ = c.req("GET", f"/api/shipments/{e_ship['id']}")
-        assert st == 200 and det_e["compliance"]["decision"] == "allow", det_e.get("compliance")
+        assert st == 200 and det_e["compliance"]["decision"] == "allow", det_e.get(
+            "compliance"
+        )
 
         # Skenario C: evidence customs + clearance lalu Released.
         c_ship = next(s for s in manifest["shipments"] if s["key"] == "C")
-        st, out_c, _ = c.req("POST", f"/api/shipments/{c_ship['id']}/advance", {})
+        st, out_c, _ = adm.req("POST", f"/api/shipments/{c_ship['id']}/advance", {})
         assert st == 200 and out_c["stage"] == 3, (st, out_c)
-        st, out_c, _ = c.req("POST", f"/api/shipments/{c_ship['id']}/advance", {})
+        st, out_c, _ = adm.req("POST", f"/api/shipments/{c_ship['id']}/advance", {})
         assert st == 400, (st, out_c)
-        st, out_c, _ = c.req("POST", f"/api/shipments/{c_ship['id']}/evidence", {"kind": "customs", "note": "SPPB simulasi", "evidence_ref": "SPPB-SIM-C"})
+        st, out_c, _ = adm.req(
+            "POST",
+            f"/api/shipments/{c_ship['id']}/evidence",
+            {"kind": "customs", "note": "SPPB simulasi", "evidence_ref": "SPPB-SIM-C"},
+        )
         assert st == 200, (st, out_c)
-        st, out_c, _ = c.req("POST", f"/api/shipments/{c_ship['id']}/advance", {})
+        st, out_c, _ = adm.req("POST", f"/api/shipments/{c_ship['id']}/advance", {})
         assert st == 200 and out_c["stage"] == 4, (st, out_c)
-        st, out_c, _ = c.req("POST", f"/api/shipments/{c_ship['id']}/evidence", {"kind": "clearance", "note": "rilis", "evidence_ref": "REL-SIM-C"})
+        st, out_c, _ = adm.req(
+            "POST",
+            f"/api/shipments/{c_ship['id']}/evidence",
+            {"kind": "clearance", "note": "rilis", "evidence_ref": "REL-SIM-C"},
+        )
         assert st == 200, (st, out_c)
-        st, out_c, _ = c.req("POST", f"/api/shipments/{c_ship['id']}/advance", {})
+        st, out_c, _ = adm.req("POST", f"/api/shipments/{c_ship['id']}/advance", {})
         assert st == 200 and out_c["stage"] == 5, (st, out_c)
         print("SIMULATION TESTS OK")
     finally:

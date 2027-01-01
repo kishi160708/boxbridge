@@ -134,8 +134,10 @@ def main():
         assert st == 200 and {"env", "demo_enabled"} <= set(me), me
         st, trk_err, _ = c.req("GET", "/api/track")
         assert st == 400, (st, trk_err)
-        st, trk_404, _ = c.req("GET", "/api/track?ref=BX-NOT-FOUND")
+        st, trk_404, _ = c.req("GET", "/api/track?token=trk-not-found")
         assert st == 404, (st, trk_404)
+        st, trk_ref_denied, _ = c.req("GET", "/api/track?ref=BX-NOT-FOUND")
+        assert st == 400, (st, trk_ref_denied)
         track_ship = create(
             c,
             buyer="PT Track",
@@ -160,8 +162,12 @@ def main():
             },
         )
         assert st == 201, (st, evt)
+        st, tkt, _ = c.req(
+            "POST", f"/api/shipments/{track_ship['id']}/tracking-token", {}
+        )
+        assert st == 201 and tkt["token"].startswith("trk_"), (st, tkt)
         st, trk, _ = c.req(
-            "GET", "/api/track?ref=" + urllib.parse.quote(track_ship["ref"].lower())
+            "GET", "/api/track?token=" + urllib.parse.quote(tkt["token"])
         )
         assert st == 200 and trk["ref"] == track_ship["ref"], (st, trk)
         assert abs(trk["origin_coords"]["lat"] - 22.54) < 0.01, trk

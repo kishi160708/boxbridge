@@ -1,5 +1,6 @@
 """Security regression suite (P0 backlog). Jalankan: python -X utf8 app/test_security.py"""
 
+import hashlib
 import http.client
 import json
 import os
@@ -338,7 +339,9 @@ def test_prod_flow():
         assert st == 403, (st, out)
         admin = Client(port)
         admin.login(roles["system_admin"])
-        st, out, _ = admin.req("POST", f"/api/shipments/{sid}/assign", {"reviewer": "broker_reviewer"})
+        st, out, _ = admin.req(
+            "POST", f"/api/shipments/{sid}/assign", {"reviewer": "broker_reviewer"}
+        )
         assert st == 200 and out["assigned_reviewer"] == "broker_reviewer", (st, out)
         st, out, _ = anon.req(
             "POST",
@@ -397,16 +400,35 @@ def test_prod_flow():
         st, out, _ = ro.req("DELETE", f"/api/shipments/{sid}")
         assert st == 403, (st, out)
 
-        # Org isolation lewat token header.
+        # Org isolation: token terikat server-side ke org user (X-Org-Id diabaikan).
         other = Client(port)
-        st, created_b, _ = other.req(
-            "POST",
-            "/api/shipments",
-            payload,
-            headers={"X-Api-Token": roles["ops_operator"], "X-Org-Id": "org-b"},
+        tok_b = "bxb_tenant_b_1234567890abcdef"
+        con = sqlite3.connect(db_path)
+        con.execute(
+            "INSERT INTO app_users(org_id, name, email, role, token_hash, active, created_at, updated_at) VALUES (?,?,?,?,?,1,?,?)",
+            (
+                "org-b",
+                "Ops B",
+                "ops-b@example.com",
+                "ops_operator",
+                hashlib.sha256(tok_b.encode()).hexdigest(),
+                "2026-12-31T00:00:00Z",
+                "2026-12-31T00:00:00Z",
+            ),
         )
-        assert st == 201, (st, created_b)
+        con.commit()
+        con.close()
+        other.login(tok_b)
+        st, created_b, _ = other.req("POST", "/api/shipments", payload)
+        assert st == 201 and created_b.get("org_id") == "org-b", (st, created_b)
         st, out, _ = ops.req("GET", f"/api/shipments/{created_b['id']}")
+        assert st == 403, (st, out)
+        st, out, _ = other.req("GET", f"/api/shipments/{sid}")
+        assert st == 403, (st, out)
+        # Header X-Org-Id dari klien tidak boleh memindahkan tenant.
+        st, out, _ = other.req(
+            "GET", f"/api/shipments/{sid}", headers={"X-Org-Id": "default"}
+        )
         assert st == 403, (st, out)
 
         # Token kedaluwarsa ditolak.

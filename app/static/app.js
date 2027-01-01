@@ -478,7 +478,7 @@ async function viewDetail(id) {
         <div class="muted small">${esc(t('activeStage'))}: <b style="color:var(--text)">${esc(BX.stageName(d.stage_name))}</b> · HS <span class="mono">${esc(d.hs_code)}</span> · ${esc(t('unitValueLine', { qty: d.qty, value: fmtNum(d.total_value) }))}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <a class="btn ghost" href="#/report/${esc(d.share_token)}" target="_blank" rel="noopener">${esc(t('reportPdf'))}</a>
-          <a class="btn ghost" href="#/track?ref=${encodeURIComponent(d.ref)}">${esc(t('navTrack'))}</a>
+          <button class="btn ghost" id="btn-track" type="button">${esc(t('navTrack'))}</button>
           <button class="btn ghost" id="btn-dispatch" ${d.stage >= 2 || d.readiness < 100 || audit.findings.some(f => f.level === 'error') ? 'disabled' : ''}>${esc(t('cleanDispatch'))}</button>
           <button class="btn" id="btn-advance" ${d.stage >= d.stage_max ? 'disabled' : ''}>${esc(t('advanceStage'))}</button>
         </div>
@@ -612,6 +612,12 @@ async function viewDetail(id) {
   document.getElementById('btn-advance').addEventListener('click', async () => {
     try { await api(`/api/shipments/${d.id}/advance`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); META = null; toast(t('toastStageUpdated')); await viewDetail(d.id); }
     catch (err) { toast(BX.msg(err.message), true); }
+  });
+  document.getElementById('btn-track').addEventListener('click', async () => {
+    try {
+      const r = await api(`/api/shipments/${d.id}/tracking-token`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      location.hash = '#/track?token=' + encodeURIComponent(r.token);
+    } catch (err) { toast(BX.msg(err.message), true); }
   });
   document.getElementById('btn-dispatch').addEventListener('click', async () => {
     try { await api(`/api/shipments/${d.id}/dispatch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); META = null; toast(t('toastDispatched')); await viewDetail(d.id); }

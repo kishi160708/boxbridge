@@ -130,3 +130,10 @@ BB-020/021, E2E/a11y, load test, modul frontend, fitur kolaborasi, dan BB-054..0
 - Regulatory update global hanya disetujui `platform_admin`; tenant admin tidak bisa membuat `system_admin`.
 - `/api/jobs` dan `/api/jobs/{id}` di-scope join organisasi (+ assignment broker).
 - Regression test negatif lintas-tenant: `app/test_audit.py`. Detail status per task: `docs/plan/audit-2027-01-02-response.md`.
+
+## Ronde 13 — Hardening lanjutan (2027-01-02)
+
+- Credential registry `role_credentials` (token `bxc_` hash-only, expiry, revoke, scopes, org, last_used_at, created_by) menggantikan ketergantungan token role stateless; header token dan cookie sesi diperiksa ulang setiap request.
+- Dual approval perubahan `hs_rules` global oleh dua actor `platform_admin` berbeda; perubahan baru diterapkan pada approval kedua.
+- MFA wajib untuk akun privileged DB di production (`system_admin`, `platform_admin`, `compliance_reviewer`); reset recovery code diaudit; TOTP secret terenkripsi.
+- Notification callback HMAC, preferensi notifikasi, adapter email HTTPS; permit expiry alert + gate blocker `permit_expired`; conditional COO/Form E/API profile; evidence pack PDF.

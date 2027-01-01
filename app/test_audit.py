@@ -151,12 +151,26 @@ def main():
             "POST", f"/api/regulatory-updates/{upd['id']}/approve", {"note": "x"}
         )
         assert st == 403, (st, aappr)
-        st, pappr, _ = plat_c.req(
+        add_user(db, "platform", "platform_admin", "tok-plat2", name="Plat2")
+        plat2 = login(port, "tok-plat2")
+        st, pappr1, _ = plat_c.req(
             "POST",
             f"/api/regulatory-updates/{upd['id']}/approve",
-            {"note": "ok platform"},
+            {"note": "ok platform 1"},
         )
-        assert st == 200, (st, pappr)
+        assert st == 200 and pappr1["status"] == "pending_second_approval", (st, pappr1)
+        st, psame, _ = plat_c.req(
+            "POST",
+            f"/api/regulatory-updates/{upd['id']}/approve",
+            {"note": "same"},
+        )
+        assert st == 403, (st, psame)
+        st, pappr, _ = plat2.req(
+            "POST",
+            f"/api/regulatory-updates/{upd['id']}/approve",
+            {"note": "ok platform 2"},
+        )
+        assert st == 200 and pappr["status"] == "approved", (st, pappr)
 
         # Demo endpoints gated: demo role only, demo org/data_origin only
         st, ob, _ = a_admin.req("GET", "/api/demo/outbox")

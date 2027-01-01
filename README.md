@@ -161,3 +161,10 @@ Belum ada lisensi open source. Semua hak dipegang owner proyek; jangan mendistri
 - Endpoint baru: `POST /api/shipments/{id}/tracking-token`, `GET /api/shipments/{id}/evidence-pack` (ZIP), `GET/POST /api/permits`, `POST /api/users/{id}/role`, `POST /api/users/{id}/2fa/confirm`; `/readyz` kini detail check.
 - Worker notifikasi: lease atomik, backoff+jitter, `dead_letter`, in-process via `BOXBRIDGE_NOTIFY_INPROCESS=1`; WhatsApp Graph version/template opsional.
 - Test baru: `python -X utf8 app/test_audit.py`; status lengkap: `docs/plan/audit-2027-01-02-response.md`.
+
+### Hardening lanjutan (2027-01-02)
+
+- Kredensial role registry (`bxc_...`, expiry/revoke/scopes/org), dual approval platform_admin untuk perubahan rule global, MFA wajib akun privileged di production, preferensi notifikasi, callback status provider, adapter email HTTPS, watchdog WhatsApp v26.0.
+- Requirement kondisional: `coo` umum, `form_e` hanya untuk klaim preferensi ACFTA, `api` mengikuti profil importer (`/api/org-profile`).
+- Evidence pack kini ZIP `Boxbridge_Evidence_Pack/` berisi PDF ringkasan + ZIP dokumen + manifest + audit_history + README; permit alerts + remediation; `/api/ops/alerts`; `/readyz` detail.
+- Test baru: `python -X utf8 app/test_hardening.py`.

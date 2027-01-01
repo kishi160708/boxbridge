@@ -118,8 +118,22 @@ def main():
         st, cov, _ = c.req("GET", "/api/rules/coverage")
         assert st == 200 and any(g["hs_code"] == "9999.99.99" for g in cov["gaps"]), cov
 
-        # BB-021 regulatory update queue: submit tdk langsung aktif, approve reset verifikasi.
+        # BB-021 regulatory update queue: dual approval oleh 2 platform_admin berbeda.
+        import hashlib as _hl
+
         con = sqlite3.connect(db_path)
+        for i, tok in ((1, "tok-pa1"), (2, "tok-pa2")):
+            con.execute(
+                "INSERT INTO app_users(org_id, name, email, role, token_hash, active, created_at, updated_at) VALUES ('default',?,?,?,?,1,?,?)",
+                (
+                    f"PA{i}",
+                    f"pa{i}@example.test",
+                    "platform_admin",
+                    _hl.sha256(tok.encode()).hexdigest(),
+                    "2027-01-01T00:00:00Z",
+                    "2027-01-01T00:00:00Z",
+                ),
+            )
         con.execute(
             "UPDATE hs_rules SET verification_status='broker-verified', verified_by='Broker Uji', verified_at='2026-12-31T00:00:00Z' WHERE hs_code='3304.99.00'"
         )
@@ -144,10 +158,28 @@ def main():
         ).fetchone()[0]
         con.close()
         assert desc_before == "Other beauty / skincare preparations"
+        pa1 = Client(port)
+        pa1.login("tok-pa1")
+        pa2 = Client(port)
+        pa2.login("tok-pa2")
         st, appr, _ = c.req(
-            "POST", f"/api/regulatory-updates/{upd['id']}/approve", {"note": "ok"}
+            "POST",
+            f"/api/regulatory-updates/{upd['id']}/approve",
+            {"note": "ok tenant"},
         )
-        assert st == 200, (st, appr)
+        assert st == 403, (st, appr)
+        st, a1, _ = pa1.req(
+            "POST", f"/api/regulatory-updates/{upd['id']}/approve", {"note": "ok 1"}
+        )
+        assert st == 200 and a1["status"] == "pending_second_approval", (st, a1)
+        st, same, _ = pa1.req(
+            "POST", f"/api/regulatory-updates/{upd['id']}/approve", {"note": "ok lagi"}
+        )
+        assert st == 403, (st, same)
+        st, a2, _ = pa2.req(
+            "POST", f"/api/regulatory-updates/{upd['id']}/approve", {"note": "ok 2"}
+        )
+        assert st == 200 and a2["status"] == "approved", (st, a2)
         con = sqlite3.connect(db_path)
         row = con.execute(
             "SELECT description, verification_status, verified_by, version FROM hs_rules WHERE hs_code='3304.99.00'"
@@ -214,25 +246,40 @@ def main():
         ovi = det3["audit"]["fields"]["invoice"]["_overrides"]["total"]
         assert ovi["original"] == 50.0 and ovi["value"] == 55, ovi
         # Preview bbox: teks ditolak 415; PDF valid dirender jadi PNG.
-        st, prev_txt, _ = c.req("GET", f"/api/shipments/{d3['id']}/docs/invoice/preview")
+        st, prev_txt, _ = c.req(
+            "GET", f"/api/shipments/{d3['id']}/docs/invoice/preview"
+        )
         assert st == 415, (st, prev_txt)
         import pymupdf as _pymupdf
-        _pdf = _pymupdf.open(); _pg = _pdf.new_page(); _pg.insert_text((72, 72), "PREVIEW PDF"); _pdf_bytes = _pdf.tobytes(); _pdf.close()
+
+        _pdf = _pymupdf.open()
+        _pg = _pdf.new_page()
+        _pg.insert_text((72, 72), "PREVIEW PDF")
+        _pdf_bytes = _pdf.tobytes()
+        _pdf.close()
         st, up_pdf, _ = c.req(
-            "POST", f"/api/upload/{d3['token']}/coo", raw_body=_pdf_bytes,
+            "POST",
+            f"/api/upload/{d3['token']}/coo",
+            raw_body=_pdf_bytes,
             headers={"X-Filename": "coo.pdf"},
         )
         assert st == 200, (st, up_pdf)
-        st, prev, hdr = c.req("GET", f"/api/shipments/{d3['id']}/docs/coo/preview?page=1")
+        st, prev, hdr = c.req(
+            "GET", f"/api/shipments/{d3['id']}/docs/coo/preview?page=1"
+        )
         assert st == 200 and hdr.get("X-Preview-Mode") == "pdf-page", (st, hdr)
-        st, prev_bad, _ = c.req("GET", f"/api/shipments/{d3['id']}/docs/coo/preview?page=99")
+        st, prev_bad, _ = c.req(
+            "GET", f"/api/shipments/{d3['id']}/docs/coo/preview?page=99"
+        )
         assert st == 400, (st, prev_bad)
         # Field metrics proxy: override total invoice tercatat.
         st, an, _ = c.req("GET", "/api/analytics")
         fm = {(m["doc_key"], m["field"]): m for m in an.get("field_metrics", [])}
         assert ("invoice", "total") in fm, fm
         mt = fm[("invoice", "total")]
-        assert mt["extracted"] >= 1 and mt["overrides"] >= 1 and mt["accuracy_proxy"] < 1.0, mt
+        assert (
+            mt["extracted"] >= 1 and mt["overrides"] >= 1 and mt["accuracy_proxy"] < 1.0
+        ), mt
 
         # BB-025/026 exchange rate + locale warning
         st, rate, _ = c.req(

@@ -276,8 +276,6 @@ BASE_DOCS = [
     ("invoice", "Commercial Invoice"),
     ("packing_list", "Packing List"),
     ("bl", "Bill of Lading / Air Waybill"),
-    ("coo", "Certificate of Origin (Form E)"),
-    ("api", "Import License (API-U)"),
 ]
 
 PERMIT_DOCS = {
@@ -449,6 +447,39 @@ def _role_orgs():
 
 def _role_org(role):
     return _role_orgs().get(role, "default")
+
+
+def _credential_scopes(row):
+    raw = (row["scopes"] or "").strip() if row else ""
+    if raw:
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                return set(str(x) for x in parsed)
+        except ValueError:
+            pass
+        return set(x.strip() for x in raw.split(",") if x.strip())
+    return set(ROLE_PERMS.get(row["role"], set())) if row else set()
+
+
+def _credential_for_token(conn, raw_token):
+    if not raw_token:
+        return None
+    row = conn.execute(
+        "SELECT * FROM role_credentials WHERE token_hash=?", (_sha256(raw_token),)
+    ).fetchone()
+    if not row:
+        return None
+    now = now_iso()
+    if row["revoked_at"] or (row["expires_at"] and row["expires_at"] < now):
+        return None
+    if row["role"] not in ALL_ROLES:
+        return None
+    scopes = _credential_scopes(row)
+    allowed = set(ROLE_PERMS.get(row["role"], set()))
+    if not scopes or not scopes <= allowed:
+        return None
+    return row, scopes
 
 
 def _auth_configured():
@@ -756,6 +787,7 @@ def init_db():
                 currency TEXT NOT NULL DEFAULT 'USD',
                 hs_verification_required INTEGER NOT NULL DEFAULT 0,
                 assigned_reviewer TEXT DEFAULT '',
+                preference_claim INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -1125,6 +1157,55 @@ def init_db():
                 created_by TEXT DEFAULT '',
                 created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS role_credentials (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                token_hash TEXT UNIQUE NOT NULL,
+                role TEXT NOT NULL,
+                org_id TEXT NOT NULL DEFAULT 'default',
+                scopes TEXT NOT NULL DEFAULT '',
+                label TEXT DEFAULT '',
+                created_by TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                expires_at TEXT DEFAULT '',
+                revoked_at TEXT DEFAULT '',
+                last_used_at TEXT DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS notification_preferences (
+                org_id TEXT NOT NULL DEFAULT 'default',
+                actor TEXT NOT NULL,
+                channel TEXT NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                updated_at TEXT DEFAULT '',
+                PRIMARY KEY (org_id, actor, channel)
+            );
+            CREATE TABLE IF NOT EXISTS notification_callbacks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id TEXT UNIQUE NOT NULL,
+                provider_message_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                payload_json TEXT DEFAULT '',
+                received_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS org_profiles (
+                org_id TEXT PRIMARY KEY,
+                importer_type TEXT DEFAULT '',
+                nib TEXT DEFAULT '',
+                business_activity TEXT DEFAULT '',
+                import_purpose TEXT DEFAULT '',
+                profile_verified_at TEXT DEFAULT '',
+                verification_source TEXT DEFAULT '',
+                updated_by TEXT DEFAULT '',
+                updated_at TEXT DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS permit_alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                permit_id INTEGER NOT NULL REFERENCES import_permits(id) ON DELETE CASCADE,
+                org_id TEXT NOT NULL DEFAULT 'default',
+                kind TEXT NOT NULL,
+                due_date TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(permit_id, kind, due_date)
+            );
         """)
         )
         conn.execute(
@@ -1316,7 +1397,8 @@ def init_db():
                             (digest, typ, r["id"], org, now_iso()),
                         )
                     conn.execute(
-                        f"UPDATE shipments SET {col}=? WHERE id=?", (digest, r["id"])  # nosec B608 - col dari daftar kolom internal
+                        f"UPDATE shipments SET {col}=? WHERE id=?",  # nosec B608
+                        (digest, r["id"]),  # nosec B608 - col dari daftar kolom internal
                     )
                 elif not val and col == "share_token":
                     _raw, digest = _issue_token(conn, r["id"], typ, org_id=org)
@@ -1410,6 +1492,25 @@ def init_db():
             ("last_response", "TEXT DEFAULT ''"),
         ):
             _add_col("notifications", col, ddl)
+        _add_col("shipments", "preference_claim", "INTEGER NOT NULL DEFAULT 0")
+        for col, ddl in (
+            ("first_approved_by", "TEXT DEFAULT ''"),
+            ("first_approved_at", "TEXT DEFAULT ''"),
+            ("first_approval_note", "TEXT DEFAULT ''"),
+            ("second_approved_by", "TEXT DEFAULT ''"),
+            ("second_approved_at", "TEXT DEFAULT ''"),
+            ("second_approval_note", "TEXT DEFAULT ''"),
+        ):
+            _add_col("regulatory_updates", col, ddl)
+        for col, ddl in (
+            ("jurisdiction", "TEXT DEFAULT ''"),
+            ("regulation_number", "TEXT DEFAULT ''"),
+            ("article_or_attachment", "TEXT DEFAULT ''"),
+            ("official_source_url", "TEXT DEFAULT ''"),
+            ("product_scope", "TEXT DEFAULT ''"),
+            ("business_condition", "TEXT DEFAULT ''"),
+        ):
+            _add_col("hs_rules", col, ddl)
         # Rebuild notifications table when old CHECK lacks processing/dead_letter.
         row_sql = conn.execute(
             "SELECT sql FROM sqlite_master WHERE type='table' AND name='notifications'"
@@ -1452,6 +1553,10 @@ def init_db():
         )
         conn.execute(
             "INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES ('v12-audit', ?)",
+            (now_iso(),),
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES ('v13-hardening', ?)",
             (now_iso(),),
         )
         conn.commit()
@@ -1850,7 +1955,87 @@ def _evaluate_requirements(conn, s, rule):
                         "rule_version": rule_version,
                     }
                 )
+    seen = {r["doc_key"] for r in reqs}
+    if "coo" not in seen:
+        reqs.append(
+            {
+                "doc_key": "coo",
+                "label": "Certificate of Origin (COO)",
+                "required": 1,
+                "status": "unknown" if unknown else "required",
+                "reason": "Dokumen asal barang umum untuk transaksi impor (bukan otomatis Form E preferensial).",
+                "source": "BOXBRIDGE-CONDITIONAL-RULES",
+                "effective_date": "2026-01-01",
+                "rule_version": "conditional-v3",
+            }
+        )
+    if "api" not in seen:
+        prof = None
+        if conn is not None:
+            prof = conn.execute(
+                "SELECT * FROM org_profiles WHERE org_id=?",
+                (s["org_id"] or "default",),
+            ).fetchone()
+        ptype = (prof["importer_type"] if prof else "") or ""
+        verified = bool(
+            prof and prof["profile_verified_at"] and prof["verification_source"]
+        )
+        if ptype == "not_required":
+            reqs.append(
+                {
+                    "doc_key": "api",
+                    "label": "Import License (API)",
+                    "required": 0,
+                    "status": "not_applicable",
+                    "reason": "Profil organisasi menyatakan API tidak diperlukan untuk impor ini.",
+                    "source": "ORG-PROFILE",
+                    "effective_date": "2026-01-01",
+                    "rule_version": "conditional-v3",
+                }
+            )
+        elif verified and ptype in ("API-U", "API-P"):
+            reqs.append(
+                {
+                    "doc_key": "api",
+                    "label": f"Import License ({ptype})",
+                    "required": 1,
+                    "status": "required",
+                    "reason": f"Profil importir terverifikasi: {ptype} ({prof['business_activity'] or '-'} / {prof['import_purpose'] or '-'}).",
+                    "source": "ORG-PROFILE",
+                    "effective_date": "2026-01-01",
+                    "rule_version": "conditional-v3",
+                }
+            )
+        else:
+            reqs.append(
+                {
+                    "doc_key": "api",
+                    "label": "Import License (API-U/API-P)",
+                    "required": 1,
+                    "status": "unknown" if unknown else "manual_review",
+                    "reason": "Profil importir belum diisi/diverifikasi; tentukan API-U (perdagangan) atau API-P (penggunaan sendiri).",
+                    "source": "ORG-PROFILE",
+                    "effective_date": "2026-01-01",
+                    "rule_version": "conditional-v3",
+                }
+            )
+    if s["preference_claim"] if "preference_claim" in s.keys() else 0:
+        if "form_e" not in seen:
+            reqs.append(
+                {
+                    "doc_key": "form_e",
+                    "label": "Form E / Bukti Asal Preferensial ACFTA",
+                    "required": 1,
+                    "status": "unknown" if unknown else "required",
+                    "reason": "Shipment mengklaim tarif preferensi ACFTA; Form E dan ketentuan asal barang wajib dibuktikan.",
+                    "source": "BOXBRIDGE-CONDITIONAL-RULES",
+                    "effective_date": "2026-01-01",
+                    "rule_version": "conditional-v3",
+                }
+            )
     for cond in _conditional_requirements(s, rule):
+        if cond["doc_key"] in seen:
+            continue
         reqs.append(
             dict(
                 cond,
@@ -1979,6 +2164,7 @@ def _create_shipment(conn, data, actor="buyer", role="ops_operator"):
     if data_origin == "demo" and IS_PROD:
         raise ValueError("Data demo tidak diizinkan di production.")
     pilot_id = str(data.get("pilot_id") or "").strip()[:80]
+    pref_claim = 1 if data.get("preference_claim") else 0
     rule = _get_rule(conn, hs)
     ref = _new_ref(conn)
     ts = now_iso()
@@ -1987,8 +2173,8 @@ def _create_shipment(conn, data, actor="buyer", role="ops_operator"):
     cur = conn.execute(
         """INSERT INTO shipments(ref, buyer, supplier, product, hs_code, qty, unit_value,
            origin, destination, incoterm, stage, token, share_token, review_token,
-           created_at, updated_at, org_id, data_origin, pilot_id)
-           VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)""",
+           created_at, updated_at, org_id, data_origin, pilot_id, preference_claim)
+           VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,?)""",
         (
             ref,
             buyer,
@@ -2008,6 +2194,7 @@ def _create_shipment(conn, data, actor="buyer", role="ops_operator"):
             org_id,
             data_origin,
             pilot_id,
+            pref_claim,
         ),
     )
     sid = cur.lastrowid
@@ -3097,6 +3284,18 @@ def _compliance_gate(conn, sid, target=None):
             "rule_expired",
             f"Aturan HS {s['hs_code']} sudah kedaluwarsa (effective_to {eff_to[:10]}).",
         )
+    if rule:
+        rule_permits = [str(x).lower() for x in (rule.get("permits") or [])]
+        for p in conn.execute(
+            "SELECT * FROM import_permits WHERE org_id=? AND valid_until < ?",
+            (s["org_id"] or "default", today),
+        ).fetchall():
+            if (p["permit_code"] or "").strip().lower() in rule_permits:
+                add(
+                    "error",
+                    "permit_expired",
+                    f"Izin {p['permit_code']} kedaluwarsa sejak {p['valid_until']} - perbarui sebelum lanjut.",
+                )
     for d in docs:
         if d["requirement_status"] == "not_applicable":
             continue
@@ -3577,6 +3776,12 @@ def _rule_public(rule):
         "content_hash": rule.get("content_hash") or "",
         "effective_from": rule.get("effective_from") or "",
         "effective_to": rule.get("effective_to") or "",
+        "jurisdiction": rule.get("jurisdiction") or "",
+        "regulation_number": rule.get("regulation_number") or "",
+        "article_or_attachment": rule.get("article_or_attachment") or "",
+        "official_source_url": rule.get("official_source_url") or "",
+        "product_scope": rule.get("product_scope") or "",
+        "business_condition": rule.get("business_condition") or "",
         "docs": [{"key": k, "label": l} for k, l, _ in _required_docs(rule)],
     }
 
@@ -4215,6 +4420,152 @@ def _ensure_shipment_deadlines(conn, sid):
     return out
 
 
+def _refresh_permit_alerts(conn, org_id):
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    soon = (datetime.now(timezone.utc) + timedelta(days=30)).strftime("%Y-%m-%d")
+    for p in conn.execute(
+        "SELECT * FROM import_permits WHERE org_id=? ORDER BY id", (org_id,)
+    ).fetchall():
+        until = p["valid_until"] or ""
+        if until < today:
+            kind = "expired"
+        elif until <= soon:
+            kind = "expiring_soon"
+        else:
+            continue
+        conn.execute(
+            "INSERT OR IGNORE INTO permit_alerts(permit_id, org_id, kind, due_date, created_at) VALUES (?,?,?,?,?)",
+            (p["id"], org_id, kind, until, now_iso()),
+        )
+        code = (p["permit_code"] or "").strip().lower()
+        for sh in conn.execute(
+            "SELECT * FROM shipments WHERE org_id=?", (org_id,)
+        ).fetchall():
+            rule = _get_rule(conn, sh["hs_code"])
+            permits = [str(x).lower() for x in (rule["permits"] if rule else [])]
+            if code not in permits:
+                continue
+            text = (
+                f"Izin {p['permit_code']} "
+                + ("kedaluwarsa" if kind == "expired" else "segera kedaluwarsa")
+                + f" ({until})"
+            )
+            exists = conn.execute(
+                "SELECT 1 FROM remediation_tasks WHERE shipment_id=? AND finding_text=? AND status IN ('open','in_progress','reopened')",
+                (sh["id"], text),
+            ).fetchone()
+            if not exists:
+                conn.execute(
+                    "INSERT INTO remediation_tasks(shipment_id, org_id, finding_text, status, due_at, created_by, created_at) VALUES (?,?,?,'open',?,?,?)",
+                    (sh["id"], org_id, text, until, "permit-monitor", now_iso()),
+                )
+    conn.commit()
+    return [
+        dict(r)
+        for r in conn.execute(
+            "SELECT a.*, p.permit_code, p.holder, p.valid_until FROM permit_alerts a "
+            "JOIN import_permits p ON p.id=a.permit_id WHERE a.org_id=? ORDER BY a.due_date",
+            (org_id,),
+        ).fetchall()
+    ]
+
+
+def _ops_alerts(conn):
+    alerts = []
+
+    def add(sev, code, message, **meta):
+        alerts.append(dict({"severity": sev, "code": code, "message": message}, **meta))
+
+    ok, bad_id = audit_verify(conn)
+    if not ok:
+        add(
+            "critical",
+            "audit_chain_invalid",
+            f"Audit chain tidak valid (first_bad_id={bad_id}).",
+            first_bad_id=bad_id,
+        )
+    try:
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
+        st = os.statvfs(UPLOAD_DIR)
+        free_mb = round(st.f_bavail * st.f_frsize / 1048576, 1)
+    except (AttributeError, OSError):
+        free_mb = None
+    if free_mb is not None:
+        if free_mb < 100:
+            add(
+                "critical",
+                "storage_low",
+                f"Storage tersisa {free_mb} MB.",
+                free_mb=free_mb,
+            )
+        elif free_mb < 500:
+            add(
+                "warning",
+                "storage_low",
+                f"Storage tersisa {free_mb} MB.",
+                free_mb=free_mb,
+            )
+    if not SYNC_EXTRACT:
+        backlog = conn.execute(
+            "SELECT COUNT(*) FROM ocr_jobs WHERE status IN ('queued','running')"
+        ).fetchone()[0]
+        if backlog > 50:
+            add(
+                "warning", "ocr_backlog", f"Antrean OCR {backlog} job.", backlog=backlog
+            )
+    inproc = os.environ.get("BOXBRIDGE_NOTIFY_INPROCESS", "0") == "1"
+    if not inproc:
+        add(
+            "warning",
+            "notify_worker_inactive",
+            "Worker notifikasi in-process belum aktif (BOXBRIDGE_NOTIFY_INPROCESS=0).",
+        )
+    notif = {}
+    for r in conn.execute(
+        "SELECT status, COUNT(*) AS c FROM notifications GROUP BY status"
+    ):
+        notif[r["status"]] = r["c"]
+    if notif.get("dead_letter"):
+        add(
+            "warning",
+            "notify_dead_letter",
+            f"{notif['dead_letter']} notifikasi dead_letter.",
+            count=notif["dead_letter"],
+        )
+    unverified = conn.execute(
+        "SELECT COUNT(*) FROM hs_rules WHERE verification_status != 'broker-verified'"
+    ).fetchone()[0]
+    if unverified:
+        add(
+            "warning",
+            "rule_unverified",
+            f"{unverified} rule HS belum diverifikasi broker.",
+            count=unverified,
+        )
+    for org in [
+        r["org_id"] for r in conn.execute("SELECT DISTINCT org_id FROM import_permits")
+    ]:
+        for al in _refresh_permit_alerts(conn, org):
+            sev = "critical" if al["kind"] == "expired" else "warning"
+            add(
+                sev,
+                "permit_" + al["kind"],
+                f"Izin {al['permit_code']} ({al['holder']}) {al['kind']} pada {al['valid_until']}.",
+                permit_id=al["permit_id"],
+                org_id=org,
+            )
+    if not alerts:
+        add("informational", "all_clear", "Tidak ada alert operasional.")
+    rank = {"critical": 0, "warning": 1, "informational": 2}
+    alerts.sort(key=lambda a: rank.get(a["severity"], 9))
+    overall = (
+        "critical"
+        if any(a["severity"] == "critical" for a in alerts)
+        else ("warning" if any(a["severity"] == "warning" for a in alerts) else "ok")
+    )
+    return {"generated_at": now_iso(), "overall": overall, "alerts": alerts}
+
+
 class BodyError(Exception):
     def __init__(self, message, status=400):
         super().__init__(message)
@@ -4236,7 +4587,14 @@ def _b64d(text):
 
 
 def _session_cookie(
-    role, org_id, actor, ttl=8 * 3600, user_id=None, session_version=None
+    role,
+    org_id,
+    actor,
+    ttl=8 * 3600,
+    user_id=None,
+    session_version=None,
+    cred_id=None,
+    scopes=None,
 ):
     payload = {
         "role": role,
@@ -4249,6 +4607,10 @@ def _session_cookie(
     if user_id is not None:
         payload["uid"] = int(user_id)
         payload["sver"] = int(session_version or 1)
+    if cred_id is not None:
+        payload["cid"] = int(cred_id)
+    if scopes is not None:
+        payload["scopes"] = sorted(scopes)
     body = _b64e(json.dumps(payload, separators=(",", ":")).encode())
     sig = hmac.new(SECRET_KEY.encode(), body.encode(), hashlib.sha256).hexdigest()
     return body + "." + sig
@@ -4527,6 +4889,7 @@ class Handler(BaseHTTPRequestHandler):
         cookie = self._cookies().get("bb_session")
         sess = _parse_session_cookie(cookie)
         if sess:
+            scopes = sess.get("scopes")
             if sess.get("uid") is not None:
                 with db() as conn:
                     u = conn.execute(
@@ -4540,6 +4903,22 @@ class Handler(BaseHTTPRequestHandler):
                     or (u["org_id"] or "default") != (sess.get("org") or "default")
                 ):
                     return None
+            if sess.get("cid") is not None:
+                with db() as conn:
+                    cred = conn.execute(
+                        "SELECT * FROM role_credentials WHERE id=?", (int(sess["cid"]),)
+                    ).fetchone()
+                    now = now_iso()
+                    if (
+                        not cred
+                        or cred["revoked_at"]
+                        or (cred["expires_at"] and cred["expires_at"] < now)
+                        or cred["role"] != sess["role"]
+                        or (cred["org_id"] or "default")
+                        != (sess.get("org") or "default")
+                    ):
+                        return None
+                    scopes = sorted(_credential_scopes(cred))
             return {
                 "role": sess["role"],
                 "actor": sess.get("actor") or sess["role"],
@@ -4547,6 +4926,7 @@ class Handler(BaseHTTPRequestHandler):
                 "via": "cookie",
                 "cookie": cookie,
                 "user_id": sess.get("uid"),
+                "scopes": scopes,
             }
         if cookie:
             return None
@@ -4558,6 +4938,23 @@ class Handler(BaseHTTPRequestHandler):
             supplied = authz[7:].strip()
         tokens = _role_tokens()
         if supplied:
+            with db() as conn:
+                found = _credential_for_token(conn, supplied)
+                if found:
+                    row, scopes = found
+                    conn.execute(
+                        "UPDATE role_credentials SET last_used_at=? WHERE id=?",
+                        (now_iso(), row["id"]),
+                    )
+                    conn.commit()
+                    return {
+                        "role": row["role"],
+                        "actor": row["label"] or row["role"],
+                        "org_id": row["org_id"] or "default",
+                        "via": "credential",
+                        "cred_id": row["id"],
+                        "scopes": sorted(scopes),
+                    }
             for tok, role in tokens.items():
                 if secrets.compare_digest(supplied, tok):
                     return {
@@ -4565,6 +4962,7 @@ class Handler(BaseHTTPRequestHandler):
                         "actor": role,
                         "org_id": _role_org(role),
                         "via": "token",
+                        "scopes": sorted(ROLE_PERMS.get(role, set())),
                     }
             return None
         if not IS_PROD and not supplied:
@@ -4574,6 +4972,7 @@ class Handler(BaseHTTPRequestHandler):
                     "actor": "demo",
                     "org_id": "demo",
                     "via": "demo",
+                    "scopes": sorted(ROLE_PERMS["demo_operator"]),
                 }
             if not tokens:
                 return {
@@ -4581,6 +4980,7 @@ class Handler(BaseHTTPRequestHandler):
                     "actor": "dev",
                     "org_id": "default",
                     "via": "dev",
+                    "scopes": sorted(ROLE_PERMS["system_admin"]),
                 }
         return None
 
@@ -4595,7 +4995,8 @@ class Handler(BaseHTTPRequestHandler):
         ctx = self._auth()
         if ctx is None:
             return self._send_auth_error(None)
-        if perm not in ROLE_PERMS.get(ctx["role"], set()):
+        allowed = set(ctx.get("scopes") or ROLE_PERMS.get(ctx["role"], set()))
+        if perm not in allowed:
             return self._send_auth_error(ctx)
         return ctx
 
@@ -4703,7 +5104,9 @@ class Handler(BaseHTTPRequestHandler):
                                 "SELECT version FROM schema_migrations"
                             )
                         }
-                        checks["schema_migrations_ok"] = "v12-audit" in migs
+                        checks["schema_migrations_ok"] = (
+                            "v12-audit" in migs and "v13-hardening" in migs
+                        )
                         notif = {}
                         for r in conn.execute(
                             "SELECT status, COUNT(*) AS c FROM notifications GROUP BY status"
@@ -5072,7 +5475,8 @@ class Handler(BaseHTTPRequestHandler):
                     where += " AND assigned_reviewer=?"
                     params.append(ctx["actor"])
                 total = conn.execute(
-                    f"SELECT COUNT(*) FROM shipments WHERE {where}", params  # nosec B608 - where dari builder internal
+                    f"SELECT COUNT(*) FROM shipments WHERE {where}",  # nosec B608
+                    params,  # nosec B608 - where dari builder internal
                 ).fetchone()[0]
                 rows = conn.execute(
                     f"SELECT id FROM shipments WHERE {where} ORDER BY id DESC LIMIT ? OFFSET ?",  # nosec B608
@@ -5174,6 +5578,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._logout()
             if path == "/api/tracking/webhook":
                 return self._tracking_webhook()
+            if path == "/api/notifications/provider-callback":
+                return self._notification_callback()
             if path.startswith("/api/") and self._feature_post(path, parts, query):
                 return
             is_upload = len(parts) == 4 and parts[1] == "upload" and parts[3]
@@ -5199,11 +5605,14 @@ class Handler(BaseHTTPRequestHandler):
         user_row = None
         org_id = "default"
         otp_counter = None
+        cred_id = None
+        scopes = None
         for tok, r in _role_tokens().items():
             if secrets.compare_digest(token, tok):
                 role = r
                 actor = r
                 org_id = _role_org(r)
+                scopes = sorted(ROLE_PERMS.get(r, set()))
                 break
         if not role and token:
             with db() as conn:
@@ -5213,6 +5622,17 @@ class Handler(BaseHTTPRequestHandler):
                 if u and not u["active"]:
                     time.sleep(0.2)
                     raise AuthError("Akun nonaktif", 401)
+                if (
+                    u
+                    and IS_PROD
+                    and u["role"]
+                    in ("system_admin", "platform_admin", "compliance_reviewer")
+                    and not u["twofa_enabled"]
+                ):
+                    time.sleep(0.2)
+                    raise AuthError(
+                        "MFA wajib aktif untuk akun privileged di production", 403
+                    )
                 if u and u["twofa_enabled"]:
                     otp = str(data.get("otp") or "").strip()
                     recovery = str(data.get("recovery_code") or "").strip()
@@ -5244,6 +5664,21 @@ class Handler(BaseHTTPRequestHandler):
                     actor = u["email"] or u["name"]
                     org_id = u["org_id"] or "default"
                     user_id = u["id"]
+                    scopes = sorted(ROLE_PERMS.get(role, set()))
+                if not u:
+                    found = _credential_for_token(conn, token)
+                    if found:
+                        crow, cscopes = found
+                        role = crow["role"]
+                        actor = crow["label"] or crow["role"]
+                        org_id = crow["org_id"] or "default"
+                        cred_id = crow["id"]
+                        scopes = sorted(cscopes)
+                        conn.execute(
+                            "UPDATE role_credentials SET last_used_at=? WHERE id=?",
+                            (now_iso(), cred_id),
+                        )
+                        conn.commit()
         if not role:
             time.sleep(0.2)
             raise AuthError("Token tidak valid", 401)
@@ -5253,6 +5688,8 @@ class Handler(BaseHTTPRequestHandler):
             actor,
             user_id=user_id,
             session_version=(user_row["session_version"] if user_row else None),
+            cred_id=cred_id,
+            scopes=scopes,
         )
         secure = (
             "; Secure"
@@ -5280,7 +5717,9 @@ class Handler(BaseHTTPRequestHandler):
                 actor=actor,
                 role=role,
                 entity_type="session",
-                entity_id=actor if user_id else role,
+                entity_id=actor
+                if user_id
+                else (f"credential:{cred_id}" if cred_id else role),
                 org_id=org_id,
             )
             conn.commit()
@@ -5290,6 +5729,7 @@ class Handler(BaseHTTPRequestHandler):
                 "role": role,
                 "actor": actor,
                 "org_id": org_id,
+                "scopes": scopes or sorted(ROLE_PERMS.get(role, set())),
                 "csrf_token": _csrf_token(cookie),
             },
             extra={
@@ -5427,6 +5867,83 @@ class Handler(BaseHTTPRequestHandler):
                 "verified": False,
             },
             201 if inserted else 200,
+        )
+
+    def _notification_callback(self):
+        secret = os.environ.get("BOXBRIDGE_NOTIFY_CALLBACK_SECRET", "").strip()
+        if not secret:
+            return self._json(
+                {"error": "Callback notifikasi belum dikonfigurasi."}, 503
+            )
+        raw = self._read_body(MAX_JSON, required=True)
+        sig = (self.headers.get("X-Boxbridge-Signature") or "").strip()
+        expect = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+        got = sig[7:] if sig.lower().startswith("sha256=") else sig
+        if not got or not secrets.compare_digest(got, expect):
+            return self._json({"error": "Signature callback tidak valid."}, 401)
+        try:
+            data = json.loads(raw.decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            raise ValueError("Body JSON tidak valid")
+        if not isinstance(data, dict):
+            raise ValueError("Body JSON tidak valid")
+        event_id = str(data.get("event_id") or "").strip()[:120]
+        msg_id = str(data.get("provider_message_id") or "").strip()[:200]
+        status = str(data.get("status") or "").strip().lower()
+        if (
+            not event_id
+            or not msg_id
+            or status not in ("accepted", "delivered", "read", "failed")
+        ):
+            raise ValueError(
+                "event_id, provider_message_id, dan status (accepted/delivered/read/failed) wajib diisi."
+            )
+        with db() as conn:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO notification_callbacks(event_id, provider_message_id, status, payload_json, received_at) VALUES (?,?,?,?,?)",
+                (
+                    event_id,
+                    msg_id,
+                    status,
+                    json.dumps(data, ensure_ascii=False)[:4000],
+                    now_iso(),
+                ),
+            )
+            duplicate = cur.rowcount == 0
+            if not duplicate:
+                if status == "failed":
+                    conn.execute(
+                        "UPDATE notifications SET provider_status=?, last_response=?, status='failed', error=? WHERE provider_message_id=?",
+                        (
+                            status,
+                            json.dumps(data, ensure_ascii=False)[:500],
+                            "provider_failed",
+                            msg_id,
+                        ),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE notifications SET provider_status=?, last_response=? WHERE provider_message_id=?",
+                        (status, json.dumps(data, ensure_ascii=False)[:500], msg_id),
+                    )
+                audit_append(
+                    conn,
+                    "notification.callback",
+                    actor="provider_callback",
+                    role="system",
+                    entity_type="notification",
+                    entity_id=msg_id,
+                    after={"event_id": event_id, "status": status},
+                    org_id="default",
+                )
+            conn.commit()
+        return self._json(
+            {
+                "ok": True,
+                "duplicate": duplicate,
+                "provider_message_id": msg_id,
+                "status": status,
+            }
         )
 
     def _logout(self):
@@ -5926,6 +6443,69 @@ class Handler(BaseHTTPRequestHandler):
         return ctx
 
     def _feature_get(self, path, parts, query, ctx):
+        if path == "/api/credentials":
+            if ctx["role"] not in ("system_admin", "platform_admin"):
+                return (
+                    self._json(
+                        {"error": "Hanya admin yang dapat melihat kredensial."}, 403
+                    )
+                    or True
+                )
+            with db() as conn:
+                if ctx["role"] == "platform_admin":
+                    rows = conn.execute(
+                        "SELECT id, role, org_id, scopes, label, created_by, created_at, expires_at, revoked_at, last_used_at FROM role_credentials ORDER BY id DESC LIMIT 200"
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        "SELECT id, role, org_id, scopes, label, created_by, created_at, expires_at, revoked_at, last_used_at FROM role_credentials WHERE org_id=? ORDER BY id DESC LIMIT 200",
+                        (ctx["org_id"],),
+                    ).fetchall()
+            return self._json({"credentials": [dict(r) for r in rows]}) or True
+        if path == "/api/notification-preferences":
+            with db() as conn:
+                rows = [
+                    dict(r)
+                    for r in conn.execute(
+                        "SELECT channel, enabled, updated_at FROM notification_preferences WHERE org_id=? AND actor=? ORDER BY channel",
+                        (ctx["org_id"], ctx["actor"]),
+                    )
+                ]
+            return (
+                self._json(
+                    {"preferences": rows, "channels": ["email", "whatsapp", "outbox"]}
+                )
+                or True
+            )
+        if path == "/api/org-profile":
+            with db() as conn:
+                row = conn.execute(
+                    "SELECT * FROM org_profiles WHERE org_id=?", (ctx["org_id"],)
+                ).fetchone()
+            data = (
+                dict(row)
+                if row
+                else {
+                    "org_id": ctx["org_id"],
+                    "importer_type": "",
+                    "nib": "",
+                    "business_activity": "",
+                    "import_purpose": "",
+                    "profile_verified_at": "",
+                    "verification_source": "",
+                    "updated_by": "",
+                    "updated_at": "",
+                }
+            )
+            return self._json(data) or True
+        if path == "/api/permits/alerts":
+            with db() as conn:
+                alerts = _refresh_permit_alerts(conn, ctx["org_id"])
+            return self._json({"alerts": alerts}) or True
+        if path == "/api/ops/alerts":
+            with db() as conn:
+                out = _ops_alerts(conn)
+            return self._json(out) or True
         if path == "/api/users":
             if ctx["role"] != "system_admin":
                 return (
@@ -6139,22 +6719,121 @@ class Handler(BaseHTTPRequestHandler):
                         "keputusan kepabeanan resmi, atau jaminan kepatuhan. Verifikasi ke broker/PPJK berlisensi."
                     ),
                 }
+
+            def _pdf_text_lines():
+                sh = pack["shipment"]
+                lines = [
+                    "BOXBRIDGE COMPLIANCE EVIDENCE PACK",
+                    f"Generated: {pack['generated_at']} by {pack['generated_by']} ({pack['generated_role']})",
+                    "",
+                    "1. SHIPMENT",
+                    f"Ref: {sh.get('ref')} | HS: {sh.get('hs_code')} | Stage: {sh.get('stage')} {sh.get('stage_name')}",
+                    f"Buyer: {sh.get('buyer')} | Supplier: {sh.get('supplier')}",
+                    f"Product: {sh.get('product')} | Qty: {sh.get('qty')} | Value: {sh.get('total_value')} {sh.get('currency')}",
+                    f"Origin: {sh.get('origin')} -> Destination: {sh.get('destination')} | Incoterm: {sh.get('incoterm')}",
+                    f"Data origin: {sh.get('data_origin')} | Readiness: {sh.get('readiness')}%",
+                    "",
+                    "2. DOCUMENTS / OCR CONFIDENCE",
+                ]
+                for x in pack["docs"]:
+                    confs = [
+                        str(v.get("confidence"))
+                        for v in (x.get("provenance") or {}).values()
+                        if isinstance(v, dict) and v.get("confidence") is not None
+                    ]
+                    lines.append(
+                        f"- {x['doc_key']}: status={x['extract_status']} file={x['filename']} sha256={x['sha256']} conf={','.join(confs[:6]) or '-'}"
+                    )
+                lines += ["", "3. FINDINGS"]
+                for f in (pack.get("audit") or {}).get("findings", []):
+                    lines.append(f"- [{f.get('level')}] {f.get('text')}")
+                lines += ["", "4. RULE / REGULATION SOURCE"]
+                rule = pack.get("rule") or {}
+                lines.append(
+                    f"HS {rule.get('hs_code')} status={rule.get('verification_status')} version={rule.get('version')} source={rule.get('source')} verified_by={rule.get('verified_by')} effective={rule.get('effective_from')}..{rule.get('effective_to')}"
+                )
+                lines += ["", "5. REVIEW / HUMAN DECISIONS"]
+                for r in pack.get("review_history") or []:
+                    lines.append(
+                        f"- {r.get('reviewer')} {r.get('decision')} {r.get('finding_text')} @ {r.get('ts')}"
+                    )
+                lines += ["", "6. EVIDENCE / TRACKING"]
+                for e in pack.get("evidence") or []:
+                    lines.append(
+                        f"- evidence {e.get('kind')}: {e.get('note')} ref={e.get('evidence_ref')} verified={e.get('verified')}"
+                    )
+                for e in pack.get("tracking_events") or []:
+                    lines.append(
+                        f"- tracking {e.get('provider')} {e.get('event_type')} {e.get('occurred_at')} verified={e.get('verified')}"
+                    )
+                lines += ["", "7. AUDIT CHAIN"]
+                ac = pack.get("audit_chain") or {}
+                lines.append(
+                    f"audit_chain_ok={ac.get('ok')} first_bad_id={ac.get('first_bad_id')}"
+                )
+                lines += ["", "8. DISCLAIMER", pack["disclaimer"]]
+                return lines
+
+            try:
+                import pymupdf
+
+                pdf = pymupdf.open()
+                txt_lines = _pdf_text_lines()
+                per_page = 62
+                for i in range(0, len(txt_lines), per_page):
+                    page = pdf.new_page(width=595, height=842)
+                    chunk = "\n".join(txt_lines[i : i + per_page])
+                    chunk = chunk.encode("latin-1", "replace").decode("latin-1")
+                    page.insert_textbox(
+                        pymupdf.Rect(36, 36, 559, 806), chunk, fontsize=8.5
+                    )
+                pdf_bytes = pdf.tobytes()
+                pdf.close()
+            except Exception:
+                pdf_bytes = ("%PDF-1.1\n" + "\n".join(_pdf_text_lines())).encode(
+                    "latin-1", "replace"
+                )
+            docs_buf = io.BytesIO()
+            with zipfile.ZipFile(docs_buf, "w", zipfile.ZIP_DEFLATED) as dz:
+                dz.writestr(
+                    "documents_manifest.json",
+                    json.dumps(pack["docs"], ensure_ascii=False, indent=2),
+                )
+                dz.writestr(
+                    "README.txt",
+                    "Metadata dokumen & SHA-256. File mentah tidak disertakan; ambil dari penyimpanan terenkripsi dengan otorisasi.\n",
+                )
+            audit_history = {
+                "audit_chain": pack["audit_chain"],
+                "review_history": pack.get("review_history"),
+                "events": (d.get("events") if isinstance(d, dict) else []),
+                "waivers": pack.get("waivers"),
+            }
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("Boxbridge_Evidence_Pack/Evidence_Summary.pdf", pdf_bytes)
                 zf.writestr(
-                    "manifest.json", json.dumps(pack, ensure_ascii=False, indent=2)
+                    "Boxbridge_Evidence_Pack/Evidence_Documents.zip",
+                    docs_buf.getvalue(),
                 )
-                zf.writestr("DISCLAIMER.txt", pack["disclaimer"] + "\n")
                 zf.writestr(
-                    "README.txt",
-                    f"Boxbridge evidence pack untuk {s['ref']} (generated {pack['generated_at']}).\n",
+                    "Boxbridge_Evidence_Pack/manifest.json",
+                    json.dumps(pack, ensure_ascii=False, indent=2),
+                )
+                zf.writestr(
+                    "Boxbridge_Evidence_Pack/audit_history.json",
+                    json.dumps(audit_history, ensure_ascii=False, indent=2),
+                )
+                zf.writestr(
+                    "Boxbridge_Evidence_Pack/README.txt",
+                    f"Evidence pack {s['ref']} (generated {pack['generated_at']}). PDF untuk dibaca manusia; ZIP dokumen untuk audit teknis (hash/SHA-256).\n",
                 )
             self._bytes(
                 buf.getvalue(),
                 "application/zip",
                 200,
                 {
-                    "Content-Disposition": f'attachment; filename="evidence-pack-{sid}.zip"'
+                    "Content-Disposition": f'attachment; filename="Boxbridge_Evidence_Pack-{sid}.zip"'
                 },
             )
             return True
@@ -6656,6 +7335,203 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _feature_post(self, path, parts, query):
+        if parts == ["api", "credentials"]:
+            ctx = self._require_csrf_ctx("admin")
+            if not ctx:
+                return True
+            if ctx["role"] not in ("system_admin", "platform_admin"):
+                self._json({"error": "Hanya admin yang dapat membuat kredensial."}, 403)
+                return True
+            data = self._json_body()
+            role = str(data.get("role") or "").strip()
+            if role not in ALL_ROLES or role in DEMO_ROLES:
+                raise ValueError("Role tidak dikenal.")
+            if (
+                role in ("system_admin", "platform_admin")
+                and ctx["role"] != "platform_admin"
+            ):
+                self._json(
+                    {
+                        "error": "Hanya platform_admin yang dapat membuat kredensial role tersebut."
+                    },
+                    403,
+                )
+                return True
+            if ctx["role"] != "platform_admin" and role not in TENANT_ASSIGNABLE_ROLES:
+                self._json(
+                    {"error": "Role tidak dapat diberikan oleh tenant admin."}, 403
+                )
+                return True
+            org_id = (
+                str(data.get("org_id") or ctx["org_id"]).strip()[:64]
+                if ctx["role"] == "platform_admin"
+                else ctx["org_id"]
+            )
+            raw_scopes = data.get("scopes")
+            if raw_scopes is None or raw_scopes == "":
+                scopes = set(ROLE_PERMS.get(role, set()))
+            elif isinstance(raw_scopes, list):
+                scopes = set(str(x) for x in raw_scopes)
+            elif isinstance(raw_scopes, str):
+                scopes = set(x.strip() for x in raw_scopes.split(",") if x.strip())
+            else:
+                raise ValueError("scopes harus list atau string dipisah koma.")
+            if not scopes or not scopes <= set(ROLE_PERMS.get(role, set())):
+                raise ValueError("scopes tidak valid untuk role ini.")
+            try:
+                days = int(data.get("expires_days") or 90)
+            except (TypeError, ValueError):
+                raise ValueError("expires_days tidak valid.")
+            days = max(1, min(days, 365))
+            expires = (datetime.now(timezone.utc) + timedelta(days=days)).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
+            token = "bxc_" + secrets.token_urlsafe(24)
+            label = str(data.get("label") or role)[:120]
+            with db() as conn:
+                cur = conn.execute(
+                    "INSERT INTO role_credentials(token_hash, role, org_id, scopes, label, created_by, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?)",
+                    (
+                        _sha256(token),
+                        role,
+                        org_id,
+                        ",".join(sorted(scopes)),
+                        label,
+                        ctx["actor"],
+                        now_iso(),
+                        expires,
+                    ),
+                )
+                audit_append(
+                    conn,
+                    "credential.create",
+                    actor=ctx["actor"],
+                    role=ctx["role"],
+                    entity_type="credential",
+                    entity_id=cur.lastrowid,
+                    after={
+                        "role": role,
+                        "org_id": org_id,
+                        "scopes": sorted(scopes),
+                        "expires_at": expires,
+                    },
+                    org_id=ctx["org_id"],
+                )
+                conn.commit()
+                cid = cur.lastrowid
+            self._json(
+                {
+                    "id": cid,
+                    "token": token,
+                    "token_once": True,  # nosec B105 - flag boolean
+                    "role": role,
+                    "org_id": org_id,
+                    "scopes": sorted(scopes),
+                    "expires_at": expires,
+                    "label": label,
+                },
+                201,
+            )
+            return True
+        if len(parts) == 4 and parts[1] == "credentials" and parts[3] == "revoke":
+            ctx = self._require_csrf_ctx("admin")
+            if not ctx:
+                return True
+            if ctx["role"] not in ("system_admin", "platform_admin"):
+                self._json(
+                    {"error": "Hanya admin yang dapat mencabut kredensial."}, 403
+                )
+                return True
+            cid = int(parts[2])
+            with db() as conn:
+                row = conn.execute(
+                    "SELECT * FROM role_credentials WHERE id=?", (cid,)
+                ).fetchone()
+                if not row or (
+                    ctx["role"] != "platform_admin"
+                    and (row["org_id"] or "default") != ctx["org_id"]
+                ):
+                    raise KeyError("Kredensial tidak ditemukan")
+                ts = now_iso()
+                conn.execute(
+                    "UPDATE role_credentials SET revoked_at=? WHERE id=? AND revoked_at=''",
+                    (ts, cid),
+                )
+                audit_append(
+                    conn,
+                    "credential.revoke",
+                    actor=ctx["actor"],
+                    role=ctx["role"],
+                    entity_type="credential",
+                    entity_id=cid,
+                    after={"revoked_at": ts},
+                    org_id=ctx["org_id"],
+                )
+                conn.commit()
+            self._json({"id": cid, "revoked": True, "revoked_at": ts})
+            return True
+        if parts == ["api", "permits", "alerts", "refresh"]:
+            ctx = self._require_csrf_ctx("write")
+            if not ctx:
+                return True
+            with db() as conn:
+                alerts = _refresh_permit_alerts(conn, ctx["org_id"])
+            self._json({"alerts": alerts})
+            return True
+        if (
+            len(parts) == 5
+            and parts[1] == "users"
+            and parts[3] == "recovery-codes"
+            and parts[4] == "reset"
+        ):
+            ctx = self._require_csrf_ctx("admin")
+            if not ctx:
+                return True
+            if ctx["role"] not in ("system_admin", "platform_admin"):
+                self._json(
+                    {"error": "Hanya admin yang dapat mereset recovery code."}, 403
+                )
+                return True
+            uid = int(parts[2])
+            codes = []
+            hashes = set()
+            while len(codes) < 8:
+                c = secrets.token_hex(5).upper()
+                if c in hashes:
+                    continue
+                hashes.add(c)
+                codes.append(c)
+            with db() as conn:
+                u = conn.execute(
+                    "SELECT * FROM app_users WHERE id=? AND org_id=?",
+                    (uid, ctx["org_id"]),
+                ).fetchone()
+                if not u:
+                    raise KeyError("Pengguna tidak ditemukan")
+                conn.execute("DELETE FROM user_recovery_codes WHERE user_id=?", (uid,))
+                for c in codes:
+                    conn.execute(
+                        "INSERT INTO user_recovery_codes(user_id, code_hash, created_at) VALUES (?,?,?)",
+                        (uid, _sha256(c), now_iso()),
+                    )
+                conn.execute(
+                    "UPDATE app_users SET session_version=session_version+1, updated_at=? WHERE id=?",
+                    (now_iso(), uid),
+                )
+                audit_append(
+                    conn,
+                    "user.recovery_reset",
+                    actor=ctx["actor"],
+                    role=ctx["role"],
+                    entity_type="user",
+                    entity_id=uid,
+                    org_id=ctx["org_id"],
+                )
+                conn.commit()
+            self._json(
+                {"id": uid, "recovery_codes": codes, "recovery_codes_once": True}
+            )
+            return True
         if len(parts) == 4 and parts[1] == "shipments" and parts[3] == "tracking-token":
             ctx = self._require_csrf_ctx("write")
             if not ctx:
@@ -7238,7 +8114,7 @@ class Handler(BaseHTTPRequestHandler):
             ctx = self._require_csrf_ctx("review")
             if not ctx:
                 return True
-            if ctx["role"] != "platform_admin" and ctx.get("via") != "dev":
+            if ctx["role"] != "platform_admin":
                 self._json(
                     {
                         "error": "Perubahan master hs_rules global hanya dapat disetujui platform_admin."
@@ -7256,6 +8132,40 @@ class Handler(BaseHTTPRequestHandler):
                 if upd["status"] != "pending":
                     raise ValueError("Update regulasi sudah diputuskan.")
                 if parts[3] == "approve":
+                    note = str(data.get("note") or "")[:500]
+                    if not (upd["first_approved_by"] or "").strip():
+                        conn.execute(
+                            "UPDATE regulatory_updates SET first_approved_by=?, first_approved_at=?, first_approval_note=? WHERE id=?",
+                            (ctx["actor"], now_iso(), note, upd["id"]),
+                        )
+                        audit_append(
+                            conn,
+                            "regulatory_update.first_approval",
+                            actor=ctx["actor"],
+                            role=ctx["role"],
+                            entity_type="regulatory_update",
+                            entity_id=upd["id"],
+                            after={"first_approved_by": ctx["actor"]},
+                            reason=note,
+                            org_id=ctx["org_id"],
+                        )
+                        conn.commit()
+                        self._json(
+                            {
+                                "id": upd["id"],
+                                "status": "pending_second_approval",
+                                "first_approved_by": ctx["actor"],
+                            }
+                        )
+                        return True
+                    if (upd["first_approved_by"] or "") == ctx["actor"]:
+                        self._json(
+                            {
+                                "error": "Dual approval: persetujuan kedua harus dari platform_admin berbeda."
+                            },
+                            403,
+                        )
+                        return True
                     proposed = json.loads(upd["proposed_json"])
                     res = _apply_rule_change(
                         conn,
@@ -7268,11 +8178,14 @@ class Handler(BaseHTTPRequestHandler):
                         ctx["org_id"],
                     )
                     conn.execute(
-                        "UPDATE regulatory_updates SET status='approved', reviewed_by=?, reviewed_at=?, review_note=? WHERE id=?",
+                        "UPDATE regulatory_updates SET status='approved', reviewed_by=?, reviewed_at=?, review_note=?, second_approved_by=?, second_approved_at=?, second_approval_note=? WHERE id=?",
                         (
                             ctx["actor"],
                             now_iso(),
-                            str(data.get("note") or "")[:500],
+                            note,
+                            ctx["actor"],
+                            now_iso(),
+                            note,
                             upd["id"],
                         ),
                     )
@@ -7283,7 +8196,12 @@ class Handler(BaseHTTPRequestHandler):
                         role=ctx["role"],
                         entity_type="regulatory_update",
                         entity_id=upd["id"],
-                        after=res,
+                        after=dict(
+                            res,
+                            first_approved_by=upd["first_approved_by"],
+                            second_approved_by=ctx["actor"],
+                        ),
+                        reason=note,
                         org_id=ctx["org_id"],
                     )
                 else:
@@ -8083,7 +9001,8 @@ class Handler(BaseHTTPRequestHandler):
                             "docs",
                         ):
                             conn.execute(
-                                f"DELETE FROM {table} WHERE shipment_id=?", (r["id"],)  # nosec B608 - table dari whitelist internal
+                                f"DELETE FROM {table} WHERE shipment_id=?",  # nosec B608
+                                (r["id"],),  # nosec B608 - table dari whitelist internal
                             )
                         conn.execute("DELETE FROM shipments WHERE id=?", (r["id"],))
                     result = {"deleted_demo_shipments": len(rows)}
@@ -8122,6 +9041,7 @@ class Handler(BaseHTTPRequestHandler):
                 "destination",
                 "incoterm",
                 "currency",
+                "preference_claim",
             }
             if any(k not in allowed for k in data):
                 raise ValueError("Field tidak dikenal untuk update shipment.")
@@ -8171,8 +9091,10 @@ class Handler(BaseHTTPRequestHandler):
                     if not re.fullmatch(r"[A-Z]{3}", cur):
                         raise ValueError("currency tidak valid.")
                     updates["currency"] = cur
+                if "preference_claim" in data:
+                    updates["preference_claim"] = 1 if data["preference_claim"] else 0
                 conn.execute(
-                    "UPDATE shipments SET buyer=?, supplier=?, product=?, hs_code=?, qty=?, unit_value=?, origin=?, destination=?, incoterm=?, currency=?, version=version+1, updated_at=? WHERE id=? AND version=?",
+                    "UPDATE shipments SET buyer=?, supplier=?, product=?, hs_code=?, qty=?, unit_value=?, origin=?, destination=?, incoterm=?, currency=?, preference_claim=?, version=version+1, updated_at=? WHERE id=? AND version=?",
                     (
                         updates["buyer"],
                         updates["supplier"],
@@ -8184,6 +9106,7 @@ class Handler(BaseHTTPRequestHandler):
                         updates["destination"],
                         updates["incoterm"],
                         updates["currency"],
+                        updates.get("preference_claim", 0),
                         now_iso(),
                         sid,
                         s["version"] or 1,
@@ -8262,6 +9185,101 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _feature_put(self, parts):
+        if parts == ["api", "notification-preferences"]:
+            ctx = self._require_csrf_ctx("write", json_post=True)
+            if not ctx:
+                return True
+            data = self._json_body()
+            channel = str(data.get("channel") or "").strip().lower()
+            if channel not in ("email", "whatsapp", "outbox"):
+                raise ValueError("channel harus email/whatsapp/outbox.")
+            enabled = 1 if data.get("enabled", True) else 0
+            with db() as conn:
+                conn.execute(
+                    "INSERT INTO notification_preferences(org_id, actor, channel, enabled, updated_at) VALUES (?,?,?,?,?) "
+                    "ON CONFLICT(org_id, actor, channel) DO UPDATE SET enabled=excluded.enabled, updated_at=excluded.updated_at",
+                    (ctx["org_id"], ctx["actor"], channel, enabled, now_iso()),
+                )
+                audit_append(
+                    conn,
+                    "notification.preference",
+                    actor=ctx["actor"],
+                    role=ctx["role"],
+                    entity_type="preference",
+                    entity_id=channel,
+                    after={"enabled": bool(enabled)},
+                    org_id=ctx["org_id"],
+                )
+                conn.commit()
+            self._json({"channel": channel, "enabled": bool(enabled)})
+            return True
+        if parts == ["api", "org-profile"]:
+            ctx = self._require_csrf_ctx("write", json_post=True)
+            if not ctx:
+                return True
+            data = self._json_body()
+            importer_type = str(data.get("importer_type") or "").strip()
+            if importer_type not in ("", "API-U", "API-P", "not_required"):
+                raise ValueError(
+                    "importer_type harus API-U, API-P, not_required, atau kosong."
+                )
+            fields = {
+                "importer_type": importer_type,
+                "nib": str(data.get("nib") or "").strip()[:60],
+                "business_activity": str(data.get("business_activity") or "").strip()[
+                    :160
+                ],
+                "import_purpose": str(data.get("import_purpose") or "").strip()[:160],
+                "verification_source": str(
+                    data.get("verification_source") or ""
+                ).strip()[:240],
+            }
+            verified = (
+                bool(data.get("verified"))
+                and bool(fields["verification_source"])
+                and bool(importer_type)
+            )
+            verified_at = now_iso() if verified else ""
+            with db() as conn:
+                conn.execute(
+                    "INSERT INTO org_profiles(org_id, importer_type, nib, business_activity, import_purpose, profile_verified_at, verification_source, updated_by, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(org_id) DO UPDATE SET importer_type=excluded.importer_type, nib=excluded.nib, business_activity=excluded.business_activity, import_purpose=excluded.import_purpose, profile_verified_at=excluded.profile_verified_at, verification_source=excluded.verification_source, updated_by=excluded.updated_by, updated_at=excluded.updated_at",
+                    (
+                        ctx["org_id"],
+                        fields["importer_type"],
+                        fields["nib"],
+                        fields["business_activity"],
+                        fields["import_purpose"],
+                        verified_at,
+                        fields["verification_source"],
+                        ctx["actor"],
+                        now_iso(),
+                    ),
+                )
+                audit_append(
+                    conn,
+                    "org_profile.update",
+                    actor=ctx["actor"],
+                    role=ctx["role"],
+                    entity_type="org_profile",
+                    entity_id=ctx["org_id"],
+                    after=dict(fields, profile_verified_at=verified_at),
+                    org_id=ctx["org_id"],
+                )
+                for sh in conn.execute(
+                    "SELECT * FROM shipments WHERE org_id=?", (ctx["org_id"],)
+                ).fetchall():
+                    _apply_requirements(
+                        conn, sh["id"], dict(sh), _get_rule(conn, sh["hs_code"])
+                    )
+                conn.commit()
+                row = dict(
+                    conn.execute(
+                        "SELECT * FROM org_profiles WHERE org_id=?", (ctx["org_id"],)
+                    ).fetchone()
+                )
+            self._json(row)
+            return True
         if parts == ["api", "profile"]:
             ctx = self._require_csrf_ctx("write", json_post=True)
             if not ctx:

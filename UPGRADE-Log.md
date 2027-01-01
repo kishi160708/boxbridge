@@ -41,3 +41,9 @@ Log append-only ronde upgrade-loop. Format: `[ronde N] prioritas | item | file:b
 - P0: lease/role demo least-privilege, isolasi tenant, session versioning, TOTP terenkripsi + recovery/replay, webhook HMAC+nonce+allowlist, token tracking publik opaque, outbox demo redacted, regulatory global hanya platform_admin, jobs scoped, test multi-tenant.
 - P1 sebagian: readyz detail, evidence pack ZIP, registry izin + expiry, classification relabel, worker lease/backoff/dead_letter/in-process, Graph version.
 - CI: bandit report artifact, pip-audit requirements.lock, Trivy exit-code 1 + artifact.
+
+## 2027-01-02 — Tahap 2-6 (instruksi lanjutan)
+
+- Worker outbox in-process diaktifkan di Render live (env dashboard, redeploy).
+- DA-007 credential registry, DA-011 dual approval, DA-016 MFA prod, DA-019 preferences, DA-020 callbacks, DA-022 HTTPS email, DA-024/025 conditional COO/Form E/API profile, DA-030 PDF evidence pack, DA-031 permit alerts + gate, DA-032 ops alerts, WhatsApp v26.0.
+- Test baru `test_hardening.py`; total suite lama tetap lulus.

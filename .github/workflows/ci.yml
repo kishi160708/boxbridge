@@ -29,6 +29,7 @@ jobs:
       - run: python -X utf8 app/test_website.py
       - run: python -X utf8 app/test_demo.py
       - run: python -X utf8 app/test_audit.py
+      - run: python -X utf8 app/test_hardening.py
       - run: node --check app/static/api.js && node --check app/static/app.js && node --check app/static/i18n.js && node --check app/static/pages.js && node --check app/static/admin_demo.js
       - run: python -X utf8 -m py_compile app/server.py app/notify_worker.py
 

@@ -67,6 +67,47 @@ def send_email(n):
     return json.dumps(res, default=str) if res else "{}"
 
 
+def send_email_https(n):
+    url = os.environ.get("BOXBRIDGE_EMAIL_API_URL", "").strip()
+    api_key = os.environ.get("BOXBRIDGE_EMAIL_API_KEY", "").strip()
+    sender = (
+        os.environ.get("BOXBRIDGE_EMAIL_FROM", "").strip()
+        or os.environ.get("BOXBRIDGE_SMTP_FROM", "").strip()
+    )
+    recipient = (n["recipient"] or "").strip()
+    if not url or not url.startswith("https://") or not api_key or not sender:
+        raise RuntimeError(
+            "Email HTTPS API belum dikonfigurasi (BOXBRIDGE_EMAIL_API_URL https, BOXBRIDGE_EMAIL_API_KEY, BOXBRIDGE_EMAIL_FROM)"
+        )
+    if "@" not in recipient:
+        raise RuntimeError("Recipient email tidak valid")
+    body = json.dumps(
+        {
+            "from": sender,
+            "to": recipient,
+            "subject": n["subject"] or "Boxbridge notification",
+            "text": n["body"] or "",
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - URL dari env wajib https
+        raw = resp.read().decode("utf-8", "replace")
+    try:
+        parsed = json.loads(raw)
+        msg_id = parsed.get("id") or parsed.get("message_id") or ""
+    except (ValueError, AttributeError):
+        msg_id = ""
+    return json.dumps({"message_id": msg_id, "response": raw[:800]})
+
+
 def send_whatsapp(n):
     token = os.environ.get("BOXBRIDGE_WHATSAPP_TOKEN", "").strip()
     phone_id = os.environ.get("BOXBRIDGE_WHATSAPP_PHONE_ID", "").strip()
@@ -79,7 +120,7 @@ def send_whatsapp(n):
         raise RuntimeError("Recipient WhatsApp kosong")
     if os.environ.get("BOXBRIDGE_WHATSAPP_OPT_IN", "1") != "1":
         raise RuntimeError("Recipient belum opt-in WhatsApp")
-    version = os.environ.get("BOXBRIDGE_META_GRAPH_VERSION", "v21.0").strip() or "v21.0"
+    version = os.environ.get("BOXBRIDGE_META_GRAPH_VERSION", "v26.0").strip() or "v26.0"
     template = os.environ.get("BOXBRIDGE_WHATSAPP_TEMPLATE", "").strip()
     if template:
         body_obj = {
@@ -132,6 +173,8 @@ def send_whatsapp(n):
 def choose_channel(n, requested):
     if requested != "auto":
         return requested
+    if os.environ.get("BOXBRIDGE_EMAIL_API_URL") and "@" in (n["recipient"] or ""):
+        return "email_https"
     if os.environ.get("BOXBRIDGE_SMTP_HOST") and "@" in (n["recipient"] or ""):
         return "email"
     if os.environ.get("BOXBRIDGE_WHATSAPP_TOKEN") and os.environ.get(
@@ -147,6 +190,8 @@ def deliver(n, payload, args):
         raw = send_outbox(payload, args)
     elif channel == "email":
         raw = send_email(n)
+    elif channel == "email_https":
+        raw = send_email_https(n)
     elif channel == "whatsapp":
         raw = send_whatsapp(n)
     else:
